@@ -101,14 +101,12 @@ export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingPro
                 <div className="flex items-center gap-3">
                   <img
                     src="./logos/quant_app_icon.svg"
-                    alt="Hydro Quant"
+                    alt=""
                     className="h-10 w-10 rounded-xl object-contain shadow-sm"
                   />
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[17px] font-extrabold text-[#191F28]">
-                        Hydro Quant
-                      </span>
+                      <img src="./logos/quant_wordmark.svg" alt="Hydro Quant" className="h-4 w-auto" />
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           engineRunning

@@ -102,12 +102,12 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
               >
                 <img
                   src="./logos/quant_app_icon.svg"
-                  alt="Hydro Quant 로고"
+                  alt=""
                   className="h-10 w-10 rounded-xl object-contain shadow-sm"
                 />
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[13px] font-bold text-[#191F28]">Hydro Quant</span>
+                    <img src="./logos/quant_wordmark.svg" alt="Hydro Quant" className="h-3 w-auto" />
                     <span className="text-[12px] font-extrabold text-[#F04452]">+38.4%</span>
                   </div>
                   <p className="text-[12px] font-medium text-[#6B7684]">24H 주식 자동매매</p>
