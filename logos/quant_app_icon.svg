@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <defs>
+    <mask id="hqm3" maskUnits="userSpaceOnUse" x="-60" y="0" width="1120" height="1000">
+      <rect x="460" y="90" width="80" height="820" rx="25" fill="#ffffff"/>
+      <rect x="300" y="230" width="400" height="540" rx="40" fill="#ffffff"/>
+      <path d="M-55,510 C26,479 86,479 167,510 C248,541 308,541 389,510 C470,479 530,479 611,510 C692,541 752,541 833,510 C914,479 974,479 1055,510" fill="none" stroke="#000000" stroke-width="47.5"/>
+      <path d="M-55,630 C26,599 86,599 167,630 C248,661 308,661 389,630 C470,599 530,599 611,630 C692,661 752,661 833,630 C914,599 974,599 1055,630" fill="none" stroke="#000000" stroke-width="47.5"/>
+    </mask>
+  </defs>
+  <rect x="20" y="20" width="960" height="960" rx="224" fill="#0B1F3A"/>
+  <rect x="0" y="0" width="1000" height="1000" fill="#FFFFFF" mask="url(#hqm3)"/>
+</svg>
