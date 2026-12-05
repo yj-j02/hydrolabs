@@ -24,9 +24,9 @@ interface StrategyPreset {
 
 const STRATEGIES: StrategyPreset[] = [
   {
-    id: 'volatility',
-    name: '변동성 돌파 v2',
-    market: 'KRX · 코스닥 대형주',
+    id: 'soxl-dip',
+    name: 'SOXL 급락 -10% · 지정가',
+    market: '레버리지 ETF 급락 반등 · NH 모의 자동매매',
     returnRate: '+38.4%',
     winRate: '68.4%',
     sharpe: '2.14',
@@ -36,15 +36,15 @@ const STRATEGIES: StrategyPreset[] = [
       'M 0 116 C 36 112, 64 98, 92 102 C 122 106, 150 78, 182 82 C 214 86, 240 54, 274 56 C 306 58, 332 30, 360 22 L 360 140 L 0 140 Z',
     endY: 22,
     logs: [
-      { ticker: '005930 삼성전자', action: '변동성 돌파 매수', detail: '체결 완료 · 목표가 도달', isProfit: true },
-      { ticker: '000660 SK하이닉스', action: '트레일링 익절', detail: '+4.82% 실현', isProfit: true },
-      { ticker: 'RISK GUARD', action: '일일 손실한도 감시', detail: '정상 가동 (0.0% 초과)' },
+      { ticker: 'SOXL', action: '지정가 -5% 매수 체결', detail: '전날 종가 -10% 조건 충족', isProfit: true },
+      { ticker: 'NH PLUG', action: '실시간 WebSocket 수신', detail: '체결 · 잔고 동기화 정상' },
+      { ticker: 'TELEGRAM BOT', action: '/정지 안전장치 대기 중', detail: '1회·일일 매수 한도 감시' },
     ],
   },
   {
-    id: 'momentum',
-    name: '미국 기술주 모멘텀',
-    market: 'NASDAQ 100 자동 리밸런싱',
+    id: 'soxl-rsi',
+    name: 'SOXL RSI 30 과매도',
+    market: 'RSI(14) ≤ 30 + 익절/손절 · 20년 백테스트',
     returnRate: '+52.1%',
     winRate: '64.2%',
     sharpe: '2.41',
@@ -54,15 +54,15 @@ const STRATEGIES: StrategyPreset[] = [
       'M 0 122 C 35 118, 65 106, 95 92 C 130 76, 152 94, 184 72 C 218 48, 244 60, 276 38 C 308 18, 334 22, 360 12 L 360 140 L 0 140 Z',
     endY: 12,
     logs: [
-      { ticker: 'NVDA', action: '트레일링 스탑 익절', detail: '+6.40% 분할 청산', isProfit: true },
-      { ticker: 'AAPL', action: '지정가 분할 매수', detail: '20MA 지지 반등 포착', isProfit: true },
-      { ticker: 'FX MACRO', action: 'USD/KRW 환율 연동', detail: '헤지 비율 자동 조정' },
+      { ticker: 'SOXL', action: '장중 익절 +15% 도달', detail: '목표가 시장가 청산', isProfit: true },
+      { ticker: 'STB ENGINE', action: '60%/40% 기간 분리 검증', detail: '과최적화 방지 통과', isProfit: true },
+      { ticker: 'RISK GUARD', action: '연속 실패 자동 정지 감시', detail: '정상 가동 (0회 연속 실패)' },
     ],
   },
   {
-    id: 'allweather',
-    name: '방어형 올웨더 퀀트',
-    market: '미국 ETF · 국채 · 금 분산',
+    id: 'trend-200',
+    name: '200일선 추세 · 터틀 돌파',
+    market: 'SPY/QQQ 추세 추종 · 60%/40% 검증',
     returnRate: '+21.7%',
     winRate: '74.8%',
     sharpe: '2.65',
@@ -72,19 +72,19 @@ const STRATEGIES: StrategyPreset[] = [
       'M 0 112 C 45 108, 75 96, 110 92 C 145 88, 175 78, 210 74 C 245 70, 275 56, 310 50 C 332 46, 348 40, 360 36 L 360 140 L 0 140 Z',
     endY: 36,
     logs: [
-      { ticker: 'QQQ / TLT', action: '월간 리밸런싱', detail: '목표 비중 오차 0.2% 이내', isProfit: true },
-      { ticker: 'GLD', action: '변동성 헷지 편입', detail: '포트폴리오 MDD 방어', isProfit: true },
-      { ticker: 'CIRCUIT BREAKER', action: '변동성 경보 체크', detail: '안정 구간 유지 중' },
+      { ticker: 'QQQ / SPY', action: '20일 최고 종가 돌파', detail: '다음 날 시가 진입 대기', isProfit: true },
+      { ticker: 'RISK VaR', action: '폭락 시나리오 시뮬레이션', detail: 'S&P 베타 · VaR 95% 정상' },
+      { ticker: 'TELEGRAM BOT', action: '장 마감 일일 리포트 전송', detail: '연결 완료' },
     ],
   },
 ];
 
 export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingProps) {
   const { ref, isVisible } = useScrollReveal();
-  const [selectedId, setSelectedId] = useState<string>('momentum');
+  const [selectedId, setSelectedId] = useState<string>('soxl-dip');
   const [engineRunning, setEngineRunning] = useState<boolean>(true);
 
-  const strategy = STRATEGIES.find((s) => s.id === selectedId) ?? STRATEGIES[1];
+  const strategy = STRATEGIES.find((s) => s.id === selectedId) ?? STRATEGIES[0];
 
   return (
     <section id="trading" className="bg-[#F9FAFB] py-24 sm:py-32">
@@ -267,9 +267,9 @@ export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingPro
             </h2>
 
             <p className="text-[16px] sm:text-[17px] leading-[1.7] text-[#4E5968] mb-8">
-              <strong className="text-[#191F28] font-bold">Hydro Quant (Nexus)</strong>는
-              국내·미국 증시의 변동성과 매크로 지표를 실시간으로 추적해 사전에 검증된 퀀트
-              규칙대로 자동 매수·분할 익절·손절을 집행합니다.
+              <strong className="text-[#191F28] font-bold">Hydro Quant</strong>는 NH투자증권
+              나무증권 PLUG Open API와 Python FastAPI 로컬 엔진을 연동해, 20년 백테스트로
+              검증한 퀀트 전략을 실제 HTS 매매와 자동매매로 이어주는 데스크톱 플랫폼입니다.
             </p>
 
             {/* 3 Clean Feature Rows */}
@@ -279,9 +279,9 @@ export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingPro
                   <Zap className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-[16px] font-bold text-[#191F28]">24시간 무인 시그널 체결</h3>
+                  <h3 className="text-[16px] font-bold text-[#191F28]">NH 나무증권 API · 실전 HTS</h3>
                   <p className="text-[14px] text-[#6B7684] mt-0.5">
-                    변동성 돌파와 모멘텀 지표를 감지해 한국·미국 장 시간대에 맞춰 주문을 실행합니다.
+                    실시간 WebSocket 시세와 10단계 호가, 2단계 확인 안전 주문 및 잔고 동기화를 한 화면에 통합했습니다.
                   </p>
                 </div>
               </div>
@@ -291,9 +291,9 @@ export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingPro
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-[16px] font-bold text-[#191F28]">자동 리스크 가드 &amp; 서킷 브레이커</h3>
+                  <h3 className="text-[16px] font-bold text-[#191F28]">다중 안전장치 &amp; 텔레그램 /정지</h3>
                   <p className="text-[14px] text-[#6B7684] mt-0.5">
-                    트레일링 스탑과 일일 최대 손실 제한으로 예기치 못한 급락장에서도 계좌를 방어합니다.
+                    1회·일일 매수 한도, 연속 실패 자동 정지, 텔레그램 실시간 체결 보고와 원격 비상 정지를 지원합니다.
                   </p>
                 </div>
               </div>
@@ -303,9 +303,9 @@ export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingPro
                   <Activity className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-[16px] font-bold text-[#191F28]">투명한 백테스트 &amp; 매크로 통합</h3>
+                  <h3 className="text-[16px] font-bold text-[#191F28]">20년 MTM 백테스트 전략 빌더</h3>
                   <p className="text-[14px] text-[#6B7684] mt-0.5">
-                    환율·금리·지수 선물과 전략별 과거 성과를 한눈에 검증한 뒤 실전 투입합니다.
+                    급락 매수 DIP 엔진과 60%/40% 기간 분리 검증으로 과최적화를 걸러낸 뒤 자동매매에 투입합니다.
                   </p>
                 </div>
               </div>
