@@ -75,15 +75,27 @@ export function BrandPhilosophy() {
           </div>
 
           <div className="flex items-center gap-4 rounded-3xl border border-white/15 bg-white/6 p-4 backdrop-blur-md">
-            <img
-              src="./logos/hydro_app_icon.svg"
-              alt="Hydro App Icon"
-              className="h-14 w-14 rounded-2xl object-contain shadow-lg"
-            />
+            <div className="flex items-center -space-x-2">
+              <img
+                src="./logos/hydro_app_icon.svg"
+                alt="Hydro Labs"
+                className="h-12 w-12 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
+              />
+              <img
+                src="./logos/thegeneral_app_icon.svg"
+                alt="THE GENERAL"
+                className="h-12 w-12 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
+              />
+              <img
+                src="./logos/quant_app_icon.svg"
+                alt="Hydro Quant"
+                className="h-12 w-12 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
+              />
+            </div>
             <div>
-              <p className="text-[13px] font-bold text-[#60A5FA]">HYDRO BRAND IDENTITY</p>
-              <p className="text-[15px] font-semibold text-white">Deep Navy #0B1F3A · Wave Symbol</p>
-              <p className="text-[12px] text-white/60">SVG · App Icon 브랜드 키트 내장</p>
+              <p className="text-[13px] font-bold text-[#60A5FA]">HYDRO BRAND FAMILY</p>
+              <p className="text-[15px] font-semibold text-white">원 · 별 · 캔들 · Two-Wave Identity</p>
+              <p className="text-[12px] text-white/60">hydro labs · THE GENERAL · Hydro Quant</p>
             </div>
           </div>
         </div>

@@ -14,6 +14,7 @@ export const INITIAL_PROJECTS: Project[] = [
     featured: true,
     year: '2026',
     version: 'v2.4 LIVE',
+    logoIcon: './logos/thegeneral_app_icon.svg',
     iconLabel: '3D',
     liveUrl: 'https://yj-j02.github.io/the-general/',
     githubUrl: 'https://github.com/yj-j02/the-general',
@@ -44,6 +45,7 @@ export const INITIAL_PROJECTS: Project[] = [
     featured: true,
     year: '2026',
     version: 'v3.0 HTS',
+    logoIcon: './logos/quant_app_icon.svg',
     iconLabel: 'QT',
     highlights: [
       'NH투자증권 나무증권 PLUG Open API 연동: 실시간 WebSocket 시세, 국내 10단계 호가, 2단계 확인 안전 주문 및 잔고 동기화',

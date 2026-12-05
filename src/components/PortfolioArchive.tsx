@@ -185,9 +185,17 @@ export function PortfolioArchive({ projects, onSelectProject }: PortfolioArchive
 
                     <div className="flex items-end justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-md ring-1 ring-white/25">
-                          <CategoryIcon category={project.category} />
-                        </div>
+                        {project.logoIcon ? (
+                          <img
+                            src={project.logoIcon}
+                            alt={project.title}
+                            className="h-12 w-12 rounded-2xl object-contain shadow-md ring-1 ring-white/25"
+                          />
+                        ) : (
+                          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-md ring-1 ring-white/25">
+                            <CategoryIcon category={project.category} />
+                          </div>
+                        )}
                         <div>
                           <p className="text-[11px] font-bold uppercase tracking-wider text-white/70">
                             {CATEGORY_LABELS[project.category]}

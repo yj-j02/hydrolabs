@@ -1,4 +1,4 @@
-import { ArrowDownRight, LayoutGrid, Sparkles, TrendingUp, Gamepad2 } from 'lucide-react';
+import { ArrowDownRight, LayoutGrid, Sparkles } from 'lucide-react';
 
 interface HeroSectionProps {
   totalProjects: number;
@@ -81,9 +81,11 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                 href="#general"
                 className="animate-float absolute -left-2 sm:-left-6 top-6 z-20 flex items-center gap-3 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-4 py-3 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0B1F3A] text-white">
-                  <Gamepad2 className="h-5 w-5" />
-                </div>
+                <img
+                  src="./logos/thegeneral_app_icon.svg"
+                  alt="THE GENERAL 로고"
+                  className="h-10 w-10 rounded-xl object-contain shadow-sm"
+                />
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[13px] font-bold text-[#191F28]">THE GENERAL</span>
@@ -98,9 +100,11 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                 href="#trading"
                 className="animate-float-delay absolute -right-2 sm:-right-5 bottom-6 z-20 flex items-center gap-3 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-4 py-3 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8F3FF] text-[#3182F6]">
-                  <TrendingUp className="h-5 w-5" />
-                </div>
+                <img
+                  src="./logos/quant_app_icon.svg"
+                  alt="Hydro Quant 로고"
+                  className="h-10 w-10 rounded-xl object-contain shadow-sm"
+                />
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[13px] font-bold text-[#191F28]">Hydro Quant</span>

@@ -98,27 +98,34 @@ export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingPro
             <div className="rounded-[32px] border border-[#E5E8EB] bg-white p-6 sm:p-8 shadow-[0_20px_54px_rgba(0,27,55,0.06)]">
               {/* Top Engine Header & Toggle */}
               <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[17px] font-extrabold text-[#191F28]">
-                      Hydro Quant Engine
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        engineRunning
-                          ? 'bg-[#E8FAF0] text-[#008A4E]'
-                          : 'bg-[#F2F4F6] text-[#6B7684]'
-                      }`}
-                    >
+                <div className="flex items-center gap-3">
+                  <img
+                    src="./logos/quant_app_icon.svg"
+                    alt="Hydro Quant"
+                    className="h-10 w-10 rounded-xl object-contain shadow-sm"
+                  />
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[17px] font-extrabold text-[#191F28]">
+                        Hydro Quant
+                      </span>
                       <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          engineRunning ? 'bg-[#00C471]' : 'bg-[#8B95A1]'
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          engineRunning
+                            ? 'bg-[#E8FAF0] text-[#008A4E]'
+                            : 'bg-[#F2F4F6] text-[#6B7684]'
                         }`}
-                      />
-                      {engineRunning ? '자동매매 가동 중' : '시뮬레이션 대기'}
-                    </span>
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            engineRunning ? 'bg-[#00C471]' : 'bg-[#8B95A1]'
+                          }`}
+                        />
+                        {engineRunning ? '자동매매 가동 중' : '시뮬레이션 대기'}
+                      </span>
+                    </div>
+                    <p className="text-[13px] font-medium text-[#8B95A1] mt-0.5">{strategy.market}</p>
                   </div>
-                  <p className="text-[13px] font-medium text-[#8B95A1] mt-0.5">{strategy.market}</p>
                 </div>
 
                 <button

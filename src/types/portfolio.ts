@@ -28,6 +28,7 @@ export interface Project {
   liveUrl?: string;
   githubUrl?: string;
   coverImage?: string;
+  logoIcon?: string;
   iconLabel?: string;
 }
 

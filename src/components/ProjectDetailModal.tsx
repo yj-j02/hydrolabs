@@ -110,12 +110,23 @@ export function ProjectDetailModal({ project, onClose }: ProjectDetailModalProps
               </span>
             </div>
 
-            <h2 className="text-[26px] sm:text-[32px] font-extrabold tracking-tight">
-              {project.title}
-            </h2>
-            <p className="mt-1.5 text-[15px] sm:text-[16px] font-medium text-white/80">
-              {project.subtitle}
-            </p>
+            <div className="flex items-center gap-3.5">
+              {project.logoIcon && (
+                <img
+                  src={project.logoIcon}
+                  alt={project.title}
+                  className="h-12 w-12 rounded-2xl object-contain shadow-md ring-1 ring-white/25"
+                />
+              )}
+              <div>
+                <h2 className="text-[26px] sm:text-[32px] font-extrabold tracking-tight">
+                  {project.title}
+                </h2>
+                <p className="mt-1 text-[15px] sm:text-[16px] font-medium text-white/80">
+                  {project.subtitle}
+                </p>
+              </div>
+            </div>
           </div>
         )}
 

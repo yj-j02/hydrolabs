@@ -149,13 +149,18 @@ export function FlagshipGeneral({ project, onSelectProject }: FlagshipGeneralPro
             <div className="rounded-[32px] bg-[#0B1F3A] p-5 sm:p-7 text-white shadow-[0_28px_64px_rgba(11,31,58,0.24)] ring-1 ring-white/10">
               {/* Console Top Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4 mb-5">
-                <div className="flex items-center gap-2.5">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#00C471]" />
-                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#00C471]" />
-                  </span>
-                  <span className="text-[12px] font-bold tracking-wider text-white/80">
-                    STEEL TIDE · COMMAND PREVIEW
+                <div className="flex items-center gap-3">
+                  <img
+                    src="./logos/thegeneral_logo_bar.svg"
+                    alt="THE GENERAL"
+                    className="h-7 sm:h-8 w-auto object-contain"
+                  />
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-2.5 py-1 text-[11px] font-bold text-white/75">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#00C471]" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#00C471]" />
+                    </span>
+                    LIVE
                   </span>
                 </div>
 
