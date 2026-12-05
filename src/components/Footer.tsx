@@ -1,4 +1,5 @@
 import { Download, Code2, ArrowUpRight } from 'lucide-react';
+import { InstagramIcon } from './InstagramIcon';
 
 export function Footer() {
   return (
@@ -87,6 +88,17 @@ export function Footer() {
               <ul className="space-y-2 text-[#6B7684]">
                 <li>
                   <a
+                    href="https://www.instagram.com/team_hydro_labs/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 hover:text-[#E1306C] transition-colors"
+                  >
+                    <InstagramIcon className="h-3.5 w-3.5 text-[#E1306C]" />
+                    <span>Instagram (@team_hydro_labs)</span>
+                  </a>
+                </li>
+                <li>
+                  <a
                     href="https://yj-j02.github.io/the-general/"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -113,8 +125,16 @@ export function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[13px] text-[#8B95A1]">
-          <p>© 2026 Hydro Labs. Crafted with precision &amp; fluid UX.</p>
-          <p>Portfolio Studio · Toss-inspired Clean Interface</p>
+          <p>© 2026 Hydro Labs. All rights reserved.</p>
+          <a
+            href="https://www.instagram.com/team_hydro_labs/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-medium text-[#6B7684] hover:text-[#191F28] transition-colors"
+          >
+            <InstagramIcon className="h-3.5 w-3.5 text-[#E1306C]" />
+            <span>@team_hydro_labs</span>
+          </a>
         </div>
       </div>
     </footer>

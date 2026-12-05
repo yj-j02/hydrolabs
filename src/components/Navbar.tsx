@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { ArrowUpRight, Code2, Menu, X } from 'lucide-react';
+import { InstagramIcon } from './InstagramIcon';
 
 const NAV_LINKS = [
   { label: 'THE GENERAL', href: '#general' },
@@ -57,7 +58,17 @@ export function Navbar() {
         </nav>
 
         {/* Actions */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          <a
+            href="https://www.instagram.com/team_hydro_labs/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-[#F2F4F6] px-3.5 py-2 text-[13px] font-semibold text-[#333D4B] transition-colors hover:bg-[#E5E8EB] hover:text-[#191F28]"
+          >
+            <InstagramIcon className="h-4 w-4 text-[#E1306C]" />
+            <span>@team_hydro_labs</span>
+          </a>
+
           <a
             href="https://github.com/yj-j02"
             target="_blank"
@@ -94,6 +105,16 @@ export function Navbar() {
                 {item.label}
               </a>
             ))}
+            <a
+              href="https://www.instagram.com/team_hydro_labs/"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMobileMenuOpen(false)}
+              className="mt-1 inline-flex items-center gap-2 rounded-xl bg-[#F9FAFB] px-3 py-2.5 text-[15px] font-semibold text-[#191F28] hover:bg-[#F2F4F6]"
+            >
+              <InstagramIcon className="h-4 w-4 text-[#E1306C]" />
+              <span>Instagram @team_hydro_labs</span>
+            </a>
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
-import { Waves, Layers, Rocket } from 'lucide-react';
+import { Waves, Layers, Rocket, ArrowUpRight } from 'lucide-react';
 import { useScrollReveal } from '../hooks/useScrollReveal';
+import { InstagramIcon } from './InstagramIcon';
 
 const PILLARS = [
   {
@@ -45,7 +46,7 @@ export function BrandPhilosophy() {
       >
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-14">
           <div>
-            <div className="flex items-center gap-4 mb-6">
+            <div className="flex flex-wrap items-center gap-3 mb-6">
               <img
                 src="./logos/hydro_logo_white.svg"
                 alt="hydro"
@@ -54,6 +55,16 @@ export function BrandPhilosophy() {
               <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[12px] font-bold tracking-[0.14em] text-white/90">
                 LABS
               </span>
+              <a
+                href="https://www.instagram.com/team_hydro_labs/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[12px] font-semibold text-white/90 transition-colors hover:bg-white/20 hover:text-white"
+              >
+                <InstagramIcon className="h-3.5 w-3.5 text-[#F472B6]" />
+                <span>@team_hydro_labs</span>
+                <ArrowUpRight className="h-3 w-3 opacity-75" />
+              </a>
             </div>
 
             <h2 className="toss-section-title text-white">
