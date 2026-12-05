@@ -36,7 +36,7 @@ export function Footer() {
                 </li>
                 <li>
                   <a href="#trading" className="hover:text-[#191F28] transition-colors">
-                    Hydro Quant 자동매매
+                    hydro Quant 자동매매
                   </a>
                 </li>
                 <li>
@@ -125,7 +125,7 @@ export function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[13px] text-[#8B95A1]">
-          <p>© 2026 Hydro Labs. All rights reserved.</p>
+          <p>© 2026 hydro Labs. All rights reserved.</p>
           <a
             href="https://www.instagram.com/team_hydro_labs/"
             target="_blank"

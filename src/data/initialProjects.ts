@@ -33,7 +33,7 @@ export const INITIAL_PROJECTS: Project[] = [
   },
   {
     id: 'hydro-quant',
-    title: 'Hydro Quant',
+    title: 'hydro Quant',
     subtitle: '토스 스타일 개인용 HTS · 퀀트 전략 빌더 · 자동매매 앱',
     tagline:
       '복잡한 차트와 블룸버그식 메뉴를 덜어내고, NH투자증권 API 연동 자동매매와 실전 HTS에 집중한 퀀트 데스크톱 앱.',

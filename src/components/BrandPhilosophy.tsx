@@ -22,7 +22,7 @@ const PILLARS = [
     number: '03',
     title: 'Ship & Iterate',
     subtitle: '상상을 실행 가능한 결과물로 증명',
-    desc: '기획서에 머무르지 않고 직접 플레이하고 투자하며 매일 개선해 나가는 살아있는 실험실, 그것이 Hydro Labs입니다.',
+    desc: '기획서에 머무르지 않고 직접 플레이하고 투자하며 매일 개선해 나가는 살아있는 실험실, 그것이 hydro Labs입니다.',
   },
 ];
 
@@ -78,7 +78,7 @@ export function BrandPhilosophy() {
             <div className="flex items-center -space-x-2">
               <img
                 src="./logos/hydro_app_icon.svg"
-                alt="Hydro Labs"
+                alt="hydro Labs"
                 className="h-12 w-12 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
               />
               <img
@@ -88,14 +88,14 @@ export function BrandPhilosophy() {
               />
               <img
                 src="./logos/quant_app_icon.svg"
-                alt="Hydro Quant"
+                alt="hydro Quant"
                 className="h-12 w-12 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
               />
             </div>
             <div>
-              <p className="text-[13px] font-bold text-[#60A5FA]">HYDRO BRAND FAMILY</p>
+              <p className="text-[13px] font-bold text-[#60A5FA]">hydro BRAND FAMILY</p>
               <p className="text-[15px] font-semibold text-white">원 · 별 · 캔들 · Two-Wave Identity</p>
-              <p className="text-[12px] text-white/60">hydro labs · THE GENERAL · Hydro Quant</p>
+              <p className="text-[12px] text-white/60">hydro labs · THE GENERAL · hydro Quant</p>
             </div>
           </div>
         </div>

@@ -6,7 +6,7 @@ const NAV_LINKS = [
   { label: 'THE GENERAL', href: '#general' },
   { label: '주식 자동매매', href: '#trading' },
   { label: '전체 포트폴리오', href: '#archive' },
-  { label: 'Hydro Labs', href: '#brand' },
+  { label: 'hydro Labs', href: '#brand' },
 ];
 
 export function Navbar() {
@@ -32,7 +32,7 @@ export function Navbar() {
         <a
           href="#"
           className="flex items-center gap-2.5 group focus:outline-none"
-          aria-label="Hydro Labs 홈으로 이동"
+          aria-label="hydro Labs 홈으로 이동"
         >
           <img
             src="./logos/hydro_logo_navy.svg"

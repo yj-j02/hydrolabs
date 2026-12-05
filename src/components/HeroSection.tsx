@@ -28,7 +28,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                 alt=""
                 className="h-4 w-4 object-contain"
               />
-              <span>HYDRO LABS · PRODUCT PORTFOLIO</span>
+              <span>hydro LABS · PRODUCT PORTFOLIO</span>
             </div>
 
             <h1 className="toss-hero-title text-[#191F28] mb-6">
@@ -40,7 +40,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
             <p className="mx-auto lg:mx-0 max-w-xl text-[17px] sm:text-[19px] font-medium leading-[1.65] text-[#4E5968] mb-9">
               3D 국방 전략 시뮬레이션 <strong className="text-[#191F28] font-bold">THE GENERAL</strong>부터
               감정을 비운 <strong className="text-[#191F28] font-bold">주식 자동매매 엔진</strong>까지.
-              Hydro Labs가 직접 기획하고 코드로 구현한 프로덕트들을 한곳에 모았습니다.
+              hydro Labs가 직접 기획하고 코드로 구현한 프로덕트들을 한곳에 모았습니다.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3">
@@ -67,11 +67,11 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
               {/* Soft Orbit Ring */}
               <div className="absolute h-64 w-64 sm:h-72 sm:w-72 rounded-full border border-[#3182F6]/15 bg-gradient-to-br from-[#E8F3FF]/60 to-transparent" />
 
-              {/* Main Hydro App Icon Squircle */}
+              {/* Main hydro App Icon Squircle */}
               <div className="relative z-10 flex h-36 w-36 sm:h-40 sm:w-40 items-center justify-center rounded-[36px] bg-[#0B1F3A] p-2 shadow-[0_24px_60px_rgba(11,31,58,0.28)] ring-1 ring-white/20">
                 <img
                   src="./logos/hydro_app_icon.svg"
-                  alt="Hydro Labs 앱 아이콘"
+                  alt="hydro Labs 앱 아이콘"
                   className="h-full w-full rounded-[28px] object-contain"
                 />
               </div>
@@ -107,7 +107,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                 />
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <img src="./logos/quant_wordmark.svg" alt="Hydro Quant" className="h-3 w-auto" />
+                    <img src="./logos/quant_wordmark.svg" alt="hydro Quant" className="h-3 w-auto" />
                     <span className="text-[12px] font-extrabold text-[#F04452]">+38.4%</span>
                   </div>
                   <p className="text-[12px] font-medium text-[#6B7684]">24H 주식 자동매매</p>

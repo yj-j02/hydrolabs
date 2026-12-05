@@ -106,7 +106,7 @@ export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingPro
                   />
                   <div>
                     <div className="flex items-center gap-2">
-                      <img src="./logos/quant_wordmark.svg" alt="Hydro Quant" className="h-4 w-auto" />
+                      <img src="./logos/quant_wordmark.svg" alt="hydro Quant" className="h-4 w-auto" />
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           engineRunning
@@ -272,7 +272,7 @@ export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingPro
             </h2>
 
             <p className="text-[16px] sm:text-[17px] leading-[1.7] text-[#4E5968] mb-8">
-              <strong className="text-[#191F28] font-bold">Hydro Quant</strong>는 NH투자증권
+              <strong className="text-[#191F28] font-bold">hydro Quant</strong>는 NH투자증권
               나무증권 PLUG Open API와 Python FastAPI 로컬 엔진을 연동해, 20년 백테스트로
               검증한 퀀트 전략을 실제 HTS 매매와 자동매매로 이어주는 데스크톱 플랫폼입니다.
             </p>

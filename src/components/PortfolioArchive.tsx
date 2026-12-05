@@ -72,7 +72,7 @@ export function PortfolioArchive({ projects, onSelectProject }: PortfolioArchive
               PORTFOLIO ARCHIVE
             </span>
             <h2 className="toss-section-title text-[#191F28]">
-              Hydro Labs가 만든
+              hydro Labs가 만든
               <br />
               모든 프로덕트
             </h2>
