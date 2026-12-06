@@ -24,7 +24,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
           <div className="lg:col-span-7 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#E5E8EB] bg-[#F9FAFB] px-3.5 py-1.5 text-[13px] font-semibold text-[#4E5968] mb-7">
               <img
-                src="./logos/hydro_symbol_navy.svg"
+                src="./logos/hydro_symbol_navy.svg?v=20261206-layered"
                 alt=""
                 className="h-4 w-4 object-contain"
               />
@@ -70,7 +70,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
               {/* Main hydro App Icon Squircle */}
               <div className="relative z-10 flex h-36 w-36 sm:h-40 sm:w-40 items-center justify-center rounded-[36px] bg-[#0B1F3A] p-2 shadow-[0_24px_60px_rgba(11,31,58,0.28)] ring-1 ring-white/20">
                 <img
-                  src="./logos/hydro_app_icon.svg"
+                  src="./logos/hydro_app_icon.svg?v=20261206-layered"
                   alt="hydro Labs 앱 아이콘"
                   className="h-full w-full rounded-[28px] object-contain"
                 />
@@ -101,13 +101,13 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                 className="animate-float-delay absolute -right-2 sm:-right-5 bottom-6 z-20 flex items-center gap-3 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-4 py-3 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
               >
                 <img
-                  src="./logos/quant_app_icon.svg"
+                  src="./logos/quant_app_icon.svg?v=20261206-layered"
                   alt=""
                   className="h-10 w-10 rounded-xl object-contain shadow-sm"
                 />
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <img src="./logos/quant_wordmark.svg" alt="hydro Quant" className="h-3 w-auto" />
+                    <img src="./logos/quant_wordmark.svg?v=20261206-layered" alt="hydro Quant" className="h-3 w-auto" />
                     <span className="text-[12px] font-extrabold text-[#F04452]">+38.4%</span>
                   </div>
                   <p className="text-[12px] font-medium text-[#6B7684]">24H 주식 자동매매</p>

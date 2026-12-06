@@ -100,13 +100,13 @@ export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingPro
               <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                 <div className="flex items-center gap-3">
                   <img
-                    src="./logos/quant_app_icon.svg"
+                    src="./logos/quant_app_icon.svg?v=20261206-layered"
                     alt=""
                     className="h-10 w-10 rounded-xl object-contain shadow-sm"
                   />
                   <div>
                     <div className="flex items-center gap-2">
-                      <img src="./logos/quant_wordmark.svg" alt="hydro Quant" className="h-4 w-auto" />
+                      <img src="./logos/quant_wordmark.svg?v=20261206-layered" alt="hydro Quant" className="h-4 w-auto" />
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           engineRunning

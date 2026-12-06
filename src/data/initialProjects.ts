@@ -45,7 +45,7 @@ export const INITIAL_PROJECTS: Project[] = [
     featured: true,
     year: '2026',
     version: 'v3.0 HTS',
-    logoIcon: './logos/quant_app_icon.svg',
+    logoIcon: './logos/quant_app_icon.svg?v=20261206-layered',
     iconLabel: 'QT',
     highlights: [
       'NH투자증권 나무증권 PLUG Open API 연동: 실시간 WebSocket 시세, 국내 10단계 호가, 2단계 확인 안전 주문 및 잔고 동기화',

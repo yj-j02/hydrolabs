@@ -48,7 +48,7 @@ export function BrandPhilosophy() {
           <div>
             <div className="flex flex-wrap items-center gap-3 mb-6">
               <img
-                src="./logos/hydro_logo_white.svg"
+                src="./logos/hydro_logo_white.svg?v=20261206-layered"
                 alt="hydro"
                 className="h-8 sm:h-10 w-auto object-contain"
               />
@@ -77,7 +77,7 @@ export function BrandPhilosophy() {
           <div className="flex items-center gap-4 rounded-3xl border border-white/15 bg-white/6 p-4 backdrop-blur-md">
             <div className="flex items-center -space-x-2">
               <img
-                src="./logos/hydro_app_icon.svg"
+                src="./logos/hydro_app_icon.svg?v=20261206-layered"
                 alt="hydro Labs"
                 className="h-12 w-12 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
               />
@@ -87,7 +87,7 @@ export function BrandPhilosophy() {
                 className="h-12 w-12 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
               />
               <img
-                src="./logos/quant_app_icon.svg"
+                src="./logos/quant_app_icon.svg?v=20261206-layered"
                 alt="hydro Quant"
                 className="h-12 w-12 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
               />

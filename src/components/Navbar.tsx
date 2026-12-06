@@ -35,7 +35,7 @@ export function Navbar() {
           aria-label="hydro Labs 홈으로 이동"
         >
           <img
-            src="./logos/hydro_logo_navy.svg"
+            src="./logos/hydro_logo_navy.svg?v=20261206-layered"
             alt="hydro"
             className="h-6 sm:h-[26px] w-auto object-contain transition-transform duration-300 group-hover:scale-[1.02]"
           />

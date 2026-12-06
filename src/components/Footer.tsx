@@ -10,7 +10,7 @@ export function Footer() {
           <div className="max-w-sm">
             <div className="flex items-center gap-2.5 mb-4">
               <img
-                src="./logos/hydro_logo_navy.svg"
+                src="./logos/hydro_logo_navy.svg?v=20261206-layered"
                 alt="hydro labs"
                 className="h-6 w-auto object-contain"
               />
@@ -52,7 +52,7 @@ export function Footer() {
               <ul className="space-y-2 text-[#6B7684]">
                 <li>
                   <a
-                    href="./logos/hydro_logo_navy.svg"
+                    href="./logos/hydro_logo_navy.svg?v=20261206-layered"
                     download="hydro_logo_navy.svg"
                     className="inline-flex items-center gap-1 hover:text-[#3182F6] transition-colors"
                   >
@@ -62,7 +62,7 @@ export function Footer() {
                 </li>
                 <li>
                   <a
-                    href="./logos/hydro_logo_white.svg"
+                    href="./logos/hydro_logo_white.svg?v=20261206-layered"
                     download="hydro_logo_white.svg"
                     className="inline-flex items-center gap-1 hover:text-[#3182F6] transition-colors"
                   >
@@ -72,7 +72,7 @@ export function Footer() {
                 </li>
                 <li>
                   <a
-                    href="./logos/hydro_app_icon.png"
+                    href="./logos/hydro_app_icon.png?v=20261206-layered"
                     download="hydro_app_icon.png"
                     className="inline-flex items-center gap-1 hover:text-[#3182F6] transition-colors"
                   >
