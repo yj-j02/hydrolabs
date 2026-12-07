@@ -64,7 +64,186 @@ let ovGranularity = 'day'; // 'day' | 'month' | 'year'
 let ovShareMode = 'sets'; // 'sets' | 'reps'
 const ovHiddenIds = new Set();
 const GEMINI_KEY_STORAGE = prefix + 'geminiApiKey';
+const BODY_PROFILE_KEY = prefix + 'bodyProfile';
 let geminiAdviceState = { loading: false, text: '', error: '', open: false };
+let convState = { kind: 'pull', reps: 8, addedKg: 0 };
+
+function getBodyProfile() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BODY_PROFILE_KEY) || 'null');
+    if (raw && Number(raw.weight) >= 30) {
+      return {
+        sex: raw.sex === 'f' ? 'f' : 'm',
+        height: raw.height ? Number(raw.height) : null,
+        weight: Number(raw.weight),
+        targetWeight: raw.targetWeight ? Number(raw.targetWeight) : null,
+        experience: ['novice', 'intermediate', 'advanced'].includes(raw.experience) ? raw.experience : 'intermediate',
+        smm: raw.smm ? Number(raw.smm) : null,
+        bodyFat: raw.bodyFat ? Number(raw.bodyFat) : null,
+        configured: Boolean(raw.configured),
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return {
+    sex: 'm',
+    height: 173,
+    weight: 70,
+    targetWeight: 70,
+    experience: 'intermediate',
+    smm: null,
+    bodyFat: null,
+    configured: false,
+  };
+}
+
+function bwFactorForExercise(nameOrKind) {
+  const s = String(nameOrKind || '').toLowerCase().replace(/\s+/g, '');
+  if (/(푸쉬업|푸시업|팔굽|pushup|push)/.test(s)) return 0.69; // Suprak 2011 & Ebben 2011 mean (~64-75%)
+  return 1.0; // Pull-ups, Dips, Squats = 100% BW
+}
+
+function estimateCalisthenics1RM(totalLoad, reps) {
+  const r = Number(reps) || 0;
+  if (totalLoad <= 0 || r <= 0) return 0;
+  if (r === 1) return totalLoad;
+  const rCapped = Math.min(r, 25);
+  const epley = totalLoad * (1 + rCapped / 30);
+  const brzycki = rCapped < 36 ? totalLoad * (36 / (37 - rCapped)) : epley;
+  // Blend Epley & Brzycki per calisthenics prediction guidance; damp slightly past 12 reps
+  if (rCapped <= 12) return (epley + brzycki) / 2;
+  return totalLoad * (1 + rCapped / 34);
+}
+
+function estimateRepsForLoad(target1RM, targetLoad) {
+  if (target1RM <= 0 || targetLoad <= 0) return 0;
+  if (targetLoad >= target1RM) return targetLoad <= target1RM * 1.02 ? 1 : 0;
+  const rEpley = 30 * (target1RM / targetLoad - 1);
+  const rBrzycki = 37 - 36 * (targetLoad / target1RM);
+  return Math.max(1, Math.round(((rEpley + rBrzycki) / 2) * 10) / 10);
+}
+
+function findPairedExercise(ex, list = getExercises()) {
+  if (!ex) return null;
+  const name = ex.name;
+  const wantWeighted = !ex.weighted;
+  const isPull = /(풀업|턱걸이|친업|pullup|chinup)/.test(name.replace(/\s+/g, ''));
+  const isDip = /(딥스|딥\b|dip)/.test(name.replace(/\s+/g, ''));
+  const isPush = /(푸쉬업|푸시업|팔굽|pushup)/.test(name.replace(/\s+/g, ''));
+  const isSquat = /(스쿼트|squat)/.test(name.replace(/\s+/g, ''));
+  return (
+    list.find((other) => {
+      if (other.id === ex.id || Boolean(other.weighted) !== wantWeighted) return false;
+      const o = other.name.replace(/\s+/g, '');
+      if (isPull) return /(풀업|턱걸이|친업|pullup|chinup)/.test(o);
+      if (isDip) return /(딥스|딥\b|dip)/.test(o);
+      if (isPush) return /(푸쉬업|푸시업|팔굽|pushup)/.test(o);
+      if (isSquat) return /(스쿼트|squat)/.test(o);
+      return false;
+    }) || null
+  );
+}
+
+function computeScientificPrescription(p) {
+  const hM = p.height ? p.height / 100 : null;
+  const bmi = hM && p.weight ? Math.round((p.weight / (hM * hM)) * 10) / 10 : null;
+  let ffm = null;
+  let ffmi = null;
+  let normFfmi = null;
+  let ffmiTier = null;
+
+  if (p.bodyFat && p.weight) {
+    ffm = Math.round(p.weight * (1 - p.bodyFat / 100) * 10) / 10;
+    if (hM) {
+      ffmi = Math.round((ffm / (hM * hM)) * 10) / 10;
+      normFfmi = Math.round((ffmi + 6.3 * (1.8 - hM)) * 10) / 10;
+      if (p.sex === 'f') {
+        ffmiTier = normFfmi < 14.5 ? '기초(성장 여력 큼)' : normFfmi < 16.5 ? '평균' : normFfmi < 19 ? '우수·중상급' : '최상급 내추럴';
+      } else {
+        ffmiTier = normFfmi < 18 ? '기초(성장 여력 큼)' : normFfmi < 20 ? '평균' : normFfmi < 22 ? '우수·중상급' : '최상급 내추럴';
+      }
+    }
+  }
+  const smmPct = p.smm && p.weight ? Math.round((p.smm / p.weight) * 1000) / 10 : null;
+
+  const deltaKg = p.targetWeight && p.weight ? Math.round((p.targetWeight - p.weight) * 10) / 10 : 0;
+  let phase = 'recomp';
+  let phaseLabel = '유지 · 체성분 재구성';
+  if (deltaKg < -1) {
+    phase = 'cut';
+    phaseLabel = `체지방 감량 (${deltaKg}kg)`;
+  } else if (deltaKg > 1) {
+    phase = 'bulk';
+    phaseLabel = `근비대 · 증량 (+${deltaKg}kg)`;
+  }
+
+  let weeklySets = '10–14세트';
+  let intensityPct = '65–80% 1RM';
+  let repRange = '8–12회';
+  let rirTarget = '1–2 RIR';
+  let restTime = '1.5–2.5분';
+  const notes = [];
+
+  if (p.experience === 'novice') {
+    weeklySets = phase === 'cut' ? '8–10세트' : '9–12세트';
+    intensityPct = '60–70% 1RM';
+    repRange = '8–12회';
+    rirTarget = '2–3 RIR';
+    restTime = '1.5–2분';
+    notes.push('ACSM 입문자 기준: 실패 지점 직전(2–3 RIR)에서 자세 안정성과 신경계 적응을 우선하세요.');
+  } else if (phase === 'cut') {
+    weeklySets = '8–12세트 (MEV 유지)';
+    intensityPct = '70–85% 1RM';
+    repRange = '6–10회';
+    rirTarget = '1–3 RIR';
+    restTime = '2–3분';
+    notes.push('Helms·Schoenfeld 감량기 가이드: 회복 에너지가 제한되므로 주간 세트 수를 1/3가량 줄이되 중량 강도(70–85%)를 유지해야 근손실을 막습니다.');
+  } else if (phase === 'bulk') {
+    weeklySets = p.experience === 'advanced' ? '14–20세트' : '12–16세트';
+    intensityPct = '65–85% 1RM';
+    repRange = '6–12회';
+    rirTarget = '0–2 RIR';
+    restTime = '2–3분 (고중량 3–4분)';
+    notes.push('Schoenfeld 근비대 가이드: 잉여 칼로리로 회복력이 높아 부위별 주 12–20세트의 다세트 볼륨과 적극적인 점진적 과부하가 유리합니다.');
+  } else {
+    weeklySets = '10–15세트';
+    intensityPct = '65–82% 1RM';
+    repRange = '6–12회';
+    rirTarget = '1–2 RIR';
+    restTime = '2–3분';
+    notes.push('ACSM 중·상급 재구성 기준: 부위별 주 2회 빈도로 총 10–15세트를 1–2 RIR 강도로 수행하세요.');
+  }
+
+  if (phase === 'cut' && (bmi >= 24 || (p.bodyFat && p.bodyFat >= (p.sex === 'f' ? 28 : 20)))) {
+    notes.push(`목표 체중(${p.targetWeight}kg) 감량 진행 시 턱걸이·딥스 체감 부하가 약 ${Math.abs(deltaKg)}kg 줄어 맨몸 횟수가 자연 상승합니다.`);
+  }
+  if (normFfmi && normFfmi >= (p.sex === 'f' ? 18 : 21)) {
+    notes.push(`정규화 FFMI ${normFfmi}(${ffmiTier})로 근육량이 높은 수준입니다. 1.25–2.5kg 미세 증량과 디로드 주기를 병행하세요.`);
+  }
+  if (smmPct !== null) {
+    const smmHigh = p.sex === 'f' ? 37 : 43;
+    notes.push(`현재 체중 대비 골격근량 비율은 ${smmPct}%${smmPct >= smmHigh ? ' (우수)' : ' (점진적 근비대 성장 구간)'}입니다.`);
+  }
+
+  return {
+    profile: p,
+    bmi,
+    ffm,
+    ffmi,
+    normFfmi,
+    ffmiTier,
+    smmPct,
+    phase,
+    phaseLabel,
+    weeklySets,
+    intensityPct,
+    repRange,
+    rirTarget,
+    restTime,
+    notes,
+  };
+}
 
 const key = (suffix, exerciseId = id) => prefix + exerciseId + '.' + suffix;
 const timerKey = (dateStr) => prefix + 'timer.' + dateStr;
@@ -626,10 +805,34 @@ async function persist(k, value, base) {
   return persistMany([{ fullKey: k, value, base }]);
 }
 
-function recommend(config, history, weighted = isWeighted()) {
+function recommend(config, history, weighted = isWeighted(), exObj = currentExercise()) {
   const last = history.at(-1);
   const initial = Array(config.count).fill(config.base);
   if (!last) {
+    // If starting a weighted calisthenics exercise and its paired bodyweight exercise has logs, compute scientific starting target
+    if (weighted && exObj) {
+      const pairEx = findPairedExercise(exObj);
+      if (pairEx) {
+        const pairLogs = sessionsFor(pairEx.id);
+        const pairLast = pairLogs.at(-1);
+        if (pairLast && pairLast.reps?.length) {
+          const bw = getBodyProfile().weight;
+          const bf = bwFactorForExercise(pairEx.name);
+          const avgPairRep = Math.max(1, Math.round(total(pairLast.reps) / pairLast.reps.length));
+          const oneRm = estimateCalisthenics1RM(bw * bf, avgPairRep);
+          const stepKg = config.startKg > 0 ? config.startKg : 5;
+          const eqReps = Math.round(estimateRepsForLoad(oneRm, bw * bf + stepKg));
+          if (eqReps >= 1 && oneRm > bw * bf + stepKg) {
+            const safeReps = Math.max(2, Math.min(15, eqReps));
+            return {
+              reps: Array(config.count).fill(safeReps),
+              kg: stepKg,
+              reason: `기존 '${pairEx.name}'(평균 ${avgPairRep}회 · 체중 ${bw}kg 기준 추정 1RM ${Math.round(oneRm)}kg)에서 +${stepKg}kg 중량으로 과학 환산한 시작 목표예요.`,
+            };
+          }
+        }
+      }
+    }
     return {
       reps: initial,
       kg: weighted ? config.startKg : 0,
@@ -1203,9 +1406,108 @@ function renderRestCoachHtml(fullList, decliningItems) {
   `;
 }
 
+function renderLoadConverterHtml(profile) {
+  const bw = profile.weight || 70;
+  const kindFactorMap = {
+    pull: { label: '풀업 · 턱걸이 · 딥스 · 스쿼트 (100% 체중)', factor: 1.0 },
+    push: { label: '푸쉬업 (평균 ~69% 체중 · Suprak/Ebben)', factor: 0.69 },
+  };
+  const info = kindFactorMap[convState.kind] || kindFactorMap.pull;
+  const effBw = Math.round(bw * info.factor * 10) / 10;
+  const tml = Math.round((effBw + (Number(convState.addedKg) || 0)) * 10) / 10;
+  const est1RM = Math.round(estimateCalisthenics1RM(tml, convState.reps) * 10) / 10;
+  const eqSteps = [0, 2.5, 5, 7.5, 10, 15];
+  const eqRows = eqSteps.map((addKg) => {
+    const load = effBw + addKg;
+    const eqReps = estimateRepsForLoad(est1RM, load);
+    return {
+      addKg,
+      load: Math.round(load * 10) / 10,
+      eqReps,
+    };
+  });
+
+  return `
+    <section class="card ov-conv-card">
+      <div class="section-head">
+        <div>
+          <p class="kicker">EQUIVALENCE CALCULATOR</p>
+          <h2>맨몸 ↔ 중량 과부하 환산기</h2>
+        </div>
+        <button type="button" class="soft-btn js-open-body-profile">체중 ${bw}kg 변경</button>
+      </div>
+      <div class="ov-conv-controls">
+        <div class="rank-mode-tabs" role="group" aria-label="동작 생체역학 계수">
+          <button type="button" class="rank-mode-btn ov-conv-kind" data-kind="pull" aria-pressed="${convState.kind === 'pull'}">풀업·딥스·스쿼트 (100%)</button>
+          <button type="button" class="rank-mode-btn ov-conv-kind" data-kind="push" aria-pressed="${convState.kind === 'push'}">푸쉬업 (69%)</button>
+        </div>
+        <div class="ov-conv-inputs">
+          <label><span>기준 반복(회)</span><input id="convRepsInput" type="number" min="1" max="25" value="${convState.reps}" inputmode="numeric"></label>
+          <label><span>기준 추가 중량(kg)</span><input id="convKgInput" type="number" min="0" max="150" step="0.5" value="${convState.addedKg}" inputmode="decimal"></label>
+        </div>
+      </div>
+      <div class="ov-conv-headline">
+        <span>실제 이동 하중 <b>${tml} kg</b> (${effBw}kg + ${Number(convState.addedKg) || 0}kg)</span>
+        <span>추정 1RM <b>${est1RM} kg</b></span>
+      </div>
+      <div class="ov-conv-grid">
+        ${eqRows
+          .map(
+            (r) => `
+            <div class="ov-conv-cell${r.addKg === Number(convState.addedKg) ? ' is-cur' : ''}">
+              <span>${r.addKg === 0 ? '맨몸 (0kg)' : `+${r.addKg} kg`}</span>
+              <strong>${r.eqReps > 0 ? `${r.eqReps}회` : '1RM 초과'}</strong>
+              <small>총 ${r.load} kg</small>
+            </div>
+          `,
+          )
+          .join('')}
+      </div>
+      <p class="ov-chart-note">체중 합산 하중(TML = 체중 계수 + 추가 중량)에 Epley·Brzycki 평균 추정식을 적용해 동등한 강도의 반복 수를 환산해요.</p>
+    </section>
+  `;
+}
+
+function renderBodyRxCardHtml(rx) {
+  const p = rx.profile;
+  const metaParts = [];
+  if (p.height) metaParts.push(`${p.height}cm`);
+  metaParts.push(`${p.weight}kg`);
+  if (p.targetWeight) metaParts.push(`목표 ${p.targetWeight}kg`);
+  if (rx.bmi) metaParts.push(`BMI ${rx.bmi}`);
+  if (rx.normFfmi) metaParts.push(`FFMI ${rx.normFfmi}`);
+
+  return `
+    <section class="card ov-rx-card">
+      <div class="section-head">
+        <div>
+          <p class="kicker">PERSONALIZED INTENSITY</p>
+          <h2>신체 · 목표 기반 강도 처방</h2>
+        </div>
+        <button type="button" class="soft-btn js-open-body-profile">${p.configured ? '수정하기' : '내 신체 입력'}</button>
+      </div>
+      <div class="ov-rx-profile-line">
+        <span class="ov-rx-phase">${escHtml(rx.phaseLabel)}</span>
+        <small>${escHtml(metaParts.join(' · '))}${rx.ffmiTier ? ` (${escHtml(rx.ffmiTier)})` : ''}</small>
+      </div>
+      <div class="ov-rx-metrics">
+        <div><span>주간 부위 볼륨</span><strong>${escHtml(rx.weeklySets)}</strong></div>
+        <div><span>목표 강도 · 반복</span><strong>${escHtml(rx.intensityPct)} · ${escHtml(rx.repRange)}</strong></div>
+        <div><span>권장 여유도 (RIR)</span><strong>${escHtml(rx.rirTarget)}</strong></div>
+        <div><span>세트 간 휴식</span><strong>${escHtml(rx.restTime)}</strong></div>
+      </div>
+      <ul class="ov-coach-tips">
+        ${rx.notes.map((n) => `<li>${escHtml(n)}</li>`).join('')}
+      </ul>
+    </section>
+  `;
+}
+
 function renderOverview() {
   const root = $('overviewSection');
   if (!root) return;
+  const profile = getBodyProfile();
+  const rx = computeScientificPrescription(profile);
   const fullList = getExercises();
   const list = activePart === 'ALL' ? fullList : fullList.filter((ex) => ex.part === activePart);
   const allSeries = fullList.map((ex, idx) => ({
@@ -1498,6 +1800,11 @@ function renderOverview() {
       ${renderRestCoachHtml(fullList, decliningItems)}
     </div>
 
+    <div class="ov-analytics-row">
+      ${renderBodyRxCardHtml(rx)}
+      ${renderLoadConverterHtml(profile)}
+    </div>
+
     <section class="ov-grid-wrap">
       <div class="ov-grid-head">
         <h2>${activePart === 'ALL' ? '부위별 묶음 · 종목별 성장 및 다음 목표' : `${escHtml(activePart)} 부위 종목 (${series.length})`}</h2>
@@ -1549,6 +1856,26 @@ function renderOverview() {
       fetchGeminiRestAdvice(buildSmartRestCoachData(fullList, decliningItems), decliningItems);
     };
   }
+  for (const btn of root.querySelectorAll('.js-open-body-profile')) {
+    btn.onclick = openBodyProfileModal;
+  }
+  for (const btn of root.querySelectorAll('.ov-conv-kind')) {
+    btn.onclick = () => {
+      convState.kind = btn.dataset.kind;
+      renderOverview();
+    };
+  }
+  const convRepsEl = $('convRepsInput');
+  const convKgEl = $('convKgInput');
+  const bindConvInput = (el, field, minVal, maxVal) => {
+    if (!el) return;
+    el.onchange = () => {
+      convState[field] = Math.max(minVal, Math.min(maxVal, Number(el.value) || minVal));
+      renderOverview();
+    };
+  };
+  bindConvInput(convRepsEl, 'reps', 1, 25);
+  bindConvInput(convKgEl, 'addedKg', 0, 150);
   for (const pill of root.querySelectorAll('.ov-legend-pill')) {
     pill.onclick = () => {
       const targetId = pill.dataset.ovToggle;
@@ -1808,6 +2135,39 @@ function render() {
     $('reason').textContent =
       '다음 운동 목표 · ' + (weighted ? '+' + next.kg + ' kg · ' : '') + next.reps.join(' · ') + '회. ' + next.reason;
   }
+
+  // Scientific Bodyweight <-> Weighted Equivalence Summary on Hero Card
+  const equivEl = $('heroEquiv');
+  if (equivEl) {
+    const bp = getBodyProfile();
+    const factor = bwFactorForExercise(ex.name);
+    const repSample = target.reps[0] || 5;
+    const baseLoad = bp.weight * factor + (weighted ? Number(target.kg) || 0 : 0);
+    const est1RM = estimateCalisthenics1RM(baseLoad, repSample);
+    const pairedEx = findPairedExercise(ex);
+    const isCalisthenics = factor < 1 || /(풀업|턱걸이|딥스|딥\b|스쿼트|푸쉬업|푸시업|팔굽)/.test(ex.name.replace(/\s+/g, ''));
+    if (isCalisthenics && est1RM > 0) {
+      let equivSummary = '';
+      if (!weighted) {
+        const eq5 = estimateRepsForLoad(est1RM, bp.weight * factor + 5);
+        const eq10 = estimateRepsForLoad(est1RM, bp.weight * factor + 10);
+        const partsEq = [];
+        if (eq5 > 0) partsEq.push(`+5kg 약 ${eq5}회`);
+        if (eq10 > 0) partsEq.push(`+10kg 약 ${eq10}회`);
+        equivSummary = partsEq.length ? ` ↔ ${pairedEx ? pairedEx.name : '중량'} ${partsEq.join(' · ')} 수준` : '';
+      } else {
+        const bwReps = estimateRepsForLoad(est1RM, bp.weight * factor);
+        equivSummary = bwReps > 0 ? ` ↔ ${pairedEx ? pairedEx.name : '맨몸'} 약 ${bwReps}회 수준` : '';
+      }
+      equivEl.textContent = `체중 ${bp.weight}kg 기준 · 이동 하중 ${Math.round(baseLoad * 10) / 10}kg · 추정 1RM ${Math.round(est1RM * 10) / 10}kg${equivSummary}`;
+      equivEl.hidden = false;
+    } else {
+      equivEl.hidden = true;
+      equivEl.textContent = '';
+    }
+  }
+
+  renderBodyProfileBtn();
 
   const actual = draft || saved;
   renderWeightControl($('load'), 'kg', actual?.kg ?? target.kg);
@@ -3154,6 +3514,113 @@ $('importMemoForm').onsubmit = async (e) => {
       ovRoot.prepend(banner);
     }
   }
+};
+
+// ==================== BODY PROFILE & SCIENCE MODAL ====================
+function renderBodyProfileBtn() {
+  const btn = $('bodyProfileBtn');
+  if (!btn) return;
+  const p = getBodyProfile();
+  if (!p.configured) {
+    btn.textContent = '신체 · 목표';
+    btn.classList.remove('is-connected');
+  } else {
+    const goalTxt = p.targetWeight && p.targetWeight !== p.weight ? ` → ${p.targetWeight}kg` : '';
+    btn.textContent = `${p.weight}kg${goalTxt}`;
+    btn.classList.add('is-connected');
+  }
+}
+
+function readBodyProfileFormDraft() {
+  return {
+    sex: $('bpSex').value === 'f' ? 'f' : 'm',
+    height: $('bpHeight').value ? Number($('bpHeight').value) : null,
+    weight: Number($('bpWeight').value) || 70,
+    targetWeight: $('bpTargetWeight').value ? Number($('bpTargetWeight').value) : null,
+    experience: $('bpExperience').value || 'intermediate',
+    smm: $('bpSmm').value ? Number($('bpSmm').value) : null,
+    bodyFat: $('bpBodyFat').value ? Number($('bpBodyFat').value) : null,
+    configured: true,
+  };
+}
+
+function updateBodyProfilePreview() {
+  const preview = $('bpLivePreview');
+  if (!preview) return;
+  const draft = readBodyProfileFormDraft();
+  const rx = computeScientificPrescription(draft);
+  const bmiTxt = rx.bmi ? `BMI ${rx.bmi}` : '';
+  const ffmiTxt = rx.normFfmi ? ` · 정규화 FFMI ${rx.normFfmi} (${rx.ffmiTier})` : '';
+  const pullEq5 = estimateRepsForLoad(estimateCalisthenics1RM(draft.weight, 8), draft.weight + 5);
+  preview.innerHTML = `
+    <div class="bp-prev-head">
+      <strong>${escHtml(rx.phaseLabel)}</strong>
+      <span>${escHtml(bmiTxt + ffmiTxt)}</span>
+    </div>
+    <div class="bp-prev-grid">
+      <div><span>주간 볼륨</span><b>${escHtml(rx.weeklySets)}</b></div>
+      <div><span>권장 강도</span><b>${escHtml(rx.intensityPct)} (${escHtml(rx.repRange)})</b></div>
+      <div><span>권장 여유</span><b>${escHtml(rx.rirTarget)} · 휴식 ${escHtml(rx.restTime)}</b></div>
+      <div><span>맨몸 턱걸이 8회 환산</span><b>+5kg 약 ${pullEq5}회</b></div>
+    </div>
+  `;
+}
+
+function syncBodySexUI(val) {
+  $('bpSex').value = val;
+  for (const btn of $('bpSexChoices').querySelectorAll('.effort-btn')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.sex === val));
+  }
+}
+
+function openBodyProfileModal() {
+  clearDeleteConfirmations();
+  const p = getBodyProfile();
+  syncBodySexUI(p.sex);
+  $('bpHeight').value = p.height ?? '';
+  $('bpWeight').value = p.weight ?? 70;
+  $('bpTargetWeight').value = p.targetWeight ?? '';
+  $('bpExperience').value = p.experience || 'intermediate';
+  $('bpSmm').value = p.smm ?? '';
+  $('bpBodyFat').value = p.bodyFat ?? '';
+  showNotice('', false, $('bpNotice'));
+  updateBodyProfilePreview();
+  $('bodyProfileDialog').showModal();
+  $('bpWeight').focus();
+}
+
+$('bodyProfileBtn').onclick = openBodyProfileModal;
+$('closeBodyProfile').onclick = () => $('bodyProfileDialog').close();
+$('cancelBodyProfile').onclick = () => $('bodyProfileDialog').close();
+$('bpSexChoices').onclick = (e) => {
+  const btn = e.target.closest('.effort-btn');
+  if (!btn) return;
+  syncBodySexUI(btn.dataset.sex);
+  updateBodyProfilePreview();
+};
+for (const fid of ['bpHeight', 'bpWeight', 'bpTargetWeight', 'bpExperience', 'bpSmm', 'bpBodyFat']) {
+  $(fid)?.addEventListener('input', updateBodyProfilePreview);
+  $(fid)?.addEventListener('change', updateBodyProfilePreview);
+}
+
+$('bpResetBtn').onclick = () => {
+  localStorage.removeItem(BODY_PROFILE_KEY);
+  $('bodyProfileDialog').close();
+  render();
+  showNotice('신체 정보를 기본값(70kg)으로 되돌렸어요.');
+};
+
+$('bodyProfileForm').onsubmit = (e) => {
+  e.preventDefault();
+  const nextProfile = readBodyProfileFormDraft();
+  if (nextProfile.weight < 30 || nextProfile.weight > 200) {
+    showNotice('체중은 30~200 kg 사이로 입력해 주세요.', true, $('bpNotice'));
+    return;
+  }
+  localStorage.setItem(BODY_PROFILE_KEY, JSON.stringify(nextProfile));
+  $('bodyProfileDialog').close();
+  render();
+  showNotice('신체 정보와 과학적 맞춤 강도 처방을 적용했어요.');
 };
 
 // Live 1s Clock & Realtime Presence Init
