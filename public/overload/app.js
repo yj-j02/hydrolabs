@@ -1281,7 +1281,7 @@ function renderExerciseTabs() {
   ovBtn.setAttribute('aria-pressed', String(viewMode === 'overview'));
   ovBtn.innerHTML =
     '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="9" width="3" height="5.5" rx="1" fill="currentColor"/><rect x="6.5" y="5" width="3" height="9.5" rx="1" fill="currentColor"/><rect x="11.5" y="2" width="3" height="12.5" rx="1" fill="currentColor"/></svg>' +
-    '<span>전체 비교</span>';
+    '<span>내 전체 운동 기록</span>';
   ovBtn.onclick = () => {
     viewMode = 'overview';
     localStorage.setItem(prefix + 'view', 'overview');
@@ -1338,7 +1338,7 @@ function renderExerciseTabs() {
   importBtn.type = 'button';
   importBtn.id = 'importMemoBtn';
   importBtn.className = 'exercise-manage-btn is-import';
-  importBtn.textContent = '📋 메모 가져오기';
+  importBtn.textContent = '📋 이전 운동 기록 가져오기';
   importBtn.onclick = openImportMemoModal;
   nav.append(importBtn);
 }
@@ -1367,7 +1367,7 @@ function render() {
       weekday: 'long',
       ...(cloud.name ? { timeZone: 'Asia/Seoul' } : {}),
     }) + (viewMode === 'overview' ? ' · OVERVIEW' : ' · TODAY');
-  $('pageTitle').textContent = viewMode === 'overview' ? '전체 운동 비교' : '오늘의 트레이닝';
+  $('pageTitle').textContent = viewMode === 'overview' ? '내 전체 운동 기록' : '오늘의 트레이닝';
   $('todayBadge').hidden = viewMode === 'overview' || !saved;
   $('exerciseLayout').hidden = viewMode === 'overview';
   $('overviewSection').hidden = viewMode !== 'overview';
