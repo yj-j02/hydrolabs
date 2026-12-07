@@ -1,21 +1,242 @@
 <!doctype html>
 <html lang="ko">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101d33">
-<title>Overload · hydro labs</title>
-<link rel="icon" href="../logos/overload_app_icon.svg">
-<link rel="stylesheet" href="style.css?v=account-sets-1">
-<header><div class="brand"><img src="../logos/overload_app_icon.svg" alt="">Overload</div><div class="actions"><button id="account" class="ghost">로그인</button><a href="../">hydro labs ↗</a></div></header>
-<main>
-  <p class="date" id="date"></p><h1>오늘의 트레이닝</h1>
-  <nav id="exercises" aria-label="운동 선택"></nav>
-  <div class="layout">
-    <div><section class="hero"><div class="top"><span>오늘의 목표</span><button id="settings" class="ghost">기준 설정</button></div><h2 id="exercise"></h2><div class="goal" id="goal"></div><p id="reason"></p></section>
-    <section><h2>세트 기록</h2><form id="session"><div id="load"></div><div id="sets"></div><div class="set-tools"><button type="button" id="addSet">＋ 세트 추가</button><button type="button" id="removeSet" class="ghost">마지막 세트 빼기</button></div><label class="effort">마지막 세트가 어땠나요?<select id="effort"><option value="">선택해 주세요</option><option value="room">2회 이상 더 가능</option><option value="hard">0–1회 더 가능</option></select></label><button class="primary" id="save">오늘 기록 저장</button></form><p role="status" id="notice"></p></section></div>
-    <aside><section><p class="kicker">PROGRESS</p><h2>성장 추이</h2><div id="trend"></div></section><section><h2>최근 운동</h2><div id="history"></div></section></aside>
-  </div><footer id="syncInfo" role="status"></footer>
-</main>
-<dialog id="config"><form id="configForm"><h2>운동 기준 설정</h2><label>시작 반복 수 · 세트당<input id="base" type="number" required min="1" max="100"></label><label>세트 수<input id="count" type="number" required min="1" max="100"></label><div id="weightConfig"><label>시작 추가 중량 (kg)<input id="startKg" type="number" min="0" max="300" step="0.25"></label><label>증량 단위 (kg)<input id="stepKg" type="number" min="0.25" max="20" step="0.25"></label></div><div class="actions"><button type="button" id="cancel">취소</button><button class="primary">기준 저장</button></div></form></dialog>
-<dialog id="accountDialog"><h2 id="accountTitle">운동 계정 연결</h2><div id="guestPanel"><p>5apps Storage로 로그인하면 휴대폰과 PC에서 같은 기록과 목표를 열 수 있어요.</p><form id="loginForm"><label>5apps 사용자 이름<input id="username" required autocomplete="username" autocapitalize="none" placeholder="사용자 이름 또는 이름@5apps.com"></label><button class="primary">5apps로 로그인</button></form><a href="https://5apps.com/users/sign_up?site=storage" target="_blank" rel="noopener noreferrer">처음이라면 저장소 계정 만들기 ↗</a></div><div id="memberPanel" hidden><p>이 기기의 기존 기록과 운동 기준을 계정으로 가져올 수 있어요. 같은 운동·날짜의 기록은 계정에 저장된 내용을 유지해요.</p><button id="import">기존 기록 가져오기</button><button id="refresh">다시 동기화</button><button id="logout">로그아웃</button></div><p id="accountStatus" role="status"></p><button id="closeAccount">닫기</button></dialog>
-<script type="module" src="app.js?v=account-sets-1"></script></html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B1F3A">
+  <title>Overload · hydro labs</title>
+  <link rel="icon" href="../logos/overload_app_icon.svg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="style.css?v=20261207-ui-edit">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="../logos/overload_app_icon.svg" alt="Overload 아이콘">
+        <div class="brand-text">
+          <span class="brand-title">Overload</span>
+          <span class="brand-sub">by hydro labs</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="account" class="chip-btn" type="button">로그인</button>
+        <a class="link-btn" href="../">hydro labs ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="page-head">
+      <div class="page-head-copy">
+        <p class="date" id="date"></p>
+        <h1>오늘의 트레이닝</h1>
+      </div>
+      <div class="summary-badge" id="todayBadge" hidden>오늘 완료</div>
+    </div>
+
+    <nav id="exercises" class="exercise-tabs" aria-label="운동 선택"></nav>
+
+    <div class="layout">
+      <div class="primary-col">
+        <section class="card hero-card">
+          <svg aria-hidden="true" class="hero-waves" viewBox="0 0 600 180" preserveAspectRatio="none">
+            <path d="M0,78 C120,48 220,108 360,72 C470,44 540,68 600,56 L600,180 L0,180 Z" fill="rgba(255,255,255,0.08)"/>
+            <path d="M0,124 C130,98 240,148 390,114 C495,90 555,112 600,102 L600,180 L0,180 Z" fill="rgba(255,255,255,0.07)"/>
+          </svg>
+          <div class="hero-content">
+            <div class="hero-top">
+              <span class="hero-pill">오늘의 목표</span>
+              <button id="settings" class="hero-ghost-btn" type="button">기준 설정</button>
+            </div>
+            <div class="hero-title-row">
+              <h2 id="exercise"></h2>
+              <span class="hero-total-pill" id="goalTotal"></span>
+            </div>
+            <div class="goal" id="goal"></div>
+            <p class="hero-reason" id="reason"></p>
+          </div>
+        </section>
+
+        <section class="card session-card">
+          <div class="section-head">
+            <div>
+              <h2>세트 기록</h2>
+              <p class="section-sub" id="sessionVolume">세트를 입력해 주세요</p>
+            </div>
+            <button type="button" id="fillGoal" class="soft-btn">목표대로 채우기</button>
+          </div>
+
+          <form id="session">
+            <div id="load"></div>
+            <div id="sets" class="sets-list"></div>
+
+            <div class="set-tools">
+              <button type="button" id="addSet" class="soft-btn">＋ 세트 추가</button>
+              <button type="button" id="removeSet" class="soft-btn">− 마지막 세트 빼기</button>
+            </div>
+
+            <div class="effort-block">
+              <span class="effort-label">마지막 세트가 어땠나요?</span>
+              <input type="hidden" id="effort" value="">
+              <div class="effort-choices" id="effortChoices" role="group" aria-label="마지막 세트 체감 난이도">
+                <button type="button" class="effort-btn" data-effort="room">
+                  <strong>2회 이상 더 가능</strong>
+                  <span>다음 세션 증량 · 반복 추가</span>
+                </button>
+                <button type="button" class="effort-btn" data-effort="hard">
+                  <strong>0–1회 더 가능</strong>
+                  <span>현재 목표 유지</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="submit-row">
+              <button type="submit" class="primary-btn" id="save">오늘 기록 저장</button>
+              <button type="button" class="danger-soft-btn" id="deleteToday" hidden>오늘 기록 삭제</button>
+            </div>
+          </form>
+          <p role="status" class="notice" id="notice"></p>
+        </section>
+      </div>
+
+      <aside class="side-col">
+        <section class="card trend-card">
+          <div class="section-head">
+            <div>
+              <p class="kicker">PROGRESS</p>
+              <h2>성장 추이</h2>
+            </div>
+          </div>
+          <div id="trend"></div>
+        </section>
+
+        <section class="card history-card">
+          <div class="section-head">
+            <div>
+              <h2>운동 기록</h2>
+              <p class="section-sub" id="historyCount"></p>
+            </div>
+            <button type="button" id="toggleAllHistory" class="soft-btn" hidden>전체 보기</button>
+          </div>
+          <div id="history"></div>
+        </section>
+      </aside>
+    </div>
+
+    <footer id="syncInfo" role="status"></footer>
+  </main>
+
+  <dialog id="config" class="modal">
+    <form id="configForm">
+      <div class="modal-head">
+        <div>
+          <p class="kicker">TARGET SETTINGS</p>
+          <h2>운동 기준 설정</h2>
+        </div>
+        <button type="button" id="cancel" class="icon-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>시작 반복 수 · 세트당 (회)</span>
+          <input id="base" type="number" required min="1" max="100" inputmode="numeric">
+        </label>
+        <label class="field">
+          <span>기본 세트 수</span>
+          <input id="count" type="number" required min="1" max="100" inputmode="numeric">
+        </label>
+        <div id="weightConfig" class="field-group">
+          <label class="field">
+            <span>시작 추가 중량 (kg)</span>
+            <input id="startKg" type="number" min="0" max="300" step="0.25" inputmode="decimal">
+          </label>
+          <label class="field">
+            <span>증량 단위 (kg)</span>
+            <input id="stepKg" type="number" min="0.25" max="20" step="0.25" inputmode="decimal">
+          </label>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="cancelFooter" class="soft-btn">취소</button>
+        <button type="submit" class="primary-btn">기준 저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="editLogDialog" class="modal modal-wide">
+    <form id="editLogForm">
+      <div class="modal-head">
+        <div>
+          <p class="kicker" id="editLogMeta"></p>
+          <h2>운동 기록 수정</h2>
+        </div>
+        <button type="button" id="closeEditLog" class="icon-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="editLogLoad"></div>
+        <div id="editLogSets" class="sets-list"></div>
+        <div class="set-tools">
+          <button type="button" id="editAddSet" class="soft-btn">＋ 세트 추가</button>
+          <button type="button" id="editRemoveSet" class="soft-btn">− 마지막 세트 빼기</button>
+        </div>
+        <div class="effort-block">
+          <span class="effort-label">마지막 세트 여유도</span>
+          <input type="hidden" id="editEffort" value="">
+          <div class="effort-choices" id="editEffortChoices" role="group" aria-label="기록 수정 세트 난이도">
+            <button type="button" class="effort-btn" data-effort="room">
+              <strong>2회 이상 더 가능</strong>
+              <span>다음 세션 증량</span>
+            </button>
+            <button type="button" class="effort-btn" data-effort="hard">
+              <strong>0–1회 더 가능</strong>
+              <span>목표 유지</span>
+            </button>
+          </div>
+        </div>
+        <p role="status" class="notice" id="editLogNotice"></p>
+      </div>
+      <div class="modal-actions modal-actions-split">
+        <button type="button" id="deleteEditLog" class="danger-soft-btn">기록 삭제</button>
+        <div class="modal-actions-right">
+          <button type="button" id="cancelEditLog" class="soft-btn">취소</button>
+          <button type="submit" class="primary-btn">수정 저장</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="accountDialog" class="modal">
+    <div class="modal-head">
+      <div>
+        <p class="kicker">5APPS SYNC</p>
+        <h2 id="accountTitle">운동 계정 연결</h2>
+      </div>
+      <button type="button" id="closeAccount" class="icon-close" aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="guestPanel">
+        <p class="modal-desc">5apps Storage로 로그인하면 휴대폰과 PC에서 같은 기록과 목표를 열 수 있어요.</p>
+        <form id="loginForm">
+          <label class="field">
+            <span>5apps 사용자 이름</span>
+            <input id="username" required autocomplete="username" autocapitalize="none" placeholder="사용자 이름 또는 이름@5apps.com">
+          </label>
+          <button type="submit" class="primary-btn full-btn">5apps로 로그인</button>
+        </form>
+        <a class="modal-link" href="https://5apps.com/users/sign_up?site=storage" target="_blank" rel="noopener noreferrer">처음이라면 저장소 계정 만들기 ↗</a>
+      </div>
+      <div id="memberPanel" hidden>
+        <p class="modal-desc">이 기기의 기존 기록과 운동 기준을 계정으로 가져올 수 있어요. 같은 운동·날짜의 기록은 계정에 저장된 내용을 유지해요.</p>
+        <div class="member-actions">
+          <button type="button" id="import" class="soft-btn">기존 기록 가져오기</button>
+          <button type="button" id="refresh" class="soft-btn">다시 동기화</button>
+          <button type="button" id="logout" class="danger-soft-btn">로그아웃</button>
+        </div>
+      </div>
+      <p id="accountStatus" class="notice" role="status"></p>
+    </div>
+  </dialog>
+
+  <script type="module" src="app.js?v=20261207-ui-edit"></script>
+</body>
+</html>

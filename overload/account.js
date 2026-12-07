@@ -69,10 +69,22 @@ export async function merge(changes,base,importOnly=false) {
     const {records,etag} = await download();
     let count=0;
     for (const [key,r] of Object.entries(changes)) {
+      const current = Object.hasOwn(records,key) ? records[key] : null;
+      if (r === null) {
+        if (importOnly || current === null) continue;
+        if (JSON.stringify(current) !== JSON.stringify(base ?? null)) {
+          const error = Error('다른 기기에서 이 기록을 수정했어요. 최신 기록을 확인한 뒤 다시 시도해 주세요.');
+          error.conflict = true;
+          throw error;
+        }
+        delete records[key];
+        count++;
+        continue;
+      }
       if (!validRecord(key,r)) throw Error('횟수와 중량을 다시 확인해 주세요.');
       if (importOnly && Object.hasOwn(records,key)) continue;
-      if (JSON.stringify(records[key]) === JSON.stringify(r)) continue;
-      if (!importOnly && JSON.stringify(records[key] ?? null) !== JSON.stringify(base ?? null)) {
+      if (JSON.stringify(current) === JSON.stringify(r)) continue;
+      if (!importOnly && JSON.stringify(current) !== JSON.stringify(base ?? null)) {
         const error = Error('다른 기기에서 이 기록을 수정했어요. 최신 기록을 확인한 뒤 다시 저장해 주세요.');
         error.conflict = true;
         throw error;
