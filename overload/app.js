@@ -71,6 +71,8 @@ let convState = { kind: 'pull', reps: 8, addedKg: 0 };
 let routineDraftIds = [];
 let routineDraftPart = 'ALL';
 let lastAutoAdvanced = null;
+const rwCustomState = { weighted: false, part: '등', manualWeight: false, manualPart: false, note: '' };
+const rtCustomState = { weighted: false, part: '등', manualWeight: false, manualPart: false };
 
 function getBodyProfile() {
   try {
@@ -2107,6 +2109,104 @@ function switchToExerciseId(targetId, { scroll = false } = {}) {
   if (scroll) scrollToWorkoutTop();
 }
 
+function inferCustomExerciseProps(rawName) {
+  const s = String(rawName || '').trim();
+  const compact = s.toLowerCase().replace(/\s+/g, '');
+  let part = '전신';
+  if (/(벤치|체스트|플라이|푸쉬업|푸시업|팔굽|딥스|딥\b|펙덱)/.test(compact)) part = '가슴';
+  else if (/(턱걸이|풀업|친업|로우|랫풀|풀다운|데드|백익스텐|슈러그|등)/.test(compact)) part = '등';
+  else if (/(스쿼트|레그|런지|카프|힙쓰러스트|스티프|햄스트링|대퇴|하체)/.test(compact)) part = '하체';
+  else if (/(밀리터리|오버헤드|숄더|레터럴|사레레|후면|페이스풀|어깨)/.test(compact)) part = '어깨';
+  else if (/(컬|트라이셉|푸시다운|이두|삼두|해머|전완|팔)/.test(compact)) part = '팔';
+  else if (/(크런치|레그레이즈|플랭크|행잉|복근|ab\b|코어)/.test(compact)) part = '코어';
+
+  const isBodyPush = /(푸쉬업|푸시업|팔굽)/.test(compact) && !/(중량|원판|플레이트|조끼|벨트)/.test(compact);
+  const weighted =
+    !isBodyPush &&
+    /(바벨|덤벨|케이블|머신|스미스|원판|중량|벤치|프레스|로우|랫풀|풀다운|데드|레그|컬|익스텐션|익스텐|케틀벨|kg)/.test(compact);
+
+  return { part, weighted };
+}
+
+function syncCustomDefaultsFromInput(nameValue, state, btnId, selectId) {
+  const firstSegment = String(nameValue || '').split(/[,，\n]/)[0]?.trim() || '';
+  if (!firstSegment) return;
+  const inferred = inferCustomExerciseProps(firstSegment);
+  if (!state.manualWeight) {
+    state.weighted = inferred.weighted;
+    const btn = $(btnId);
+    if (btn) {
+      btn.dataset.weighted = state.weighted ? '1' : '0';
+      btn.textContent = state.weighted ? '중량' : '맨몸';
+      btn.classList.toggle('is-weighted', state.weighted);
+    }
+  }
+  if (!state.manualPart) {
+    state.part = inferred.part;
+    const sel = $(selectId);
+    if (sel) sel.value = state.part;
+  }
+}
+
+async function addCustomNamesToRoutineDraft(rawInput, state, { onDone, onError } = {}) {
+  const names = String(rawInput || '')
+    .split(/[,，\n]+/)
+    .map((s) => s.trim().slice(0, 30))
+    .filter(Boolean);
+
+  if (!names.length) {
+    onError?.('추가할 운동 이름을 입력해 주세요.');
+    return false;
+  }
+
+  let list = [...getExercises()];
+  const baseMeta = read(META_KEY);
+  const newConfigs = [];
+  const addedNames = [];
+  const pickedNames = [];
+
+  for (const name of names) {
+    const norm = name.toLowerCase().replace(/\s+/g, '');
+    const existing = list.find((ex) => ex.name.toLowerCase().replace(/\s+/g, '') === norm);
+    if (existing) {
+      if (!routineDraftIds.includes(existing.id)) routineDraftIds.push(existing.id);
+      pickedNames.push(existing.name);
+      continue;
+    }
+    if (list.length >= 30) {
+      onError?.('운동은 최대 30개까지 만들 수 있어요.');
+      break;
+    }
+    const inferred = inferCustomExerciseProps(name);
+    const weighted = state.manualWeight ? state.weighted : inferred.weighted;
+    const part = state.manualPart ? state.part : inferred.part;
+    const newId = 'ex_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const baseVal = 8;
+    const nextEx = { id: newId, name, part, base: baseVal, weighted };
+    list.push(nextEx);
+    newConfigs.push({
+      fullKey: key('config', newId),
+      value: { base: baseVal, count: 3, startKg: weighted ? 20 : 0, stepKg: 2.5 },
+      base: null,
+    });
+    routineDraftIds.push(newId);
+    addedNames.push(name);
+    pickedNames.push(name);
+  }
+
+  if (newConfigs.length) {
+    const ok = await persistMany([{ fullKey: META_KEY, value: { items: list }, base: baseMeta }, ...newConfigs]);
+    if (!ok) return false;
+  }
+
+  state.manualWeight = false;
+  state.manualPart = false;
+  renderPartTabs();
+  renderExerciseTabs();
+  onDone?.({ addedNames, pickedNames });
+  return true;
+}
+
 function renderRoutineWelcomeBody(list = getExercises()) {
   const body = $('routineWelcomeBody');
   if (!body) return;
@@ -2118,7 +2218,7 @@ function renderRoutineWelcomeBody(list = getExercises()) {
   const showLast = lastPreset.length > 0 && lastPreset.join(',') !== routineDraftIds.join(',');
 
   const seqHtml = !routineDraftIds.length
-    ? '<div class="rw-seq-empty">아직 선택된 순서가 없어요 · 아래 운동을 눌러 1번부터 담아보세요</div>'
+    ? '<div class="rw-seq-empty">아직 선택된 순서가 없어요 · 위 입력창에 직접 적거나 아래에서 눌러 담아보세요</div>'
     : `<div class="rw-seq-list">${routineDraftIds
         .map((eid, idx) => {
           const ex = byId.get(eid);
@@ -2159,6 +2259,11 @@ function renderRoutineWelcomeBody(list = getExercises()) {
     })
     .join('');
 
+  const customParts = [...new Set([...PRESET_PARTS, ...list.map((ex) => ex.part).filter((p) => p && p !== '미분류')])];
+  const partOpts = customParts
+    .map((p) => `<option value="${escHtml(p)}"${rwCustomState.part === p ? ' selected' : ''}>${escHtml(p)}</option>`)
+    .join('');
+
   body.innerHTML = `
     <div class="hero-top">
       <div class="hero-pills-left">
@@ -2171,15 +2276,24 @@ function renderRoutineWelcomeBody(list = getExercises()) {
     </div>
     <div class="rw-head-copy">
       <h2 class="rw-title">오늘 어떤 순서로 운동할까요?</h2>
-      <p class="rw-sub">원하는 순서대로 운동을 눌러 담아두면 저장할 때마다 다음 순서가 자동으로 나와요.</p>
+      <p class="rw-sub">운동 이름을 직접 입력하거나 기존 운동을 눌러 순서대로 담아 주세요.</p>
     </div>
+    <div class="rw-custom-bar">
+      <input id="rwCustomName" type="text" maxlength="80" placeholder="운동 이름 직접 입력 (예: 벤치프레스, 랫풀다운)" autocomplete="off">
+      <div class="rw-custom-controls">
+        <button type="button" id="rwCustomWeightBtn" class="rw-mode-toggle${rwCustomState.weighted ? ' is-weighted' : ''}" data-rw-weight-toggle="1" data-weighted="${rwCustomState.weighted ? '1' : '0'}">${rwCustomState.weighted ? '중량' : '맨몸'}</button>
+        <select id="rwCustomPart" class="rw-part-select" aria-label="새 운동 부위">${partOpts}</select>
+        <button type="button" class="rw-custom-add-btn" data-rw-custom-add="1">＋ 담기</button>
+      </div>
+    </div>
+    ${rwCustomState.note ? `<p class="rw-inline-note">${escHtml(rwCustomState.note)}</p>` : ''}
     <div class="rw-seq-box">${seqHtml}</div>
     ${filterHtml}
     <div class="rw-pool-grid">${poolHtml}</div>
     <div class="rw-actions">
       <button type="button" class="rw-skip-btn" data-rw-skip="1">순서 없이 진행</button>
       <button type="button" class="rw-start-btn" data-rw-start="1" ${routineDraftIds.length ? '' : 'disabled'}>
-        ${routineDraftIds.length ? `이 순서로 시작 (${routineDraftIds.length}개) ▶` : '위에서 운동을 선택해 주세요'}
+        ${routineDraftIds.length ? `이 순서로 시작 (${routineDraftIds.length}개) ▶` : '운동 입력 또는 선택 후 시작'}
       </button>
     </div>
   `;
@@ -4016,9 +4130,63 @@ function handleRoutineJumpClick(e) {
 $('routineBar')?.addEventListener('click', handleRoutineJumpClick);
 $('routineFooterNav')?.addEventListener('click', handleRoutineJumpClick);
 
+async function submitCustomWelcomeExercise() {
+  const input = $('rwCustomName');
+  if (!input) return;
+  await addCustomNamesToRoutineDraft(input.value, rwCustomState, {
+    onDone: ({ pickedNames }) => {
+      rwCustomState.note = pickedNames.length ? `'${pickedNames.join(', ')}' 순서에 담았어요.` : '';
+      renderRoutineWelcomeBody();
+      $('rwCustomName')?.focus();
+    },
+    onError: (msg) => {
+      rwCustomState.note = msg;
+      renderRoutineWelcomeBody();
+      $('rwCustomName')?.focus();
+    },
+  });
+}
+
+$('routineWelcomeBody')?.addEventListener('input', (e) => {
+  if (e.target.id === 'rwCustomName') {
+    syncCustomDefaultsFromInput(e.target.value, rwCustomState, 'rwCustomWeightBtn', 'rwCustomPart');
+  }
+});
+
+$('routineWelcomeBody')?.addEventListener('change', (e) => {
+  if (e.target.id === 'rwCustomPart') {
+    rwCustomState.part = e.target.value;
+    rwCustomState.manualPart = true;
+  }
+});
+
+$('routineWelcomeBody')?.addEventListener('keydown', (e) => {
+  if (e.target.id === 'rwCustomName' && e.key === 'Enter') {
+    e.preventDefault();
+    submitCustomWelcomeExercise();
+  }
+});
+
 $('routineWelcomeBody')?.addEventListener('click', (e) => {
+  const weightBtn = e.target.closest('[data-rw-weight-toggle]');
+  if (weightBtn) {
+    rwCustomState.weighted = !rwCustomState.weighted;
+    rwCustomState.manualWeight = true;
+    weightBtn.dataset.weighted = rwCustomState.weighted ? '1' : '0';
+    weightBtn.textContent = rwCustomState.weighted ? '중량' : '맨몸';
+    weightBtn.classList.toggle('is-weighted', rwCustomState.weighted);
+    return;
+  }
+
+  const customAddBtn = e.target.closest('[data-rw-custom-add]');
+  if (customAddBtn) {
+    submitCustomWelcomeExercise();
+    return;
+  }
+
   const toggleBtn = e.target.closest('[data-rw-toggle]');
   if (toggleBtn) {
+    rwCustomState.note = '';
     const eid = toggleBtn.dataset.rwToggle;
     const idx = routineDraftIds.indexOf(eid);
     if (idx >= 0) routineDraftIds.splice(idx, 1);
@@ -4153,10 +4321,67 @@ function openRoutineModal() {
   const current = getTodayRoutineIds();
   routineDraftIds = [...current];
   routineDraftPart = activePart !== 'ALL' ? activePart : 'ALL';
+  rtCustomState.manualWeight = false;
+  rtCustomState.manualPart = false;
+  rtCustomState.weighted = false;
+  rtCustomState.part = activePart !== 'ALL' ? activePart : '등';
+  if ($('rtCustomName')) $('rtCustomName').value = '';
+  if ($('rtCustomWeightBtn')) {
+    $('rtCustomWeightBtn').dataset.weighted = '0';
+    $('rtCustomWeightBtn').textContent = '맨몸';
+    $('rtCustomWeightBtn').classList.remove('is-weighted');
+  }
+  if ($('rtCustomPart')) $('rtCustomPart').value = rtCustomState.part;
   showNotice('', false, $('rtNotice'));
   renderRoutineModal();
   $('routineDialog').showModal();
 }
+
+async function submitCustomModalExercise() {
+  const input = $('rtCustomName');
+  if (!input) return;
+  await addCustomNamesToRoutineDraft(input.value, rtCustomState, {
+    onDone: ({ pickedNames }) => {
+      input.value = '';
+      if ($('rtCustomWeightBtn')) {
+        $('rtCustomWeightBtn').dataset.weighted = '0';
+        $('rtCustomWeightBtn').textContent = '맨몸';
+        $('rtCustomWeightBtn').classList.remove('is-weighted');
+      }
+      renderRoutineModal();
+      if (pickedNames.length) showNotice(`'${pickedNames.join(', ')}' 순서에 추가했어요.`, false, $('rtNotice'));
+      input.focus();
+    },
+    onError: (msg) => {
+      showNotice(msg, true, $('rtNotice'));
+      input.focus();
+    },
+  });
+}
+
+$('rtCustomName')?.addEventListener('input', (e) => {
+  syncCustomDefaultsFromInput(e.target.value, rtCustomState, 'rtCustomWeightBtn', 'rtCustomPart');
+});
+$('rtCustomPart')?.addEventListener('change', (e) => {
+  rtCustomState.part = e.target.value;
+  rtCustomState.manualPart = true;
+});
+$('rtCustomName')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.keyCode === 13) {
+    e.preventDefault();
+    e.stopPropagation();
+    submitCustomModalExercise();
+  }
+});
+$('rtCustomWeightBtn')?.addEventListener('click', () => {
+  rtCustomState.weighted = !rtCustomState.weighted;
+  rtCustomState.manualWeight = true;
+  const btn = $('rtCustomWeightBtn');
+  btn.dataset.weighted = rtCustomState.weighted ? '1' : '0';
+  btn.textContent = rtCustomState.weighted ? '중량' : '맨몸';
+  btn.classList.toggle('is-weighted', rtCustomState.weighted);
+});
+$('rtCustomAddBtn')?.addEventListener('click', submitCustomModalExercise);
 
 $('routineOpenBtn')?.addEventListener('click', openRoutineModal);
 $('closeRoutine')?.addEventListener('click', () => $('routineDialog').close());
@@ -4217,8 +4442,7 @@ $('rtDisableBtn')?.addEventListener('click', () => {
   showNotice('오늘 운동 순서 설정을 해제했어요.');
 });
 
-$('routineForm')?.addEventListener('submit', (e) => {
-  e.preventDefault();
+function applyRoutineModalOrder() {
   if (!routineDraftIds.length) {
     showNotice('오늘 할 운동을 1개 이상 선택해 주세요.', true, $('rtNotice'));
     return;
@@ -4229,6 +4453,13 @@ $('routineForm')?.addEventListener('submit', (e) => {
   switchToExerciseId(firstTodo, { scroll: true });
   const firstEx = getExercises().find((ex) => ex.id === firstTodo);
   showNotice(`오늘 운동 순서(${savedIds.length}종목)를 적용했어요! '${firstEx?.name || ''}'부터 시작해 보세요.`);
+}
+
+$('rtSaveBtn')?.addEventListener('click', applyRoutineModalOrder);
+$('routineForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (document.activeElement?.id === 'rtCustomName') return;
+  applyRoutineModalOrder();
 });
 
 // Live 1s Clock & Realtime Presence Init
