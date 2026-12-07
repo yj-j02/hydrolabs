@@ -7,7 +7,7 @@
   <title>Overload · hydro labs</title>
   <link rel="icon" href="../logos/overload_app_icon.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261207-routine3">
+  <link rel="stylesheet" href="style.css?v=20261207-routine5">
 </head>
 <body>
   <header class="topbar">
@@ -583,7 +583,28 @@
         </div>
         <div class="rt-section">
           <div class="rt-section-head">
-            <span class="rt-label">운동 추가 (누른 순서대로 담김)</span>
+            <span class="rt-label">운동 직접 입력 · 순서에 바로 담기</span>
+          </div>
+          <div class="rt-custom-bar">
+            <input id="rtCustomName" type="text" maxlength="80" placeholder="운동 이름 입력 (예: 벤치프레스, 랫풀다운 — 쉼표로 여러 개)" autocomplete="off">
+            <div class="rt-custom-controls">
+              <button type="button" id="rtCustomWeightBtn" class="rt-mode-toggle" data-weighted="0">맨몸</button>
+              <select id="rtCustomPart" class="rt-part-select" aria-label="새 운동 부위">
+                <option value="등">등</option>
+                <option value="가슴">가슴</option>
+                <option value="하체">하체</option>
+                <option value="어깨">어깨</option>
+                <option value="팔">팔</option>
+                <option value="코어">코어</option>
+                <option value="전신">전신</option>
+              </select>
+              <button type="button" id="rtCustomAddBtn" class="soft-btn rt-custom-add-btn">＋ 담기</button>
+            </div>
+          </div>
+        </div>
+        <div class="rt-section">
+          <div class="rt-section-head">
+            <span class="rt-label">기존 운동에서 눌러 담기</span>
           </div>
           <div id="rtPartFilter" class="rt-part-filter" role="group" aria-label="부위별 필터"></div>
           <div id="rtPoolGrid" class="rt-pool-grid"></div>
@@ -594,12 +615,12 @@
         <button type="button" id="rtDisableBtn" class="danger-soft-btn" hidden>순서 해제</button>
         <div class="modal-actions-right">
           <button type="button" id="cancelRoutine" class="soft-btn">취소</button>
-          <button type="submit" id="rtSaveBtn" class="primary-btn">이 순서로 시작</button>
+          <button type="button" id="rtSaveBtn" class="primary-btn">이 순서로 시작</button>
         </div>
       </div>
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261207-routine3"></script>
+  <script type="module" src="app.js?v=20261207-routine5"></script>
 </body>
 </html>
