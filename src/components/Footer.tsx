@@ -138,6 +138,12 @@ export function Footer() {
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[13px] text-[#8B95A1]">
           <p>© 2026 hydro Labs. All rights reserved.</p>
           <a
+            href="hydrolabs-admin:open"
+            className="font-medium text-[#6B7684] transition-colors hover:text-[#191F28]"
+          >
+            관리자 실행 · 내 PC
+          </a>
+          <a
             href="https://www.instagram.com/team_hydro_labs/"
             target="_blank"
             rel="noopener noreferrer"
