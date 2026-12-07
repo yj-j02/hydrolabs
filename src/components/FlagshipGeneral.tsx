@@ -151,7 +151,7 @@ export function FlagshipGeneral({ project, onSelectProject }: FlagshipGeneralPro
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4 mb-5">
                 <div className="flex items-center gap-3">
                   <img
-                    src="./logos/thegeneral_logo_bar.svg"
+                    src="./logos/thegeneral_logo_bar.svg?v=20261207-star"
                     alt="THE GENERAL"
                     className="h-7 sm:h-8 w-auto object-contain"
                   />

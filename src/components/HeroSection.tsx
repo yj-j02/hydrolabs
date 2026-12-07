@@ -82,7 +82,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                 className="animate-float absolute -left-2 sm:-left-6 top-6 z-20 flex items-center gap-3 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-4 py-3 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
               >
                 <img
-                  src="./logos/thegeneral_app_icon.svg"
+                  src="./logos/thegeneral_app_icon.svg?v=20261207-star"
                   alt="THE GENERAL 로고"
                   className="h-10 w-10 rounded-xl object-contain shadow-sm"
                 />

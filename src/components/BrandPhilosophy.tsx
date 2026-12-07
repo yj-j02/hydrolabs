@@ -82,7 +82,7 @@ export function BrandPhilosophy() {
                 className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
               />
               <img
-                src="./logos/thegeneral_app_icon.svg"
+                src="./logos/thegeneral_app_icon.svg?v=20261207-star"
                 alt="THE GENERAL"
                 className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
               />

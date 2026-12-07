@@ -14,7 +14,7 @@ export const INITIAL_PROJECTS: Project[] = [
     featured: true,
     year: '2026',
     version: 'v2.4 LIVE',
-    logoIcon: './logos/thegeneral_app_icon.svg',
+    logoIcon: './logos/thegeneral_app_icon.svg?v=20261207-star',
     iconLabel: '3D',
     liveUrl: 'https://yj-j02.github.io/the-general/',
     githubUrl: 'https://github.com/yj-j02/the-general',
