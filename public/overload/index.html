@@ -7,7 +7,7 @@
   <title>Overload · hydro labs</title>
   <link rel="icon" href="../logos/overload_app_icon.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261207-analytics2">
+  <link rel="stylesheet" href="style.css?v=20261207-science">
 </head>
 <body>
   <header class="topbar">
@@ -24,6 +24,7 @@
           <span class="live-dot"></span>
           <span id="liveCountText">0명 운동 중</span>
         </a>
+        <button id="bodyProfileBtn" class="chip-btn" type="button">신체 · 목표</button>
         <button id="account" class="chip-btn" type="button">로그인</button>
         <a class="link-btn" href="../">hydro labs ↗</a>
       </div>
@@ -69,6 +70,7 @@
             </div>
             <div class="goal" id="goal"></div>
             <p class="hero-reason" id="reason"></p>
+            <p class="hero-equiv" id="heroEquiv" hidden></p>
           </div>
         </section>
 
@@ -474,6 +476,78 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261207-analytics2"></script>
+  <dialog id="bodyProfileDialog" class="modal modal-wide">
+    <form id="bodyProfileForm">
+      <div class="modal-head">
+        <div>
+          <p class="kicker">BODY &amp; SCIENCE PRESCRIPTION</p>
+          <h2>신체 정보 · 목표 강도 설정</h2>
+        </div>
+        <button type="button" id="closeBodyProfile" class="icon-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">키·체중·목표 체중(인바디 보유 시 골격근량·체지방률 선택 입력)을 바탕으로 ACSM · Schoenfeld · Helms/Zourdos RIR 및 Kouri FFMI 기준의 맞춤 강도와 맨몸↔중량 환산(체중 합산 1RM)을 계산해요.</p>
+        <div class="effort-block">
+          <span class="effort-label">성별 (FFMI 기준 적용)</span>
+          <input type="hidden" id="bpSex" value="m">
+          <div class="effort-choices" id="bpSexChoices" role="group" aria-label="성별 선택">
+            <button type="button" class="effort-btn" data-sex="m"><strong>남성</strong><span>FFMI 기준 18–25</span></button>
+            <button type="button" class="effort-btn" data-sex="f"><strong>여성</strong><span>FFMI 기준 14.5–21</span></button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field">
+            <span>키 (cm)</span>
+            <input id="bpHeight" type="number" min="120" max="230" step="0.5" placeholder="175" inputmode="decimal">
+          </label>
+          <label class="field">
+            <span>현재 체중 (kg)</span>
+            <input id="bpWeight" type="number" min="30" max="200" step="0.1" placeholder="72" inputmode="decimal" required>
+          </label>
+        </div>
+        <div class="field-group">
+          <label class="field">
+            <span>목표 체중 (kg)</span>
+            <input id="bpTargetWeight" type="number" min="30" max="200" step="0.1" placeholder="70" inputmode="decimal">
+          </label>
+          <label class="field">
+            <span>운동 경력</span>
+            <select id="bpExperience" class="bp-select">
+              <option value="novice">입문 (6개월 미만)</option>
+              <option value="intermediate" selected>중급 (6개월 ~ 2년)</option>
+              <option value="advanced">숙련 (2년 이상)</option>
+            </select>
+          </label>
+        </div>
+        <div class="bp-optional-box">
+          <div class="bp-optional-head">
+            <span>선택 입력 (인바디 측정값이 있는 경우만)</span>
+            <small>비워두어도 체중·키·목표만으로 계산됩니다</small>
+          </div>
+          <div class="field-group">
+            <label class="field">
+              <span>골격근량 (kg) · 선택</span>
+              <input id="bpSmm" type="number" min="10" max="80" step="0.1" placeholder="예: 33.5" inputmode="decimal">
+            </label>
+            <label class="field">
+              <span>체지방률 (%) · 선택</span>
+              <input id="bpBodyFat" type="number" min="3" max="60" step="0.1" placeholder="예: 16.5" inputmode="decimal">
+            </label>
+          </div>
+        </div>
+        <div id="bpLivePreview" class="bp-live-preview"></div>
+        <p role="status" class="notice" id="bpNotice"></p>
+      </div>
+      <div class="modal-actions modal-actions-split">
+        <button type="button" id="bpResetBtn" class="soft-btn">기본값(70kg)</button>
+        <div class="modal-actions-right">
+          <button type="button" id="cancelBodyProfile" class="soft-btn">취소</button>
+          <button type="submit" class="primary-btn">저장 · 적용</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js?v=20261207-science"></script>
 </body>
 </html>
