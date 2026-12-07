@@ -5,16 +5,17 @@
 <meta name="theme-color" content="#101d33">
 <title>Overload · hydro labs</title>
 <link rel="icon" href="../logos/overload_app_icon.svg">
-<link rel="stylesheet" href="style.css">
-<header><div class="brand"><img src="../logos/overload_app_icon.svg" alt="">Overload</div><a href="../">hydro labs ↗</a></header>
+<link rel="stylesheet" href="style.css?v=account-sets-1">
+<header><div class="brand"><img src="../logos/overload_app_icon.svg" alt="">Overload</div><div class="actions"><button id="account" class="ghost">로그인</button><a href="../">hydro labs ↗</a></div></header>
 <main>
   <p class="date" id="date"></p><h1>오늘의 트레이닝</h1>
   <nav id="exercises" aria-label="운동 선택"></nav>
   <div class="layout">
     <div><section class="hero"><div class="top"><span>오늘의 목표</span><button id="settings" class="ghost">기준 설정</button></div><h2 id="exercise"></h2><div class="goal" id="goal"></div><p id="reason"></p></section>
-    <section><h2>세트 기록</h2><form id="session"><div id="load"></div><div id="sets"></div><label class="effort">마지막 세트가 어땠나요?<select id="effort"><option value="">선택해 주세요</option><option value="room">2회 이상 더 가능</option><option value="hard">0–1회 더 가능</option></select></label><button class="primary" id="save">오늘 기록 저장</button></form><p role="status" id="notice"></p></section></div>
+    <section><h2>세트 기록</h2><form id="session"><div id="load"></div><div id="sets"></div><div class="set-tools"><button type="button" id="addSet">＋ 세트 추가</button><button type="button" id="removeSet" class="ghost">마지막 세트 빼기</button></div><label class="effort">마지막 세트가 어땠나요?<select id="effort"><option value="">선택해 주세요</option><option value="room">2회 이상 더 가능</option><option value="hard">0–1회 더 가능</option></select></label><button class="primary" id="save">오늘 기록 저장</button></form><p role="status" id="notice"></p></section></div>
     <aside><section><p class="kicker">PROGRESS</p><h2>성장 추이</h2><div id="trend"></div></section><section><h2>최근 운동</h2><div id="history"></div></section></aside>
-  </div><footer>기록은 이 기기의 현재 브라우저에 저장돼요.</footer>
+  </div><footer id="syncInfo" role="status"></footer>
 </main>
-<dialog id="config"><form id="configForm"><h2>운동 기준 설정</h2><label>시작 반복 수 · 세트당<input id="base" type="number" required min="1" max="100"></label><label>세트 수<input id="count" type="number" required min="1" max="8"></label><div id="weightConfig"><label>시작 추가 중량 (kg)<input id="startKg" type="number" min="0" max="300" step="0.25"></label><label>증량 단위 (kg)<input id="stepKg" type="number" min="0.25" max="20" step="0.25"></label></div><div class="actions"><button type="button" id="cancel">취소</button><button class="primary">기준 저장</button></div></form></dialog>
-<script type="module" src="app.js"></script></html>
+<dialog id="config"><form id="configForm"><h2>운동 기준 설정</h2><label>시작 반복 수 · 세트당<input id="base" type="number" required min="1" max="100"></label><label>세트 수<input id="count" type="number" required min="1" max="100"></label><div id="weightConfig"><label>시작 추가 중량 (kg)<input id="startKg" type="number" min="0" max="300" step="0.25"></label><label>증량 단위 (kg)<input id="stepKg" type="number" min="0.25" max="20" step="0.25"></label></div><div class="actions"><button type="button" id="cancel">취소</button><button class="primary">기준 저장</button></div></form></dialog>
+<dialog id="accountDialog"><h2 id="accountTitle">운동 계정 연결</h2><div id="guestPanel"><p>5apps Storage로 로그인하면 휴대폰과 PC에서 같은 기록과 목표를 열 수 있어요.</p><form id="loginForm"><label>5apps 사용자 이름<input id="username" required autocomplete="username" autocapitalize="none" placeholder="사용자 이름 또는 이름@5apps.com"></label><button class="primary">5apps로 로그인</button></form><a href="https://5apps.com/users/sign_up?site=storage" target="_blank" rel="noopener noreferrer">처음이라면 저장소 계정 만들기 ↗</a></div><div id="memberPanel" hidden><p>이 기기의 기존 기록과 운동 기준을 계정으로 가져올 수 있어요. 같은 운동·날짜의 기록은 계정에 저장된 내용을 유지해요.</p><button id="import">기존 기록 가져오기</button><button id="refresh">다시 동기화</button><button id="logout">로그아웃</button></div><p id="accountStatus" role="status"></p><button id="closeAccount">닫기</button></dialog>
+<script type="module" src="app.js?v=account-sets-1"></script></html>
