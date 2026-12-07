@@ -6,6 +6,7 @@ const exerciseIdPattern = '(?:pull|push|dip|squat|weighted|ex_[a-z0-9_]{2,32})';
 const exerciseIdExact = new RegExp('^' + exerciseIdPattern + '$');
 const logKey = new RegExp('^' + exerciseIdPattern + '\\.log\\.(\\d{4}-\\d{2}-\\d{2})$');
 const configKey = new RegExp('^' + exerciseIdPattern + '\\.config$');
+const timerKey = /^timer\.(\d{4}-\d{2}-\d{2})$/;
 const metaKey = 'meta.exercises';
 const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 const weight = (n) => Number.isFinite(n) && n >= 0 && n <= 300;
@@ -30,6 +31,10 @@ export function validRecord(key, r) {
   }
   if (configKey.test(key)) {
     return integer(r.base, 1, 100) && integer(r.count, 1, 100) && weight(r.startKg) && weight(r.stepKg) && r.stepKg > 0;
+  }
+  const timerMatch = timerKey.exec(key);
+  if (timerMatch) {
+    return r.date === timerMatch[1] && integer(r.seconds, 0, 86400);
   }
   const match = logKey.exec(key);
   return (

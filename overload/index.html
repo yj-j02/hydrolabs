@@ -7,7 +7,7 @@
   <title>Overload · hydro labs</title>
   <link rel="icon" href="../logos/overload_app_icon.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261207-custom-ex">
+  <link rel="stylesheet" href="style.css?v=20261207-live-rank">
 </head>
 <body>
   <header class="topbar">
@@ -20,6 +20,10 @@
         </div>
       </div>
       <div class="header-actions">
+        <a href="#community" id="liveCountPill" class="live-pill">
+          <span class="live-dot"></span>
+          <span id="liveCountText">0명 운동 중</span>
+        </a>
         <button id="account" class="chip-btn" type="button">로그인</button>
         <a class="link-btn" href="../">hydro labs ↗</a>
       </div>
@@ -58,6 +62,23 @@
             </div>
             <div class="goal" id="goal"></div>
             <p class="hero-reason" id="reason"></p>
+          </div>
+        </section>
+
+        <section class="card timer-card" aria-label="운동 타이머">
+          <div class="timer-info">
+            <div class="timer-top-row">
+              <span id="timerStatePill" class="timer-state-pill">대기 중</span>
+              <span class="timer-total-sub" id="timerTotalSub">총 누적 0분</span>
+            </div>
+            <div class="timer-clock-row">
+              <strong id="timerDisplay" class="timer-clock">00:00</strong>
+              <span class="timer-clock-caption">오늘 운동 시간</span>
+            </div>
+          </div>
+          <div class="timer-controls">
+            <button type="button" id="timerToggle" class="timer-start-btn">▶ 운동 시작</button>
+            <button type="button" id="timerReset" class="soft-btn" hidden>초기화</button>
           </div>
         </section>
 
@@ -104,6 +125,36 @@
       </div>
 
       <aside class="side-col">
+        <section class="card community-card" id="community">
+          <div class="section-head">
+            <div>
+              <p class="kicker">LIVE &amp; RANKING</p>
+              <h2>실시간 운동 · 랭킹</h2>
+            </div>
+            <button type="button" id="editNicknameBtn" class="soft-btn">닉네임 설정</button>
+          </div>
+
+          <div class="live-block">
+            <div class="subhead-row">
+              <span class="subhead-label">지금 운동 중인 사람</span>
+              <span class="subhead-count" id="liveActiveBadge">0명</span>
+            </div>
+            <div id="liveUsersList" class="live-users-list"></div>
+          </div>
+
+          <div class="rank-block">
+            <div class="subhead-row">
+              <span class="subhead-label">운동시간 랭킹</span>
+              <div class="rank-mode-tabs" role="group" aria-label="랭킹 기준 선택">
+                <button type="button" class="rank-mode-btn" data-mode="total" aria-pressed="true">누적</button>
+                <button type="button" class="rank-mode-btn" data-mode="today" aria-pressed="false">오늘</button>
+              </div>
+            </div>
+            <div id="rankingList" class="ranking-list"></div>
+            <p class="rank-footnote" id="rankingStatusNote"></p>
+          </div>
+        </section>
+
         <section class="card trend-card">
           <div class="section-head">
             <div>
@@ -317,6 +368,30 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=20261207-custom-ex"></script>
+  <dialog id="nicknameDialog" class="modal">
+    <form id="nicknameForm">
+      <div class="modal-head">
+        <div>
+          <p class="kicker">LIVE PROFILE</p>
+          <h2>표시 닉네임 설정</h2>
+        </div>
+        <button type="button" id="closeNickname" class="icon-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">실시간 운동 현황과 운동시간 랭킹에 표시될 이름이에요. 실명 등 개인정보는 입력하지 마세요.</p>
+        <label class="field">
+          <span>닉네임 (최대 20자)</span>
+          <input id="nicknameInput" type="text" required maxlength="20" placeholder="예: 철봉왕, 새벽러너">
+        </label>
+        <p role="status" class="notice" id="nicknameNotice"></p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="cancelNickname" class="soft-btn">취소</button>
+        <button type="submit" class="primary-btn">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js?v=20261207-live-rank"></script>
 </body>
 </html>

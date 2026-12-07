@@ -1,4 +1,5 @@
 import * as cloud from './account.js';
+import * as liveBoard from './live-board.js';
 
 const DEFAULT_EXERCISES = [
   { id: 'pull', name: '턱걸이', base: 4, weighted: false },
@@ -11,10 +12,38 @@ const DEFAULT_EXERCISES = [
 const $ = (id) => document.getElementById(id);
 const prefix = 'hydro.overload.v1.';
 const META_KEY = prefix + 'meta.exercises';
+const PLAYER_ID_KEY = prefix + 'playerId';
+const NICKNAME_KEY = prefix + 'nickname';
+const TIMER_RUN_KEY = prefix + 'timerRun';
+
 const day = () => new Date().toLocaleDateString('sv-SE', cloud.name ? { timeZone: 'Asia/Seoul' } : {});
+const escHtml = (v) =>
+  String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+function getOrCreatePlayerId() {
+  let pid = localStorage.getItem(PLAYER_ID_KEY);
+  if (!pid || !/^ov_[a-z0-9_-]{4,40}$/i.test(pid)) {
+    const rand = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 14) : Math.random().toString(36).slice(2, 12);
+    pid = 'ov_' + rand;
+    localStorage.setItem(PLAYER_ID_KEY, pid);
+  }
+  return pid;
+}
+
+function getOrCreateNickname() {
+  let nick = localStorage.getItem(NICKNAME_KEY);
+  if (!nick || !nick.trim()) {
+    nick = '트레이너' + Math.floor(100 + Math.random() * 900);
+    localStorage.setItem(NICKNAME_KEY, nick);
+  }
+  return nick.trim();
+}
+
+const myPlayerId = getOrCreatePlayerId();
+let myNickname = getOrCreateNickname();
 
 let id = localStorage.getItem(prefix + 'selected') || 'pull';
-let today;
+let today = day();
 let target;
 let records = {};
 let loaded = !cloud.name;
@@ -23,8 +52,10 @@ let displayedBase;
 let showAllHistory = false;
 let editingLog = null;
 let confirmTimer = null;
+let rankMode = 'total'; // 'total' | 'today'
 
 const key = (suffix, exerciseId = id) => prefix + exerciseId + '.' + suffix;
+const timerKey = (dateStr) => prefix + 'timer.' + dateStr;
 const draftKey = (k) => 'overload.draft.' + cloud.name + '.' + k;
 const total = (reps) => reps.reduce((a, b) => a + (Number(b) || 0), 0);
 
@@ -92,6 +123,324 @@ function status(text) {
   $('accountStatus').textContent = text;
 }
 
+/* ==================== WORKOUT TIMER HELPERS ==================== */
+function getTimerRun() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TIMER_RUN_KEY) || 'null');
+    if (raw && typeof raw === 'object') return raw;
+  } catch {}
+  return { running: false, date: day(), startedAt: null, baseSeconds: 0 };
+}
+
+function saveTimerRun(run) {
+  try {
+    localStorage.setItem(TIMER_RUN_KEY, JSON.stringify(run));
+  } catch {}
+}
+
+function getStoredDaySeconds(dateStr) {
+  const rec = read(timerKey(dateStr));
+  if (rec && Number.isInteger(rec.seconds) && rec.seconds >= 0) return rec.seconds;
+  return 0;
+}
+
+function getAllStoredTimerDays() {
+  const start = prefix + 'timer.';
+  const keys = cloud.name ? Object.keys(records).map((k) => prefix + k) : Object.keys(localStorage);
+  const map = new Map();
+  for (const k of keys) {
+    if (!k.startsWith(start)) continue;
+    const rec = read(k);
+    if (rec && rec.date && Number.isInteger(rec.seconds) && rec.seconds >= 0) {
+      map.set(rec.date, rec.seconds);
+    }
+  }
+  return map;
+}
+
+function getLiveElapsedForRun(run) {
+  if (!run?.running || !run.startedAt) return 0;
+  return Math.max(0, Math.floor((Date.now() - Number(run.startedAt)) / 1000));
+}
+
+function getTodayWorkoutSeconds() {
+  const d = today || day();
+  const run = getTimerRun();
+  const stored = getStoredDaySeconds(d);
+  if (run.date === d) {
+    const base = Math.max(stored, Number(run.baseSeconds) || 0);
+    return Math.min(86400, base + (run.running ? getLiveElapsedForRun(run) : 0));
+  }
+  return stored;
+}
+
+function getTotalWorkoutSeconds() {
+  const d = today || day();
+  const dayMap = getAllStoredTimerDays();
+  let sum = 0;
+  for (const [dt, sec] of dayMap.entries()) {
+    if (dt !== d) sum += sec;
+  }
+  return sum + getTodayWorkoutSeconds();
+}
+
+function formatClock(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+}
+
+function formatHumanDuration(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  if (s < 60) return `${s}초`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return m > 0 ? `${h}시간 ${m}분` : `${h}시간`;
+  return rem > 0 ? `${m}분 ${rem}초` : `${m}분`;
+}
+
+function rollTimerIfNewDay() {
+  const d = day();
+  const run = getTimerRun();
+  if (run.date && run.date !== d) {
+    if (run.running && run.startedAt) {
+      const capSec = Math.min(86400, (Number(run.baseSeconds) || 0) + getLiveElapsedForRun(run));
+      if (!cloud.name) write(timerKey(run.date), { date: run.date, seconds: capSec });
+    }
+    saveTimerRun({ running: false, date: d, startedAt: null, baseSeconds: getStoredDaySeconds(d) });
+  }
+}
+
+async function flushTimerRecord(syncCloud = false) {
+  const d = day();
+  const sec = getTodayWorkoutSeconds();
+  const payload = { date: d, seconds: sec };
+  if (!cloud.name) {
+    write(timerKey(d), payload);
+  } else if (syncCloud && loaded && !busy) {
+    const base = read(timerKey(d));
+    if (JSON.stringify(base) !== JSON.stringify(payload)) {
+      await persist(timerKey(d), payload, base);
+    }
+  }
+  return sec;
+}
+
+function buildPresenceMeta() {
+  const run = getTimerRun();
+  const ex = currentExercise();
+  const d = today || day();
+  const todayAccumulated =
+    run.date === d ? Math.max(getStoredDaySeconds(d), Number(run.baseSeconds) || 0) : getStoredDaySeconds(d);
+  const pastTotal = Math.max(0, getTotalWorkoutSeconds() - getTodayWorkoutSeconds());
+  return {
+    player_id: myPlayerId,
+    nickname: myNickname,
+    exercise: ex?.name || '턱걸이',
+    working_out: Boolean(run.running && run.date === d),
+    started_at: run.running && run.date === d ? run.startedAt : null,
+    accumulated_today: todayAccumulated,
+    accumulated_total: pastTotal + todayAccumulated,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function syncPresenceAndBoard({ forceScore = false } = {}) {
+  const meta = buildPresenceMeta();
+  liveBoard.updatePresence(meta);
+  liveBoard.syncWorkoutTimeScore(
+    {
+      player_id: myPlayerId,
+      nickname: myNickname,
+      total_seconds: getTotalWorkoutSeconds(),
+      today_seconds: getTodayWorkoutSeconds(),
+      last_exercise: meta.exercise,
+      working_out: meta.working_out,
+    },
+    { force: forceScore },
+  );
+}
+
+function renderTimerControls() {
+  const run = getTimerRun();
+  const running = Boolean(run.running && run.date === today);
+  const todaySec = getTodayWorkoutSeconds();
+  const totalSec = getTotalWorkoutSeconds();
+
+  $('timerDisplay').textContent = formatClock(todaySec);
+  $('timerTotalSub').textContent = `총 누적 ${formatHumanDuration(totalSec)}`;
+
+  const pill = $('timerStatePill');
+  pill.classList.toggle('is-running', running);
+  pill.textContent = running ? '운동 중' : todaySec > 0 ? '일시정지' : '대기 중';
+
+  const btn = $('timerToggle');
+  btn.classList.toggle('is-running', running);
+  btn.textContent = running ? '⏸ 일시정지' : todaySec > 0 ? '▶ 이어하기' : '▶ 운동 시작';
+
+  $('timerReset').hidden = todaySec <= 0 && !running;
+}
+
+function computeLiveUserSeconds(u, field = 'accumulated_today') {
+  const base = Number(u?.[field]) || 0;
+  if (u?.working_out && u?.started_at) {
+    const extra = Math.max(0, Math.floor((Date.now() - Number(u.started_at)) / 1000));
+    return base + extra;
+  }
+  return base;
+}
+
+function tickLiveClocksOnly() {
+  rollTimerIfNewDay();
+  renderTimerControls();
+  for (const el of document.querySelectorAll('[data-live-clock="1"]')) {
+    const base = Number(el.dataset.base || 0);
+    const started = el.dataset.started ? Number(el.dataset.started) : null;
+    const running = el.dataset.running === '1';
+    const cur = running && started ? base + Math.max(0, Math.floor((Date.now() - started) / 1000)) : base;
+    el.textContent = el.dataset.format === 'human' ? formatHumanDuration(cur) : formatClock(cur);
+  }
+}
+
+function renderCommunity() {
+  const onlineList = liveBoard.getOnlineUsers();
+  const meOnline = buildPresenceMeta();
+
+  // Merge my local live meta cleanly so user immediately sees their own status
+  const byId = new Map();
+  for (const u of onlineList) {
+    if (u?.player_id) byId.set(u.player_id, u);
+  }
+  byId.set(myPlayerId, meOnline);
+
+  const allConnected = [...byId.values()].sort((a, b) => {
+    if (Boolean(b.working_out) !== Boolean(a.working_out)) return b.working_out ? 1 : -1;
+    if (a.player_id === myPlayerId) return -1;
+    if (b.player_id === myPlayerId) return 1;
+    return computeLiveUserSeconds(b) - computeLiveUserSeconds(a);
+  });
+
+  const activeWorkouts = allConnected.filter((u) => u.working_out);
+  const activeCount = activeWorkouts.length;
+
+  const pill = $('liveCountPill');
+  pill.classList.toggle('has-active', activeCount > 0);
+  $('liveCountText').textContent = activeCount > 0 ? `${activeCount}명 운동 중` : `${allConnected.length}명 접속 중`;
+  $('liveActiveBadge').textContent = `${activeCount}명 운동 중`;
+  $('editNicknameBtn').textContent = `닉네임 · ${myNickname}`;
+
+  if (!activeCount) {
+    $('liveUsersList').innerHTML = `
+      <div class="empty">아직 운동 타이머를 켠 사람이 없어요. <strong>운동 시작</strong>을 누르면 실시간 목록에 표시돼요!</div>
+    `;
+  } else {
+    $('liveUsersList').innerHTML = activeWorkouts
+      .slice(0, 8)
+      .map((u) => {
+        const isMe = u.player_id === myPlayerId;
+        const sec = computeLiveUserSeconds(u, 'accumulated_today');
+        return `
+          <div class="live-user-row${isMe ? ' is-me' : ''}">
+            <div class="live-user-left">
+              <span class="live-user-dot"></span>
+              <span class="live-user-name">${escHtml(u.nickname)}${isMe ? ' (나)' : ''}</span>
+              <span class="live-user-ex">${escHtml(u.exercise || '운동 중')}</span>
+            </div>
+            <span class="live-user-time" data-live-clock="1" data-base="${Number(u.accumulated_today) || 0}" data-started="${u.started_at || ''}" data-running="${u.working_out ? '1' : '0'}">${formatClock(sec)}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  // Merge DB ranking + live online users + my local progress
+  const rankMap = new Map();
+  for (const row of liveBoard.getLeaderboardRows()) {
+    rankMap.set(row.player_id, {
+      player_id: row.player_id,
+      nickname: row.nickname,
+      total_seconds: Number(row.total_seconds) || 0,
+      today_seconds: Number(row.today_seconds) || 0,
+      last_exercise: row.last_exercise || '',
+      working_out: false,
+      started_at: null,
+      accumulated_today: Number(row.today_seconds) || 0,
+      accumulated_total: Number(row.total_seconds) || 0,
+    });
+  }
+  for (const u of allConnected) {
+    if (liveBoard.isExcludedName(u.nickname) && u.player_id !== myPlayerId) continue;
+    const prev = rankMap.get(u.player_id);
+    const liveTotal = computeLiveUserSeconds(u, 'accumulated_total');
+    const liveToday = computeLiveUserSeconds(u, 'accumulated_today');
+    rankMap.set(u.player_id, {
+      player_id: u.player_id,
+      nickname: u.nickname,
+      total_seconds: Math.max(prev?.total_seconds || 0, liveTotal),
+      today_seconds: Math.max(prev?.today_seconds || 0, liveToday),
+      last_exercise: u.exercise || prev?.last_exercise || '',
+      working_out: Boolean(u.working_out),
+      started_at: u.started_at || null,
+      accumulated_today: Math.max(prev?.today_seconds || 0, Number(u.accumulated_today) || 0),
+      accumulated_total: Math.max(prev?.total_seconds || 0, Number(u.accumulated_total) || 0),
+    });
+  }
+
+  const metricField = rankMode === 'today' ? 'accumulated_today' : 'accumulated_total';
+  const sortedRanks = [...rankMap.values()]
+    .map((item) => ({
+      ...item,
+      sortSeconds: item.working_out && item.started_at ? computeLiveUserSeconds(item, metricField) : item[metricField],
+    }))
+    .sort((a, b) => b.sortSeconds - a.sortSeconds || (a.player_id === myPlayerId ? -1 : 1));
+
+  if (!sortedRanks.length) {
+    $('rankingList').innerHTML = '<div class="empty">아직 운동 시간 기록이 없어요.</div>';
+  } else {
+    $('rankingList').innerHTML = sortedRanks
+      .slice(0, 10)
+      .map((item, idx) => {
+        const isMe = item.player_id === myPlayerId;
+        const topClass = idx === 0 ? ' is-top1' : idx === 1 ? ' is-top2' : idx === 2 ? ' is-top3' : '';
+        const baseSec = Number(item[metricField]) || 0;
+        const liveAttr = item.working_out
+          ? `data-live-clock="1" data-format="human" data-base="${baseSec}" data-started="${item.started_at || ''}" data-running="1"`
+          : '';
+        return `
+          <div class="rank-row${topClass}${isMe ? ' is-me' : ''}">
+            <div class="rank-left">
+              <span class="rank-num">${idx + 1}</span>
+              <div style="min-width:0">
+                <div class="rank-name">${escHtml(item.nickname)}${isMe ? ' (나)' : ''}${item.working_out ? ' · 🟢 운동 중' : ''}</div>
+                <div class="rank-meta">${escHtml(item.last_exercise || '기본 운동')}</div>
+              </div>
+            </div>
+            <div class="rank-right">
+              <span class="rank-duration" ${liveAttr}>${formatHumanDuration(item.sortSeconds)}</span>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  const dbState = liveBoard.getDbState();
+  if (liveBoard.isExcludedName(myNickname)) {
+    $('rankingStatusNote').textContent = '현재 닉네임(테스터/관리자 등)은 전체 공개 랭킹에서 제외됩니다. 닉네임을 변경해 보세요.';
+  } else if (dbState === 'missing_table') {
+    $('rankingStatusNote').textContent = '실시간 접속자 및 현재 세션 운동시간 기준으로 표시 중입니다 (전체 서버 누적 저장을 위해 Supabase overload_leaderboard 테이블 생성 필요).';
+  } else if (dbState === 'ok') {
+    $('rankingStatusNote').textContent = `${rankMode === 'today' ? '오늘' : '전체 누적'} 운동시간 기준 서버 실시간 순위입니다.`;
+  } else {
+    $('rankingStatusNote').textContent = '실시간 접속자 운동 현황과 내 운동시간 기록을 동기화하고 있어요.';
+  }
+}
+
+/* ==================== WORKOUT LOGS & UI ==================== */
 function sessionsFor(exerciseId = id) {
   const start = prefix + exerciseId + '.log.';
   const keys = cloud.name ? Object.keys(records).map((k) => prefix + k) : Object.keys(localStorage);
@@ -127,6 +476,7 @@ function clearDeleteConfirmations() {
     if (btn.id === 'deleteToday') btn.textContent = '오늘 기록 삭제';
     else if (btn.id === 'deleteEditLog') btn.textContent = '기록 삭제';
     else if (btn.id === 'deleteExercise') btn.textContent = '운동 삭제';
+    else if (btn.id === 'timerReset') btn.textContent = '초기화';
     else btn.textContent = '삭제';
   }
 }
@@ -437,6 +787,7 @@ function renderExerciseTabs() {
       localStorage.setItem(prefix + 'selected', ex.id);
       showAllHistory = false;
       render();
+      syncPresenceAndBoard();
     };
     nav.append(btn);
   }
@@ -454,6 +805,7 @@ function renderExerciseTabs() {
 
 function render() {
   today = day();
+  rollTimerIfNewDay();
   clearDeleteConfirmations();
   const ex = currentExercise();
   const weighted = Boolean(ex.weighted);
@@ -499,7 +851,9 @@ function render() {
   $('deleteToday').hidden = !saved;
   showNotice('');
   renderExerciseTabs();
+  renderTimerControls();
   drawProgress(logs);
+  renderCommunity();
 }
 
 function values() {
@@ -581,6 +935,78 @@ function openAddExerciseModal() {
   $('addExerciseDialog').showModal();
   $('newExName').focus();
 }
+
+// Timer Controls
+$('timerToggle').onclick = async () => {
+  today = day();
+  rollTimerIfNewDay();
+  const run = getTimerRun();
+  if (run.running && run.date === today) {
+    const totalToday = getTodayWorkoutSeconds();
+    saveTimerRun({ running: false, date: today, startedAt: null, baseSeconds: totalToday });
+    await flushTimerRecord(true);
+  } else {
+    const curSec = getTodayWorkoutSeconds();
+    saveTimerRun({ running: true, date: today, startedAt: Date.now(), baseSeconds: curSec });
+    if (!cloud.name) write(timerKey(today), { date: today, seconds: curSec });
+  }
+  renderTimerControls();
+  syncPresenceAndBoard({ forceScore: true });
+  renderCommunity();
+};
+
+$('timerReset').onclick = () => {
+  armTwoStepConfirm($('timerReset'), '초기화', '0초로 초기화?', async () => {
+    today = day();
+    saveTimerRun({ running: false, date: today, startedAt: null, baseSeconds: 0 });
+    const base = read(timerKey(today));
+    if (base !== null) await persist(timerKey(today), { date: today, seconds: 0 }, base);
+    else if (!cloud.name) write(timerKey(today), { date: today, seconds: 0 });
+    renderTimerControls();
+    syncPresenceAndBoard({ forceScore: true });
+    renderCommunity();
+  });
+};
+
+// Community Ranking Tabs & Nickname Modal
+document.querySelector('.rank-mode-tabs').onclick = (e) => {
+  const btn = e.target.closest('.rank-mode-btn');
+  if (!btn) return;
+  rankMode = btn.dataset.mode === 'today' ? 'today' : 'total';
+  for (const el of document.querySelectorAll('.rank-mode-btn')) {
+    el.setAttribute('aria-pressed', String(el.dataset.mode === rankMode));
+  }
+  renderCommunity();
+};
+
+$('editNicknameBtn').onclick = () => {
+  $('nicknameInput').value = myNickname;
+  showNotice('', false, $('nicknameNotice'));
+  $('nicknameDialog').showModal();
+  $('nicknameInput').focus();
+  $('nicknameInput').select();
+};
+
+$('closeNickname').onclick = () => $('nicknameDialog').close();
+$('cancelNickname').onclick = () => $('nicknameDialog').close();
+$('nicknameForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const next = $('nicknameInput').value.trim();
+  if (!next) {
+    showNotice('닉네임을 입력해 주세요.', true, $('nicknameNotice'));
+    return;
+  }
+  if (liveBoard.isExcludedName(next)) {
+    showNotice('테스트·관리자·금칙어가 포함된 이름은 공개 랭킹에 쓸 수 없어요.', true, $('nicknameNotice'));
+    return;
+  }
+  myNickname = next;
+  localStorage.setItem(NICKNAME_KEY, myNickname);
+  $('nicknameDialog').close();
+  syncPresenceAndBoard({ forceScore: true });
+  renderCommunity();
+  await liveBoard.fetchLeaderboard({ force: true });
+};
 
 // Interactive Effort Segmented Controls
 for (const [hiddenId, groupId, onSelect] of [
@@ -679,7 +1105,9 @@ $('session').onsubmit = async (event) => {
   };
   if (!(await persist(key('log.' + date), payload, displayedBase))) return;
   removeDraft(key('draft.' + date));
+  await flushTimerRecord(true);
   render();
+  syncPresenceAndBoard({ forceScore: true });
   showNotice(date + ' 운동 기록을 저장했어요.');
 };
 
@@ -834,6 +1262,7 @@ $('configForm').onsubmit = async (event) => {
   if (ok) {
     $('config').close();
     render();
+    syncPresenceAndBoard();
     showNotice(`'${trimmedName}' 설정을 저장했어요.`);
   }
 };
@@ -861,6 +1290,7 @@ $('deleteExercise').onclick = () => {
     localStorage.setItem(prefix + 'selected', id);
     $('config').close();
     render();
+    syncPresenceAndBoard();
     showNotice(`'${ex.name}' 운동과 기록을 삭제했어요.`);
   });
 };
@@ -902,6 +1332,7 @@ $('addExerciseForm').onsubmit = async (event) => {
     showAllHistory = false;
     $('addExerciseDialog').close();
     render();
+    syncPresenceAndBoard();
     showNotice(`'${trimmedName}' 운동을 추가했어요.`);
   }
 };
@@ -939,7 +1370,7 @@ $('import').onclick = async () => {
     const items = {};
     for (const k of Object.keys(localStorage).filter((k) => k.startsWith(prefix))) {
       const short = k.slice(prefix.length);
-      if (short !== 'meta.exercises' && !short.includes('.log.') && !short.endsWith('.config')) continue;
+      if (short !== 'meta.exercises' && !short.startsWith('timer.') && !short.includes('.log.') && !short.endsWith('.config')) continue;
       const record = JSON.parse(localStorage.getItem(k));
       if (cloud.validRecord(short, record)) items[short] = record;
     }
@@ -958,6 +1389,18 @@ $('import').onclick = async () => {
 window.addEventListener('focus', () => {
   if (cloud.name) refresh();
   else if (day() !== today) render();
+  liveBoard.fetchLeaderboard();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && getTimerRun().running) {
+    flushTimerRecord(false);
+    syncPresenceAndBoard();
+  }
+});
+
+window.addEventListener('beforeunload', () => {
+  if (getTimerRun().running) flushTimerRecord(false);
 });
 
 let polling = false;
@@ -990,11 +1433,34 @@ setInterval(async () => {
 }, 30000);
 
 window.addEventListener('storage', (e) => {
-  if (!cloud.name && (e.key === META_KEY || e.key?.startsWith(key('log.')))) render();
+  if (!cloud.name && (e.key === META_KEY || e.key === TIMER_RUN_KEY || e.key?.startsWith(prefix + 'timer.') || e.key?.startsWith(key('log.')))) {
+    render();
+  }
 });
+
+// Live 1s Clock & Realtime Presence Init
+liveBoard.onLiveBoardUpdate(() => renderCommunity());
+setInterval(tickLiveClocksOnly, 1000);
+setInterval(() => {
+  if (!document.hidden && getTimerRun().running) {
+    flushTimerRecord(false);
+    liveBoard.syncWorkoutTimeScore({
+      player_id: myPlayerId,
+      nickname: myNickname,
+      total_seconds: getTotalWorkoutSeconds(),
+      today_seconds: getTodayWorkoutSeconds(),
+      last_exercise: currentExercise()?.name || '',
+      working_out: true,
+    });
+  }
+  if (!document.hidden) liveBoard.fetchLeaderboard();
+}, 25000);
 
 if (cloud.name) refresh();
 else {
   render();
   status(cloud.loginMessage || '이 기기에 저장 중 · 로그인하면 다른 기기에서도 기록을 볼 수 있어요.');
 }
+
+liveBoard.startPresence(buildPresenceMeta());
+liveBoard.fetchLeaderboard({ force: true });
