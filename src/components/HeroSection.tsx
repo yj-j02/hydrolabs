@@ -61,63 +61,129 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
             </div>
           </div>
 
-          {/* Right Brand Squircle Visual Cluster */}
+          {/* Right Brand Squircle Visual Cluster — All 4 Services Orbiting Hydro */}
           <div className="lg:col-span-5 flex items-center justify-center">
-            <div className="relative flex h-[320px] sm:h-[360px] w-full max-w-[380px] items-center justify-center">
+            <div className="relative flex flex-col items-center gap-4 sm:block sm:h-[400px] w-full max-w-[430px]">
               {/* Soft Orbit Ring */}
-              <div className="absolute h-64 w-64 sm:h-72 sm:w-72 rounded-full border border-[#3182F6]/15 bg-gradient-to-br from-[#E8F3FF]/60 to-transparent" />
+              <div className="hidden sm:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-72 w-72 rounded-full border border-[#3182F6]/15 bg-gradient-to-br from-[#E8F3FF]/65 to-transparent" />
+
+              {/* Floating Pill */}
+              <div className="sm:absolute sm:-top-1 sm:left-1/2 sm:-translate-x-1/2 z-20 inline-flex items-center gap-1 rounded-full bg-[#E8F3FF] px-3 py-1 text-[11px] font-bold text-[#1B64DA] shadow-sm whitespace-nowrap">
+                <Sparkles className="h-3 w-3" />
+                <span>IN-HOUSE LAB · {totalProjects} SERVICES</span>
+              </div>
 
               {/* Main hydro App Icon Squircle */}
-              <div className="relative z-10 flex h-36 w-36 sm:h-40 sm:w-40 items-center justify-center rounded-[36px] bg-[#0B1F3A] p-2 shadow-[0_24px_60px_rgba(11,31,58,0.28)] ring-1 ring-white/20">
+              <div className="relative sm:absolute sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 z-10 flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-[30px] sm:rounded-[34px] bg-[#0B1F3A] p-1.5 shadow-[0_24px_60px_rgba(11,31,58,0.28)] ring-1 ring-white/20">
                 <img
                   src="./logos/hydro_app_icon.svg?v=20261206-layered"
                   alt="hydro Labs 앱 아이콘"
-                  className="h-full w-full rounded-[28px] object-contain"
+                  className="h-full w-full rounded-[24px] sm:rounded-[26px] object-contain"
                 />
               </div>
 
-              {/* Floating Card 1: THE GENERAL */}
-              <a
-                href="#general"
-                className="animate-float absolute -left-2 sm:-left-6 top-6 z-20 flex items-center gap-3 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-4 py-3 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
-              >
-                <img
-                  src="./logos/thegeneral_app_icon.svg?v=20261207-star"
-                  alt="THE GENERAL 로고"
-                  className="h-10 w-10 rounded-xl object-contain shadow-sm"
-                />
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[13px] font-bold text-[#191F28]">THE GENERAL</span>
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#00C471]" />
+              {/* 4 Service Cards: clean 2x2 grid on <640px mobile, floating orbit on >=640px */}
+              <div className="grid grid-cols-2 gap-2.5 w-full sm:contents">
+                {/* Card 1 (Top-Left): THE GENERAL */}
+                <a
+                  href="#general"
+                  className="sm:animate-float sm:absolute sm:-left-6 sm:top-8 z-20 flex items-center gap-2 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
+                >
+                  <img
+                    src="./logos/thegeneral_app_icon.svg?v=20261207-star"
+                    alt="THE GENERAL 로고"
+                    className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl object-contain shadow-sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11.5px] sm:text-[12.5px] font-bold text-[#191F28] truncate">
+                        THE GENERAL
+                      </span>
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#00C471]" />
+                    </div>
+                    <p className="text-[10.5px] sm:text-[11px] font-medium text-[#6B7684] truncate">
+                      장교 커리어 · 국방
+                    </p>
                   </div>
-                  <p className="text-[12px] font-medium text-[#6B7684]">장교 커리어 · 국방 경영</p>
-                </div>
-              </a>
+                </a>
 
-              {/* Floating Card 2: Stock Auto-Trader */}
-              <a
-                href="#trading"
-                className="animate-float-delay absolute -right-2 sm:-right-5 bottom-6 z-20 flex items-center gap-3 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-4 py-3 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
-              >
-                <img
-                  src="./logos/quant_app_icon.svg?v=20261206-layered"
-                  alt=""
-                  className="h-10 w-10 rounded-xl object-contain shadow-sm"
-                />
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <img src="./logos/quant_wordmark.svg?v=20261206-layered" alt="hydro Quant" className="h-3 w-auto" />
-                    <span className="text-[12px] font-extrabold text-[#F04452]">+38.4%</span>
+                {/* Card 2 (Top-Right): Nagi Clips */}
+                <a
+                  href="#archive"
+                  className="sm:animate-float-delay sm:absolute sm:-right-6 sm:top-10 z-20 flex items-center gap-2 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
+                >
+                  <img
+                    src="./logos/nagiclips_app_icon.svg?v=20261207-nagi"
+                    alt="나기 클립 로고"
+                    className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl object-contain shadow-sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11.5px] sm:text-[12.5px] font-bold text-[#191F28] truncate">
+                        나기 클립
+                      </span>
+                      <span className="text-[10px] sm:text-[11px] font-extrabold text-[#3182F6] whitespace-nowrap">
+                        2,500만+
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] sm:text-[11px] font-medium text-[#6B7684] truncate">
+                      숏폼 번역 · 1.7만+
+                    </p>
                   </div>
-                  <p className="text-[12px] font-medium text-[#6B7684]">24H 주식 자동매매</p>
-                </div>
-              </a>
+                </a>
 
-              {/* Floating Pill */}
-              <div className="absolute top-3 right-4 z-10 hidden sm:inline-flex items-center gap-1 rounded-full bg-[#E8F3FF] px-3 py-1 text-[11px] font-bold text-[#1B64DA] shadow-sm">
-                <Sparkles className="h-3 w-3" />
-                <span>IN-HOUSE LAB</span>
+                {/* Card 3 (Bottom-Left): Overload (Codex) */}
+                <a
+                  href="./overload/"
+                  className="sm:animate-float-delay sm:absolute sm:-left-6 sm:bottom-8 z-20 flex items-center gap-1.5 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
+                >
+                  <img
+                    src="./logos/overload_app_icon.svg"
+                    alt="Overload 로고"
+                    className="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-xl object-contain shadow-sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="text-[11px] sm:text-[12.5px] font-bold text-[#191F28] whitespace-nowrap">
+                        Overload
+                      </span>
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#00C471]" />
+                      <span className="rounded-full bg-[#E8F3FF] px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-[#1B64DA] whitespace-nowrap">
+                        Codex 개발
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] sm:text-[11px] font-medium text-[#6B7684] truncate">
+                      맨몸 · 중량 풀업 트래커
+                    </p>
+                  </div>
+                </a>
+
+                {/* Card 4 (Bottom-Right): hydro Quant */}
+                <a
+                  href="#trading"
+                  className="sm:animate-float sm:absolute sm:-right-5 sm:bottom-6 z-20 flex items-center gap-2 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
+                >
+                  <img
+                    src="./logos/quant_app_icon.svg?v=20261206-layered"
+                    alt="hydro Quant 로고"
+                    className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl object-contain shadow-sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <img
+                        src="./logos/quant_wordmark.svg?v=20261206-layered"
+                        alt="hydro Quant"
+                        className="h-2.5 sm:h-3 w-auto"
+                      />
+                      <span className="text-[10.5px] sm:text-[11.5px] font-extrabold text-[#F04452] whitespace-nowrap">
+                        +38.4%
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] sm:text-[11px] font-medium text-[#6B7684] truncate">
+                      24H 주식 자동매매
+                    </p>
+                  </div>
+                </a>
               </div>
             </div>
           </div>

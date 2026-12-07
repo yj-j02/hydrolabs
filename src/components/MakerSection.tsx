@@ -18,9 +18,9 @@ const BUILD_LOG = [
     desc: '초기 Stock In U를 디벨롭해 복잡한 40여 개 메뉴를 덜어내고, 내가 매일 쓰는 4개 핵심 화면과 안전 제어를 담았습니다.',
   },
   {
-    title: 'Overload & Stock In U 개발',
-    date: '2026 Q2–Q3',
-    desc: '운동 세트 볼륨 트래커와 한·미 증시 매크로 대시보드를 직접 쓰기 위해 개발했습니다.',
+    title: 'Overload (Codex 개발 중) & Stock In U 개발',
+    date: '2026 Q2–Q4',
+    desc: '근력·볼륨 트래커 Overload를 Codex로 개발 중이며, 한·미 증시 대시보드 Stock In U도 직접 쓰기 위해 개발했습니다.',
   },
   {
     title: '나기 클립 (@nagi.clips_kr) 채널 운영',
