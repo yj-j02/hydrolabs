@@ -7,6 +7,7 @@ import { FlagshipGeneral } from './components/FlagshipGeneral';
 import { FlagshipTrading } from './components/FlagshipTrading';
 import { PortfolioArchive } from './components/PortfolioArchive';
 import { BrandPhilosophy } from './components/BrandPhilosophy';
+import { MakerSection } from './components/MakerSection';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { Footer } from './components/Footer';
 
@@ -43,6 +44,8 @@ export function App() {
         />
 
         <BrandPhilosophy />
+
+        <MakerSection totalProjects={projects.length} />
       </main>
 
       <Footer />
