@@ -132,25 +132,22 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                   </div>
                 </a>
 
-                {/* Card 3 (Bottom-Left): Overload (Codex) */}
+                {/* Card 3 (Bottom-Left): Overload */}
                 <a
                   href="./overload/"
-                  className="sm:animate-float-delay sm:absolute sm:-left-6 sm:bottom-8 z-20 flex items-center gap-1.5 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
+                  className="sm:animate-float-delay sm:absolute sm:-left-6 sm:bottom-8 z-20 flex items-center gap-2 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
                 >
                   <img
                     src="./logos/overload_app_icon.svg"
                     alt="Overload 로고"
-                    className="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-xl object-contain shadow-sm"
+                    className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl object-contain shadow-sm"
                   />
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1">
-                      <span className="text-[11px] sm:text-[12.5px] font-bold text-[#191F28] whitespace-nowrap">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11.5px] sm:text-[12.5px] font-bold text-[#191F28] truncate">
                         Overload
                       </span>
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#00C471]" />
-                      <span className="rounded-full bg-[#E8F3FF] px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-[#1B64DA] whitespace-nowrap">
-                        Codex 개발
-                      </span>
                     </div>
                     <p className="text-[10.5px] sm:text-[11px] font-medium text-[#6B7684] truncate">
                       맨몸 · 중량 풀업 트래커

@@ -80,18 +80,33 @@ export function ProjectDetailModal({ project, onClose }: ProjectDetailModalProps
           </div>
         ) : (
           <div
-            className={`relative bg-gradient-to-br ${themeStyle.gradient} px-6 pt-7 pb-8 sm:px-8 text-white`}
+            className={`relative overflow-hidden bg-gradient-to-tr ${themeStyle.gradient} px-6 pt-7 pb-8 sm:px-8 text-white`}
           >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 600 180"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 h-full w-full opacity-35"
+            >
+              <path
+                d="M0,78 C120,48 220,108 360,72 C470,44 540,68 600,56 L600,180 L0,180 Z"
+                fill="rgba(255,255,255,0.08)"
+              />
+              <path
+                d="M0,122 C130,96 240,148 390,114 C495,90 555,112 600,102 L600,180 L0,180 Z"
+                fill="rgba(255,255,255,0.07)"
+              />
+            </svg>
             <button
               type="button"
               onClick={onClose}
-              className="absolute top-5 right-5 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 cursor-pointer"
+              className="absolute top-5 right-5 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[#0B1F3A]/25 text-white ring-1 ring-white/20 transition-colors hover:bg-[#0B1F3A]/40 cursor-pointer"
               aria-label="닫기"
             >
               <X className="h-5 w-5" />
             </button>
 
-            <div className="flex flex-wrap items-center gap-2 mb-4 pr-12">
+            <div className="relative z-10 flex flex-wrap items-center gap-2 mb-4 pr-12">
               <span
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold"
                 style={{ backgroundColor: statusStyle.bgColor, color: statusStyle.textColor }}

@@ -2,7 +2,7 @@ export type ProjectCategory = 'game' | 'fintech' | 'web' | 'media' | 'ai';
 
 export type ProjectStatus = 'LIVE' | 'IN PROGRESS' | 'BETA' | 'COMING SOON';
 
-export type ProjectTheme = 'navy' | 'blue' | 'emerald' | 'slate' | 'violet';
+export type ProjectTheme = 'navy' | 'blue' | 'emerald' | 'slate' | 'ocean' | 'violet';
 
 export interface ProjectMetric {
   label: string;
@@ -75,31 +75,37 @@ export const THEME_STYLES: Record<
   { gradient: string; badgeBg: string; badgeText: string; accent: string }
 > = {
   navy: {
-    gradient: 'from-[#0B1F3A] via-[#102D52] to-[#173B6B]',
+    gradient: 'from-[#0B1F3A] via-[#1C457A] to-[#688AB5]',
     badgeBg: 'bg-[#0B1F3A]',
     badgeText: 'text-white',
     accent: '#0B1F3A',
   },
   blue: {
-    gradient: 'from-[#3182F6] via-[#2272EB] to-[#1B64DA]',
+    gradient: 'from-[#104191] via-[#2675ED] to-[#82BAFF]',
     badgeBg: 'bg-[#E8F3FF]',
     badgeText: 'text-[#1B64DA]',
     accent: '#3182F6',
   },
   emerald: {
-    gradient: 'from-[#00A862] via-[#009958] to-[#007D48]',
+    gradient: 'from-[#006B47] via-[#009966] to-[#52CFA0]',
     badgeBg: 'bg-[#E8FAF0]',
     badgeText: 'text-[#008A4E]',
     accent: '#00C471',
   },
   slate: {
-    gradient: 'from-[#202632] via-[#2B3342] to-[#364054]',
+    gradient: 'from-[#1E2B3C] via-[#466182] to-[#9DB2CC]',
     badgeBg: 'bg-[#F2F4F6]',
     badgeText: 'text-[#333D4B]',
-    accent: '#333D4B',
+    accent: '#466182',
+  },
+  ocean: {
+    gradient: 'from-[#0B354A] via-[#1A6B8A] to-[#6CC0D9]',
+    badgeBg: 'bg-[#E6F6FA]',
+    badgeText: 'text-[#0E5A75]',
+    accent: '#1A6B8A',
   },
   violet: {
-    gradient: 'from-[#5B4DF0] via-[#4D3EE0] to-[#3B2CC4]',
+    gradient: 'from-[#282B78] via-[#4C58C7] to-[#8FA4F0]',
     badgeBg: 'bg-[#F0EEFF]',
     badgeText: 'text-[#4D3EE0]',
     accent: '#5B4DF0',

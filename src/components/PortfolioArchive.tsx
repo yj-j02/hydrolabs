@@ -170,9 +170,26 @@ export function PortfolioArchive({ projects, onSelectProject }: PortfolioArchive
                   </div>
                 ) : (
                   <div
-                    className={`relative flex h-44 flex-col justify-between bg-gradient-to-br ${themeStyle.gradient} p-6 text-white`}
+                    className={`relative flex h-44 flex-col justify-between overflow-hidden bg-gradient-to-tr ${themeStyle.gradient} p-6 text-white`}
                   >
-                    <div className="flex items-center justify-between">
+                    {/* Subtle hydro Two-Wave gradient bands */}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 600 180"
+                      preserveAspectRatio="none"
+                      className="pointer-events-none absolute inset-0 h-full w-full opacity-35"
+                    >
+                      <path
+                        d="M0,78 C120,48 220,108 360,72 C470,44 540,68 600,56 L600,180 L0,180 Z"
+                        fill="rgba(255,255,255,0.08)"
+                      />
+                      <path
+                        d="M0,122 C130,96 240,148 390,114 C495,90 555,112 600,102 L600,180 L0,180 Z"
+                        fill="rgba(255,255,255,0.07)"
+                      />
+                    </svg>
+
+                    <div className="relative z-10 flex items-center justify-between">
                       <span
                         className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold"
                         style={{
@@ -186,12 +203,12 @@ export function PortfolioArchive({ projects, onSelectProject }: PortfolioArchive
                         />
                         {statusStyle.label}
                       </span>
-                      <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white/95 backdrop-blur-sm">
+                      <span className="rounded-full bg-[#0B1F3A]/25 px-3 py-1 text-[11px] font-bold text-white ring-1 ring-white/20 backdrop-blur-sm">
                         {project.version}
                       </span>
                     </div>
 
-                    <div className="flex items-end justify-between">
+                    <div className="relative z-10 flex items-end justify-between">
                       <div className="flex items-center gap-3">
                         {project.logoIcon ? (
                           <img
