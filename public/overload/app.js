@@ -268,6 +268,7 @@ function syncPresenceAndBoard({ forceScore = false } = {}) {
 function renderTimerControls() {
   const run = getTimerRun();
   const running = Boolean(run.running && run.date === today);
+  const finished = Boolean(!running && run.finished && run.date === today);
   const todaySec = getTodayWorkoutSeconds();
   const totalSec = getTotalWorkoutSeconds();
 
@@ -276,13 +277,14 @@ function renderTimerControls() {
 
   const pill = $('timerStatePill');
   pill.classList.toggle('is-running', running);
-  pill.textContent = running ? '운동 중' : todaySec > 0 ? '일시정지' : '대기 중';
+  pill.classList.toggle('is-done', finished);
+  pill.textContent = running ? '운동 중' : finished ? '✓ 운동 완료' : todaySec > 0 ? '일시정지' : '대기 중';
 
   const btn = $('timerToggle');
   btn.classList.toggle('is-running', running);
-  btn.textContent = running ? '⏸ 일시정지' : todaySec > 0 ? '▶ 이어하기' : '▶ 운동 시작';
+  btn.textContent = running ? '⏸ 일시정지' : finished ? '▶ 다시 운동하기' : todaySec > 0 ? '▶ 이어하기' : '▶ 운동 시작';
 
-  $('timerReset').hidden = todaySec <= 0 && !running;
+  $('timerFinish').hidden = !running && (todaySec <= 0 || finished);
 }
 
 function computeLiveUserSeconds(u, field = 'accumulated_today') {
@@ -476,7 +478,6 @@ function clearDeleteConfirmations() {
     if (btn.id === 'deleteToday') btn.textContent = '오늘 기록 삭제';
     else if (btn.id === 'deleteEditLog') btn.textContent = '기록 삭제';
     else if (btn.id === 'deleteExercise') btn.textContent = '운동 삭제';
-    else if (btn.id === 'timerReset') btn.textContent = '초기화';
     else btn.textContent = '삭제';
   }
 }
@@ -952,11 +953,11 @@ $('timerToggle').onclick = async () => {
   const run = getTimerRun();
   if (run.running && run.date === today) {
     const totalToday = getTodayWorkoutSeconds();
-    saveTimerRun({ running: false, date: today, startedAt: null, baseSeconds: totalToday });
+    saveTimerRun({ running: false, finished: false, date: today, startedAt: null, baseSeconds: totalToday });
     await flushTimerRecord(true);
   } else {
     const curSec = getTodayWorkoutSeconds();
-    saveTimerRun({ running: true, date: today, startedAt: Date.now(), baseSeconds: curSec });
+    saveTimerRun({ running: true, finished: false, date: today, startedAt: Date.now(), baseSeconds: curSec });
     if (!cloud.name) write(timerKey(today), { date: today, seconds: curSec });
   }
   renderTimerControls();
@@ -964,17 +965,16 @@ $('timerToggle').onclick = async () => {
   renderCommunity();
 };
 
-$('timerReset').onclick = () => {
-  armTwoStepConfirm($('timerReset'), '초기화', '0초로 초기화?', async () => {
-    today = day();
-    saveTimerRun({ running: false, date: today, startedAt: null, baseSeconds: 0 });
-    const base = read(timerKey(today));
-    if (base !== null) await persist(timerKey(today), { date: today, seconds: 0 }, base);
-    else if (!cloud.name) write(timerKey(today), { date: today, seconds: 0 });
-    renderTimerControls();
-    syncPresenceAndBoard({ forceScore: true });
-    renderCommunity();
-  });
+$('timerFinish').onclick = async () => {
+  today = day();
+  rollTimerIfNewDay();
+  const finalSec = getTodayWorkoutSeconds();
+  saveTimerRun({ running: false, finished: true, date: today, startedAt: null, baseSeconds: finalSec });
+  await flushTimerRecord(true);
+  renderTimerControls();
+  syncPresenceAndBoard({ forceScore: true });
+  renderCommunity();
+  showNotice(`오늘 운동을 마쳤어요! (${formatHumanDuration(finalSec)} 기록됨)`);
 };
 
 // Community Ranking Tabs & Nickname Modal
