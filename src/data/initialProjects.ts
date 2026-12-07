@@ -113,11 +113,11 @@ export const INITIAL_PROJECTS: Project[] = [
   {
     id: 'nagi-clips',
     title: '나기 클립 (Nagi Clips)',
-    subtitle: '일본 인플루언서 숏폼 · 크리에이터 정식 번역 미디어 채널',
+    subtitle: '일본 로컬 숏폼 · 크리에이터 번역 큐레이션 채널',
     tagline:
       '팔로워 1.7만+ · 누적 조회수 2~3천만 뷰를 달성한 일본 크리에이터 숏폼·드라마 번역 미디어 아카이브(@nagi.clips_kr).',
     description:
-      '일본 현지 인플루언서 및 크리에이터의 정식 허락을 받아 숏폼 드라마와 로컬 트렌드 영상을 한국어 맥락에 맞게 번역·편집해 소개하는 인스타그램 미디어 채널(@nagi.clips_kr)입니다. hydro Labs 포트폴리오 편입과 함께 Two-Wave × Play 브랜드 심볼로 리브랜딩했습니다.',
+      '일본 현지의 화제성 있는 숏폼 드라마와 크리에이터 트렌드 영상을 한국어 맥락에 맞게 번역·편집해 소개하는 인스타그램 미디어 채널(@nagi.clips_kr)입니다. hydro Labs 포트폴리오 편입과 함께 Two-Wave × Play 브랜드 심볼로 리브랜딩했습니다.',
     category: 'media',
     status: 'LIVE',
     theme: 'navy',
@@ -128,12 +128,12 @@ export const INITIAL_PROJECTS: Project[] = [
     iconLabel: 'NC',
     liveUrl: 'https://www.instagram.com/nagi.clips_kr/',
     highlights: [
-      '일본 현지 인플루언서·크리에이터 정식 사용 허락 기반 숏폼·드라마 번역 큐레이션',
+      '일본 현지 화제의 숏폼 드라마 및 크리에이터 트렌드 영상 선별·번역 큐레이션',
       '팔로워 17,000명+ · 누적 릴스 조회수 2,000~3,000만 뷰를 기록한 오가닉 미디어 트래픽',
       '단순 직역을 넘어 대사 뉘앙스·자막 타이밍을 다듬은 한국어 로컬라이징 편집',
       'hydro Labs Two-Wave × Play 패밀리 아이덴티티 적용으로 미디어 채널 브랜드 통합',
     ],
-    techStack: ['Instagram Reels', 'Short-form Curation', 'JP-KR Localization', 'Creator Licensing'],
+    techStack: ['Instagram Reels', 'Short-form Curation', 'JP-KR Localization', 'Subtitle Editing'],
     metrics: [
       { label: '팔로워 규모', value: '1.7만+', accent: 'blue' },
       { label: '누적 조회수', value: '2~3천만 뷰', accent: 'red' },
