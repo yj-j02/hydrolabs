@@ -7,7 +7,7 @@
   <title>Overload · hydro labs</title>
   <link rel="icon" href="../logos/overload_app_icon.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261207-ui-edit">
+  <link rel="stylesheet" href="style.css?v=20261207-custom-ex">
 </head>
 <body>
   <header class="topbar">
@@ -47,10 +47,13 @@
           <div class="hero-content">
             <div class="hero-top">
               <span class="hero-pill">오늘의 목표</span>
-              <button id="settings" class="hero-ghost-btn" type="button">기준 설정</button>
+              <button id="settings" class="hero-ghost-btn" type="button">운동 · 기준 설정</button>
             </div>
             <div class="hero-title-row">
-              <h2 id="exercise"></h2>
+              <div class="hero-name-group">
+                <h2 id="exercise"></h2>
+                <button id="renameExBtn" class="hero-mini-btn" type="button">이름 변경</button>
+              </div>
               <span class="hero-total-pill" id="goalTotal"></span>
             </div>
             <div class="goal" id="goal"></div>
@@ -131,12 +134,30 @@
     <form id="configForm">
       <div class="modal-head">
         <div>
-          <p class="kicker">TARGET SETTINGS</p>
-          <h2>운동 기준 설정</h2>
+          <p class="kicker">EXERCISE &amp; TARGET</p>
+          <h2>운동 · 기준 설정</h2>
         </div>
         <button type="button" id="cancel" class="icon-close" aria-label="닫기">✕</button>
       </div>
       <div class="modal-body">
+        <label class="field">
+          <span>운동 이름</span>
+          <input id="exName" type="text" required maxlength="30" placeholder="운동 이름을 입력해 주세요">
+        </label>
+        <div class="effort-block">
+          <span class="effort-label">기록 방식</span>
+          <input type="hidden" id="configWeighted" value="0">
+          <div class="effort-choices" id="configTypeChoices" role="group" aria-label="기록 방식 선택">
+            <button type="button" class="effort-btn" data-weighted="0">
+              <strong>맨몸 운동</strong>
+              <span>반복 수 중심</span>
+            </button>
+            <button type="button" class="effort-btn" data-weighted="1">
+              <strong>중량 운동 (kg)</strong>
+              <span>중량 · 증량 추적</span>
+            </button>
+          </div>
+        </div>
         <label class="field">
           <span>시작 반복 수 · 세트당 (회)</span>
           <input id="base" type="number" required min="1" max="100" inputmode="numeric">
@@ -155,10 +176,69 @@
             <input id="stepKg" type="number" min="0.25" max="20" step="0.25" inputmode="decimal">
           </label>
         </div>
+        <p role="status" class="notice" id="configNotice"></p>
+      </div>
+      <div class="modal-actions modal-actions-split">
+        <button type="button" id="deleteExercise" class="danger-soft-btn">운동 삭제</button>
+        <div class="modal-actions-right">
+          <button type="button" id="cancelFooter" class="soft-btn">취소</button>
+          <button type="submit" class="primary-btn">저장</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="addExerciseDialog" class="modal">
+    <form id="addExerciseForm">
+      <div class="modal-head">
+        <div>
+          <p class="kicker">NEW EXERCISE</p>
+          <h2>새 운동 추가</h2>
+        </div>
+        <button type="button" id="closeAddEx" class="icon-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>운동 이름</span>
+          <input id="newExName" type="text" required maxlength="30" placeholder="예: 바벨 로우, 중량 딥스">
+        </label>
+        <div class="effort-block">
+          <span class="effort-label">기록 방식</span>
+          <input type="hidden" id="newExWeighted" value="0">
+          <div class="effort-choices" id="newExTypeChoices" role="group" aria-label="새 운동 기록 방식">
+            <button type="button" class="effort-btn" data-weighted="0">
+              <strong>맨몸 운동</strong>
+              <span>반복 수 중심</span>
+            </button>
+            <button type="button" class="effort-btn" data-weighted="1">
+              <strong>중량 운동 (kg)</strong>
+              <span>중량 · 증량 추적</span>
+            </button>
+          </div>
+        </div>
+        <label class="field">
+          <span>시작 반복 수 · 세트당 (회)</span>
+          <input id="newBase" type="number" required min="1" max="100" value="8" inputmode="numeric">
+        </label>
+        <label class="field">
+          <span>기본 세트 수</span>
+          <input id="newCount" type="number" required min="1" max="100" value="3" inputmode="numeric">
+        </label>
+        <div id="newWeightConfig" class="field-group" hidden>
+          <label class="field">
+            <span>시작 중량 (kg)</span>
+            <input id="newStartKg" type="number" min="0" max="300" step="0.25" value="10" inputmode="decimal">
+          </label>
+          <label class="field">
+            <span>증량 단위 (kg)</span>
+            <input id="newStepKg" type="number" min="0.25" max="20" step="0.25" value="2.5" inputmode="decimal">
+          </label>
+        </div>
+        <p role="status" class="notice" id="addExNotice"></p>
       </div>
       <div class="modal-actions">
-        <button type="button" id="cancelFooter" class="soft-btn">취소</button>
-        <button type="submit" class="primary-btn">기준 저장</button>
+        <button type="button" id="cancelAddEx" class="soft-btn">취소</button>
+        <button type="submit" class="primary-btn">운동 추가</button>
       </div>
     </form>
   </dialog>
@@ -237,6 +317,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=20261207-ui-edit"></script>
+  <script type="module" src="app.js?v=20261207-custom-ex"></script>
 </body>
 </html>
