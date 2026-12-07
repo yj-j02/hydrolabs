@@ -1976,12 +1976,13 @@ function readRoutineStore() {
         date: typeof raw.date === 'string' ? raw.date : '',
         ids: Array.isArray(raw.ids) ? raw.ids : [],
         lastIds: Array.isArray(raw.lastIds) ? raw.lastIds : [],
+        skippedDate: typeof raw.skippedDate === 'string' ? raw.skippedDate : '',
       };
     }
   } catch {
     // ignore storage errors
   }
-  return { date: '', ids: [], lastIds: [] };
+  return { date: '', ids: [], lastIds: [], skippedDate: '' };
 }
 
 function writeRoutineStore(store) {
@@ -2027,8 +2028,20 @@ function saveTodayRoutineIds(rawIds) {
     date: today,
     ids: clean,
     lastIds: clean.length ? clean : prev.lastIds,
+    skippedDate: '',
   });
   return clean;
+}
+
+function skipTodayRoutinePrompt() {
+  const prev = readRoutineStore();
+  const preserved = prev.ids.length ? filterValidUniqueIds(prev.ids) : prev.lastIds;
+  writeRoutineStore({
+    date: '',
+    ids: [],
+    lastIds: preserved,
+    skippedDate: today,
+  });
 }
 
 function clearTodayRoutine() {
@@ -2038,7 +2051,17 @@ function clearTodayRoutine() {
     date: '',
     ids: [],
     lastIds: preserved,
+    skippedDate: today,
   });
+}
+
+function shouldShowRoutineWelcome(list = getExercises()) {
+  if (viewMode !== 'exercise') return false;
+  if (getTodayRoutineIds(list).length > 0) return false;
+  const store = readRoutineStore();
+  if (store.skippedDate === today) return false;
+  if (list.some((ex) => isExerciseDoneToday(ex.id))) return false;
+  return true;
 }
 
 function isExerciseDoneToday(exId, d = today) {
@@ -2084,16 +2107,103 @@ function switchToExerciseId(targetId, { scroll = false } = {}) {
   if (scroll) scrollToWorkoutTop();
 }
 
+function renderRoutineWelcomeBody(list = getExercises()) {
+  const body = $('routineWelcomeBody');
+  if (!body) return;
+  const byId = new Map(list.map((ex) => [ex.id, ex]));
+  routineDraftIds = filterValidUniqueIds(routineDraftIds, list);
+  const parts = ['ALL', ...allBodyParts(list)];
+  if (!parts.includes(routineDraftPart)) routineDraftPart = 'ALL';
+  const lastPreset = getLastRoutinePresetIds(list);
+  const showLast = lastPreset.length > 0 && lastPreset.join(',') !== routineDraftIds.join(',');
+
+  const seqHtml = !routineDraftIds.length
+    ? '<div class="rw-seq-empty">아직 선택된 순서가 없어요 · 아래 운동을 눌러 1번부터 담아보세요</div>'
+    : `<div class="rw-seq-list">${routineDraftIds
+        .map((eid, idx) => {
+          const ex = byId.get(eid);
+          return `
+            <div class="rw-seq-chip">
+              <span class="rw-seq-num">${idx + 1}</span>
+              <span class="rw-seq-name">${escHtml(ex.name)}</span>
+              ${idx > 0 ? `<button type="button" class="rw-seq-mv" data-rw-move="left" data-idx="${idx}" aria-label="${escHtml(ex.name)} 앞으로">‹</button>` : ''}
+              ${idx < routineDraftIds.length - 1 ? `<button type="button" class="rw-seq-mv" data-rw-move="right" data-idx="${idx}" aria-label="${escHtml(ex.name)} 뒤로">›</button>` : ''}
+              <button type="button" class="rw-seq-del" data-rw-move="remove" data-idx="${idx}" aria-label="${escHtml(ex.name)} 빼기">×</button>
+            </div>
+          `;
+        })
+        .join('')}</div>`;
+
+  const filterHtml =
+    parts.length > 2
+      ? `<div class="rw-part-filter">${parts
+          .map(
+            (p) =>
+              `<button type="button" class="rw-filter-chip" data-rw-part="${escHtml(p)}" aria-pressed="${String(routineDraftPart === p)}">${p === 'ALL' ? '전체' : escHtml(p)}</button>`,
+          )
+          .join('')}</div>`
+      : '';
+
+  const filteredPool = routineDraftPart === 'ALL' ? list : list.filter((ex) => ex.part === routineDraftPart);
+  const poolHtml = filteredPool
+    .map((ex) => {
+      const pickIdx = routineDraftIds.indexOf(ex.id);
+      const picked = pickIdx >= 0;
+      return `
+        <button type="button" class="rw-pool-chip${picked ? ' is-picked' : ''}" data-rw-toggle="${escHtml(ex.id)}">
+          <span class="rw-pick-badge">${picked ? pickIdx + 1 : '+'}</span>
+          <span class="rw-pool-name">${escHtml(ex.name)}</span>
+          <span class="rw-pool-part">${escHtml(ex.part)}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  body.innerHTML = `
+    <div class="hero-top">
+      <div class="hero-pills-left">
+        <span class="hero-pill">오늘 순서 정하기</span>
+      </div>
+      <div class="rw-top-actions">
+        ${showLast ? `<button type="button" class="hero-ghost-btn" data-rw-last="1">지난 순서 (${lastPreset.length})</button>` : ''}
+        <button type="button" class="hero-ghost-btn" data-rw-skip="1">순서 없이 진행</button>
+      </div>
+    </div>
+    <div class="rw-head-copy">
+      <h2 class="rw-title">오늘 어떤 순서로 운동할까요?</h2>
+      <p class="rw-sub">원하는 순서대로 운동을 눌러 담아두면 저장할 때마다 다음 순서가 자동으로 나와요.</p>
+    </div>
+    <div class="rw-seq-box">${seqHtml}</div>
+    ${filterHtml}
+    <div class="rw-pool-grid">${poolHtml}</div>
+    <div class="rw-actions">
+      <button type="button" class="rw-skip-btn" data-rw-skip="1">순서 없이 진행</button>
+      <button type="button" class="rw-start-btn" data-rw-start="1" ${routineDraftIds.length ? '' : 'disabled'}>
+        ${routineDraftIds.length ? `이 순서로 시작 (${routineDraftIds.length}개) ▶` : '위에서 운동을 선택해 주세요'}
+      </button>
+    </div>
+  `;
+}
+
 function renderRoutineControls() {
   const list = getExercises();
   const byId = new Map(list.map((ex) => [ex.id, ex]));
   const rIds = getTodayRoutineIds(list);
+  const showWelcome = shouldShowRoutineWelcome(list);
   const openBtn = $('routineOpenBtn');
+  const welcomeCard = $('routineWelcomeCard');
+  const heroTargetCard = $('heroTargetCard');
   const bar = $('routineBar');
   const footerNav = $('routineFooterNav');
 
+  if (welcomeCard && heroTargetCard) {
+    welcomeCard.hidden = !showWelcome;
+    heroTargetCard.hidden = showWelcome;
+    if (showWelcome) renderRoutineWelcomeBody(list);
+  }
+
   if (openBtn) {
-    openBtn.hidden = viewMode === 'overview';
+    openBtn.hidden = viewMode === 'overview' || showWelcome;
     if (!rIds.length) {
       openBtn.textContent = '🎯 오늘 순서 정하기';
       openBtn.classList.remove('is-active');
@@ -2287,6 +2397,7 @@ function renderExerciseTabs() {
     }
 
     btn.onclick = () => {
+      if (shouldShowRoutineWelcome()) skipTodayRoutinePrompt();
       lastAutoAdvanced = null;
       id = ex.id;
       viewMode = 'exercise';
@@ -3904,6 +4015,68 @@ function handleRoutineJumpClick(e) {
 
 $('routineBar')?.addEventListener('click', handleRoutineJumpClick);
 $('routineFooterNav')?.addEventListener('click', handleRoutineJumpClick);
+
+$('routineWelcomeBody')?.addEventListener('click', (e) => {
+  const toggleBtn = e.target.closest('[data-rw-toggle]');
+  if (toggleBtn) {
+    const eid = toggleBtn.dataset.rwToggle;
+    const idx = routineDraftIds.indexOf(eid);
+    if (idx >= 0) routineDraftIds.splice(idx, 1);
+    else routineDraftIds.push(eid);
+    renderRoutineWelcomeBody();
+    return;
+  }
+
+  const partBtn = e.target.closest('[data-rw-part]');
+  if (partBtn) {
+    routineDraftPart = partBtn.dataset.rwPart || 'ALL';
+    renderRoutineWelcomeBody();
+    return;
+  }
+
+  const moveBtn = e.target.closest('[data-rw-move]');
+  if (moveBtn) {
+    const idx = Number(moveBtn.dataset.idx);
+    const act = moveBtn.dataset.rwMove;
+    if (act === 'left' && idx > 0) {
+      [routineDraftIds[idx - 1], routineDraftIds[idx]] = [routineDraftIds[idx], routineDraftIds[idx - 1]];
+    } else if (act === 'right' && idx < routineDraftIds.length - 1) {
+      [routineDraftIds[idx], routineDraftIds[idx + 1]] = [routineDraftIds[idx + 1], routineDraftIds[idx]];
+    } else if (act === 'remove') {
+      routineDraftIds.splice(idx, 1);
+    }
+    renderRoutineWelcomeBody();
+    return;
+  }
+
+  const lastBtn = e.target.closest('[data-rw-last]');
+  if (lastBtn) {
+    const last = getLastRoutinePresetIds();
+    if (last.length) {
+      routineDraftIds = [...last];
+      renderRoutineWelcomeBody();
+    }
+    return;
+  }
+
+  const skipBtn = e.target.closest('[data-rw-skip]');
+  if (skipBtn) {
+    skipTodayRoutinePrompt();
+    render();
+    showNotice('순서 없이 진행할게요. 위 "오늘 순서 정하기" 버튼으로 언제든 순서를 정할 수 있어요.');
+    return;
+  }
+
+  const startBtn = e.target.closest('[data-rw-start]');
+  if (startBtn && !startBtn.disabled) {
+    if (!routineDraftIds.length) return;
+    const savedIds = saveTodayRoutineIds(routineDraftIds);
+    const firstTodo = savedIds.find((eid) => !isExerciseDoneToday(eid)) || savedIds[0];
+    switchToExerciseId(firstTodo, { scroll: true });
+    const firstEx = getExercises().find((ex) => ex.id === firstTodo);
+    showNotice(`오늘 운동 순서(${savedIds.length}종목)를 적용했어요! '${firstEx?.name || ''}'부터 시작해 보세요.`);
+  }
+});
 
 function renderRoutineModal() {
   const list = getExercises();

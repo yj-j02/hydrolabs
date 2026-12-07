@@ -7,7 +7,7 @@
   <title>Overload · hydro labs</title>
   <link rel="icon" href="../logos/overload_app_icon.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261207-routine">
+  <link rel="stylesheet" href="style.css?v=20261207-routine3">
 </head>
 <body>
   <header class="topbar">
@@ -51,7 +51,14 @@
     <div id="exerciseLayout" class="layout">
       <div class="primary-col">
         <section id="routineBar" class="card routine-bar" aria-label="오늘 운동 순서" hidden></section>
-        <section class="card hero-card">
+        <section id="routineWelcomeCard" class="card hero-card routine-welcome-card" aria-label="오늘 운동 순서 정하기" hidden>
+          <svg aria-hidden="true" class="hero-waves" viewBox="0 0 600 180" preserveAspectRatio="none">
+            <path d="M0,78 C120,48 220,108 360,72 C470,44 540,68 600,56 L600,180 L0,180 Z" fill="rgba(255,255,255,0.08)"/>
+            <path d="M0,124 C130,98 240,148 390,114 C495,90 555,112 600,102 L600,180 L0,180 Z" fill="rgba(255,255,255,0.07)"/>
+          </svg>
+          <div class="hero-content" id="routineWelcomeBody"></div>
+        </section>
+        <section id="heroTargetCard" class="card hero-card">
           <svg aria-hidden="true" class="hero-waves" viewBox="0 0 600 180" preserveAspectRatio="none">
             <path d="M0,78 C120,48 220,108 360,72 C470,44 540,68 600,56 L600,180 L0,180 Z" fill="rgba(255,255,255,0.08)"/>
             <path d="M0,124 C130,98 240,148 390,114 C495,90 555,112 600,102 L600,180 L0,180 Z" fill="rgba(255,255,255,0.07)"/>
@@ -593,6 +600,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261207-routine"></script>
+  <script type="module" src="app.js?v=20261207-routine3"></script>
 </body>
 </html>
