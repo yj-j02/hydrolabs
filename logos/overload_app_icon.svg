@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" role="img" aria-label="Overload">
+  <defs>
+    <path id="weight" d="M190 406Q190 376 220 376H260V345Q260 312 293 312H341Q374 312 374 345V432H626V345Q626 312 659 312H707Q740 312 740 345V376H780Q810 376 810 406V594Q810 624 780 624H740V655Q740 688 707 688H659Q626 688 626 655V568H374V655Q374 688 341 688H293Q260 688 260 655V624H220Q190 624 190 594Z" transform="rotate(-29 500 500)"/>
+    <path id="wave" d="M-55 0C25.9 -30 86.1 -30 167 0C247.9 30 308.1 30 389 0C469.9 -30 530.1 -30 611 0C691.9 30 752.1 30 833 0C913.9 -30 974.1 -30 1055 0"/>
+    <mask id="weight-waves" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+      <use href="#weight" fill="white"/>
+      <g fill="none" stroke="black" stroke-width="46">
+        <use href="#wave" y="461"/>
+        <use href="#wave" y="579"/>
+      </g>
+    </mask>
+  </defs>
+  <rect width="1000" height="1000" rx="224" fill="#0B1F3A"/>
+  <g mask="url(#weight-waves)">
+    <rect width="1000" height="1000" fill="#8FA4BE"/>
+    <rect width="1000" height="579" fill="#C6D5E8"/>
+    <rect width="1000" height="461" fill="#F4F7FC"/>
+  </g>
+</svg>
