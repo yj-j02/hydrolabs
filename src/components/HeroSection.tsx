@@ -38,7 +38,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
             </h1>
 
             <p className="mx-auto lg:mx-0 max-w-xl text-[17px] sm:text-[19px] font-medium leading-[1.65] text-[#4E5968] mb-9">
-              3D 국방 전략 시뮬레이션 <strong className="text-[#191F28] font-bold">THE GENERAL</strong>부터
+              장교 커리어와 국방 경영을 담은 <strong className="text-[#191F28] font-bold">THE GENERAL</strong>부터
               감정을 비운 <strong className="text-[#191F28] font-bold">주식 자동매매 엔진</strong>까지.
               hydro Labs가 직접 기획하고 코드로 구현한 프로덕트들을 한곳에 모았습니다.
             </p>
@@ -91,7 +91,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                     <span className="text-[13px] font-bold text-[#191F28]">THE GENERAL</span>
                     <span className="h-1.5 w-1.5 rounded-full bg-[#00C471]" />
                   </div>
-                  <p className="text-[12px] font-medium text-[#6B7684]">3D 해전 · 커리어 시뮬</p>
+                  <p className="text-[12px] font-medium text-[#6B7684]">장교 커리어 · 국방 경영</p>
                 </div>
               </a>
 

@@ -33,15 +33,15 @@ const CAREER_STAGES: CareerStage[] = [
     commandFocus: '사관학교 · ROTC · 3사관 루트',
   },
   {
-    id: 'fleet',
-    tabLabel: '02 3D 해전 지휘',
-    krRank: '함대 사령관 · 제독',
-    usRank: 'Strike Group Commander',
-    role: 'Three.js r170 현대전 · 서해 72시간 캠페인',
-    mission: '이지스 방공망, 함대공 미사일 요격, 함재기 출격을 브라우저 3D 전장에서 직접 지휘합니다.',
+    id: 'career',
+    tabLabel: '02 보직·진급',
+    krRank: '중견 장교 · 지휘관',
+    usRank: 'Field-Grade Officer',
+    role: '지휘 보직 · 인사기록 · 정기 진급심사',
+    mission: '보직에 따라 결재와 위기 대응을 맡고, 인사기록을 쌓아 정기 진급심사에 도전하세요.',
     readiness: 92,
     combatRating: 'S',
-    commandFocus: '실시간 3D 미사일 · 이지스 방공',
+    commandFocus: '보직 수행 · 진급심사',
   },
   {
     id: 'general',
@@ -69,7 +69,7 @@ const CAREER_STAGES: CareerStage[] = [
 
 export function FlagshipGeneral({ project, onSelectProject }: FlagshipGeneralProps) {
   const { ref, isVisible } = useScrollReveal();
-  const [selectedStageId, setSelectedStageId] = useState<string>('fleet');
+  const [selectedStageId, setSelectedStageId] = useState<string>('career');
   const [faction, setFaction] = useState<'KR' | 'US'>('KR');
 
   const stage = CAREER_STAGES.find((s) => s.id === selectedStageId) ?? CAREER_STAGES[1];
@@ -87,27 +87,27 @@ export function FlagshipGeneral({ project, onSelectProject }: FlagshipGeneralPro
             <div className="inline-flex items-center gap-2 rounded-full bg-[#E8F3FF] px-3.5 py-1.5 text-[12px] font-bold tracking-wide text-[#1B64DA] mb-5">
               <span>FLAGSHIP 01</span>
               <span className="text-[#3182F6]/40">•</span>
-              <span>GAME &amp; 3D SIMULATION</span>
+              <span>CAREER SIMULATION</span>
             </div>
 
             <h2 className="toss-section-title text-[#191F28] mb-5">
               소위에서 대통령까지,
               <br />
-              브라우저에서 펼쳐지는
+              장교 커리어에서
               <br />
-              <span className="text-[#0B1F3A]">거대한 전략 지휘</span>
+              <span className="text-[#0B1F3A]">국방·국정 운영까지</span>
             </h2>
 
             <p className="text-[16px] sm:text-[17px] leading-[1.7] text-[#4E5968] mb-7">
               <strong className="text-[#191F28] font-bold">THE GENERAL (Steel Tide)</strong>는
-              한·미 3군 장교 커리어 시뮬레이션과 Three.js 기반 3D 해전을 결합한 웹 게임입니다.
-              설치 없이 브라우저 하나로 임관부터 진급심사, 3D 방공 전투, 대통령 국정운영까지
-              이어지는 방대한 서사를 경험할 수 있습니다.
+              장교로 임관해 보직을 맡고, 진급 심사를 거쳐 지휘관으로 성장하는 무료 웹 게임입니다.
+              위기 대응과 결재를 경험하고, 국방부장관과 대통령이 되어 국방과 국정을 운영하세요.
+              PC 브라우저에서 설치 없이 플레이할 수 있습니다.
             </p>
 
             {/* Key Chips */}
             <div className="flex flex-wrap gap-2 mb-8">
-              {['65종 풀 보이스 나레이션', 'Three.js 3D 해전', '라이브 SVG 캐릭터', 'Supabase 글로벌 랭킹'].map(
+              {['보직·진급심사', '국방·국정 운영', '65종 풀 보이스 나레이션', '글로벌 랭킹'].map(
                 (feature) => (
                   <span
                     key={feature}

@@ -19,7 +19,7 @@ export function Footer() {
               </span>
             </div>
             <p className="text-[14px] leading-relaxed text-[#6B7684]">
-              3D 시뮬레이션 게임부터 퀀트 자동매매 시스템까지, 아이디어를 단단한 소프트웨어로
+              장교 커리어 시뮬레이션부터 퀀트 자동매매 시스템까지, 아이디어를 단단한 소프트웨어로
               구현하는 인디 프로덕트 스튜디오입니다.
             </p>
           </div>
