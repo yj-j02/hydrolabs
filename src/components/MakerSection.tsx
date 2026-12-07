@@ -15,12 +15,12 @@ const BUILD_LOG = [
   {
     title: 'hydro Quant · 개인용 HTS v3 & 자동매매',
     date: '2026 Q4',
-    desc: '복잡한 40여 개 메뉴를 덜어내고 내가 매일 쓰는 4개 핵심 화면과 안전 제어를 담았습니다.',
+    desc: '초기 Stock In U를 디벨롭해 복잡한 40여 개 메뉴를 덜어내고, 내가 매일 쓰는 4개 핵심 화면과 안전 제어를 담았습니다.',
   },
   {
-    title: 'Overload & Stock In U 출시',
+    title: 'Overload & Stock In U 개발',
     date: '2026 Q2–Q3',
-    desc: '운동 세트 볼륨 트래커와 한·미 증시 매크로 대시보드를 직접 쓰기 위해 만들었습니다.',
+    desc: '운동 세트 볼륨 트래커와 한·미 증시 매크로 대시보드를 직접 쓰기 위해 개발했습니다.',
   },
   {
     title: '나기 클립 (@nagi.clips_kr) 채널 운영',
@@ -253,10 +253,16 @@ export function MakerSection({ totalProjects }: MakerSectionProps) {
               </div>
             </div>
 
-            <p className="rounded-2xl bg-[#F9FAFB] px-4 py-3 text-[12.5px] leading-relaxed text-[#6B7684]">
-              일상 이야기나 소소한 프로젝트 피드백은 개인 인스타그램{' '}
-              <b className="text-[#191F28]">@yeioutd</b>로 편하게 말씀해 주세요.
-            </p>
+            <div className="rounded-2xl border border-[#E5E8EB] bg-[#F9FAFB] px-4 py-3.5">
+              <p className="text-[11.5px] font-extrabold tracking-[0.06em] text-[#3182F6] uppercase mb-1">
+                Why hydro? · 이름의 의미
+              </p>
+              <p className="text-[12.5px] leading-relaxed text-[#4E5968]">
+                다한증(<b className="font-semibold text-[#191F28]">Hyperhidrosis</b>)이 있어
+                이름의 &lsquo;Hydro&rsquo;에서 따온 브랜드입니다. 일상의 작은 특징도 유쾌하게
+                풀어내어 물처럼 자연스럽게 흐르는 제품을 만들자는 뜻을 담았습니다.
+              </p>
+            </div>
           </div>
         </div>
       </div>

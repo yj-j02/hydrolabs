@@ -7,7 +7,7 @@ const NAV_LINKS = [
   { label: '주식 자동매매', href: '#trading' },
   { label: '전체 포트폴리오', href: '#archive' },
   { label: 'hydro Labs', href: '#brand' },
-  { label: '개발자 · Maker', href: '#maker' },
+  { label: '개발자', href: '#maker' },
 ];
 
 export function Navbar() {

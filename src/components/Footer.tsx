@@ -46,7 +46,7 @@ export function Footer() {
                 </li>
                 <li>
                   <a href="#maker" className="hover:text-[#191F28] transition-colors">
-                    개발자 · Maker
+                    개발자
                   </a>
                 </li>
               </ul>
@@ -93,24 +93,13 @@ export function Footer() {
               <ul className="space-y-2 text-[#6B7684]">
                 <li>
                   <a
-                    href="https://www.instagram.com/yeioutd/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 hover:text-[#E1306C] transition-colors"
-                  >
-                    <InstagramIcon className="h-3.5 w-3.5 text-[#E1306C]" />
-                    <span>개인 인스타</span>
-                  </a>
-                </li>
-                <li>
-                  <a
                     href="https://www.instagram.com/team_hydro_labs/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 hover:text-[#E1306C] transition-colors"
                   >
                     <InstagramIcon className="h-3.5 w-3.5 text-[#E1306C]" />
-                    <span>공식 인스타</span>
+                    <span>공식 Instagram</span>
                   </a>
                 </li>
                 <li>
@@ -121,7 +110,7 @@ export function Footer() {
                     className="inline-flex items-center gap-1.5 hover:text-[#E1306C] transition-colors"
                   >
                     <InstagramIcon className="h-3.5 w-3.5 text-[#E1306C]" />
-                    <span>나기클립 인스타</span>
+                    <span>나기클립</span>
                   </a>
                 </li>
                 <li>
