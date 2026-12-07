@@ -24,6 +24,7 @@ export function validRecord(key, r) {
         typeof item.name === 'string' &&
         item.name.trim().length >= 1 &&
         item.name.trim().length <= 30 &&
+        (item.part === undefined || (typeof item.part === 'string' && item.part.trim().length <= 16)) &&
         integer(item.base, 1, 100) &&
         typeof item.weighted === 'boolean'
       );

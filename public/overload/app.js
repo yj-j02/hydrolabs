@@ -1,13 +1,17 @@
 import * as cloud from './account.js';
 import * as liveBoard from './live-board.js';
 
+const PRESET_PARTS = ['등', '가슴', '어깨', '하체', '팔', '코어', '전신'];
+
 const DEFAULT_EXERCISES = [
-  { id: 'pull', name: '턱걸이', base: 4, weighted: false },
-  { id: 'push', name: '푸쉬업', base: 8, weighted: false },
-  { id: 'dip', name: '딥스', base: 5, weighted: false },
-  { id: 'squat', name: '스쿼트', base: 12, weighted: false },
-  { id: 'weighted', name: '중량 풀업', base: 4, weighted: true },
+  { id: 'pull', name: '턱걸이', base: 4, weighted: false, part: '등' },
+  { id: 'push', name: '푸쉬업', base: 8, weighted: false, part: '가슴' },
+  { id: 'dip', name: '딥스', base: 5, weighted: false, part: '가슴' },
+  { id: 'squat', name: '스쿼트', base: 12, weighted: false, part: '하체' },
+  { id: 'weighted', name: '중량 풀업', base: 4, weighted: true, part: '등' },
 ];
+
+const DEFAULT_PART_BY_ID = Object.fromEntries(DEFAULT_EXERCISES.map((d) => [d.id, d.part]));
 
 const $ = (id) => document.getElementById(id);
 const prefix = 'hydro.overload.v1.';
@@ -54,6 +58,7 @@ let editingLog = null;
 let confirmTimer = null;
 let rankMode = 'total'; // 'total' | 'today'
 let viewMode = localStorage.getItem(prefix + 'view') === 'overview' ? 'overview' : 'exercise';
+let activePart = localStorage.getItem(prefix + 'part') || 'ALL';
 let ovMetric = 'growth'; // 'growth' | 'reps' | 'bars'
 const ovHiddenIds = new Set();
 
@@ -84,12 +89,63 @@ function removeDraft(k) {
   else localStorage.removeItem(k);
 }
 
+function resolveExercisePart(item) {
+  const raw = typeof item?.part === 'string' ? item.part.trim() : '';
+  if (raw) return raw.slice(0, 16);
+  return DEFAULT_PART_BY_ID[item?.id] || '미분류';
+}
+
 function getExercises() {
   const stored = read(META_KEY);
   if (stored?.items?.length) {
-    return stored.items.map((item) => ({ ...item }));
+    return stored.items.map((item) => ({ ...item, part: resolveExercisePart(item) }));
   }
   return DEFAULT_EXERCISES.map((item) => ({ ...item }));
+}
+
+function allBodyParts(list = getExercises()) {
+  const used = new Set(list.map((ex) => ex.part));
+  const ordered = [];
+  for (const p of PRESET_PARTS) {
+    if (used.has(p)) {
+      ordered.push(p);
+      used.delete(p);
+    }
+  }
+  const rest = [...used].filter((p) => p !== '미분류');
+  ordered.push(...rest);
+  if (used.has('미분류')) ordered.push('미분류');
+  return ordered;
+}
+
+function syncPartChips(inputId, chipsId) {
+  const val = $(inputId).value.trim();
+  for (const chip of $(chipsId).querySelectorAll('.part-chip')) {
+    chip.setAttribute('aria-pressed', String(chip.dataset.part === val));
+  }
+}
+
+function setupPartPicker(inputId, chipsId, currentPart) {
+  const list = getExercises();
+  const pool = [...new Set([...PRESET_PARTS, ...list.map((ex) => ex.part).filter((p) => p && p !== '미분류')])];
+  const container = $(chipsId);
+  const input = $(inputId);
+  input.value = currentPart || '';
+  container.replaceChildren();
+  for (const part of pool) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'part-chip';
+    btn.dataset.part = part;
+    btn.textContent = part;
+    btn.setAttribute('aria-pressed', String(part === (currentPart || '')));
+    btn.onclick = () => {
+      input.value = part;
+      syncPartChips(inputId, chipsId);
+    };
+    container.append(btn);
+  }
+  input.oninput = () => syncPartChips(inputId, chipsId);
 }
 
 function currentExercise() {
@@ -806,10 +862,16 @@ function buildSparklineSvg(logs, weighted, color) {
 function renderOverview() {
   const root = $('overviewSection');
   if (!root) return;
-  const list = getExercises();
-  const series = list.map((ex, idx) => {
+  const fullList = getExercises();
+  const list = activePart === 'ALL' ? fullList : fullList.filter((ex) => ex.part === activePart);
+  const allSeries = fullList.map((ex, idx) => ({
+    ex,
+    color: OV_COLORS[idx % OV_COLORS.length],
+  }));
+  const colorById = Object.fromEntries(allSeries.map((entry) => [entry.ex.id, entry.color]));
+  const series = list.map((ex) => {
     const logs = sessionsFor(ex.id);
-    const color = OV_COLORS[idx % OV_COLORS.length];
+    const color = colorById[ex.id] || OV_COLORS[0];
     const weighted = Boolean(ex.weighted);
     const first = logs[0] || null;
     const last = logs.at(-1) || null;
@@ -1054,48 +1116,10 @@ function renderOverview() {
 
     <section class="ov-grid-wrap">
       <div class="ov-grid-head">
-        <h2>종목별 성장 · 다음 점진적 과부하 목표</h2>
+        <h2>${activePart === 'ALL' ? '부위별 묶음 · 종목별 성장 및 다음 목표' : `${escHtml(activePart)} 부위 종목 (${series.length})`}</h2>
         <span class="section-sub">카드를 누르면 해당 운동 기록 화면으로 바로 이동해요</span>
       </div>
-      <div class="ov-grid">
-        ${series
-          .map((s) => {
-            const firstText = s.first ? `${total(s.first.reps)}회${s.weighted && s.first.kg ? ' · +' + s.first.kg + 'kg' : ''}` : '기록 없음';
-            const lastText = s.last ? `${total(s.last.reps)}회${s.weighted && s.last.kg ? ' · +' + s.last.kg + 'kg' : ''}` : '기록 없음';
-            const pctText =
-              s.growthPct === null
-                ? '대기 중'
-                : `${s.growthPct > 0 ? '+' : ''}${s.growthPct}%`;
-            const nextSummary = (s.weighted ? `+${s.nextGoal.kg}kg · ` : '') + s.nextGoal.reps.join('·') + '회';
-            return `
-              <button type="button" class="card ov-ex-card" data-jump-ex="${escHtml(s.ex.id)}">
-                <div class="ov-ex-top">
-                  <div class="ov-ex-title">
-                    <span class="ov-dot" style="background:${s.color}"></span>
-                    <strong>${escHtml(s.ex.name)}</strong>
-                  </div>
-                  <div class="ov-ex-tags">
-                    ${s.doneToday ? '<span class="history-pill is-today">오늘 완료</span>' : ''}
-                    <span class="ov-delta ${s.growthPct > 0 ? 'is-up' : ''}">${pctText}</span>
-                  </div>
-                </div>
-                <div class="ov-ex-mid">
-                  <div class="ov-ex-stats">
-                    <div><span>첫 기록</span><b>${firstText}</b></div>
-                    <div><span>최근 기록</span><b>${lastText}</b></div>
-                    <div><span>누적 세션</span><b>${s.logs.length}회</b></div>
-                  </div>
-                  ${buildSparklineSvg(s.logs, s.weighted, s.color)}
-                </div>
-                <div class="ov-ex-next">
-                  <span>다음 과부하 목표</span>
-                  <b>${escHtml(nextSummary)}</b>
-                </div>
-              </button>
-            `;
-          })
-          .join('')}
-      </div>
+      ${renderOverviewGroupedCards(series)}
     </section>
   `;
 
@@ -1127,8 +1151,126 @@ function renderOverview() {
   }
 }
 
+function renderOverviewCardHtml(s) {
+  const firstText = s.first ? `${total(s.first.reps)}회${s.weighted && s.first.kg ? ' · +' + s.first.kg + 'kg' : ''}` : '기록 없음';
+  const lastText = s.last ? `${total(s.last.reps)}회${s.weighted && s.last.kg ? ' · +' + s.last.kg + 'kg' : ''}` : '기록 없음';
+  const pctText = s.growthPct === null ? '대기 중' : `${s.growthPct > 0 ? '+' : ''}${s.growthPct}%`;
+  const nextSummary = (s.weighted ? `+${s.nextGoal.kg}kg · ` : '') + s.nextGoal.reps.join('·') + '회';
+  return `
+    <button type="button" class="card ov-ex-card" data-jump-ex="${escHtml(s.ex.id)}">
+      <div class="ov-ex-top">
+        <div class="ov-ex-title">
+          <span class="ov-dot" style="background:${s.color}"></span>
+          <strong>${escHtml(s.ex.name)}</strong>
+          <span class="ov-badge">${escHtml(s.ex.part)}</span>
+        </div>
+        <div class="ov-ex-tags">
+          ${s.doneToday ? '<span class="history-pill is-today">오늘 완료</span>' : ''}
+          <span class="ov-delta ${s.growthPct > 0 ? 'is-up' : ''}">${pctText}</span>
+        </div>
+      </div>
+      <div class="ov-ex-mid">
+        <div class="ov-ex-stats">
+          <div><span>첫 기록</span><b>${firstText}</b></div>
+          <div><span>최근 기록</span><b>${lastText}</b></div>
+          <div><span>누적 세션</span><b>${s.logs.length}회</b></div>
+        </div>
+        ${buildSparklineSvg(s.logs, s.weighted, s.color)}
+      </div>
+      <div class="ov-ex-next">
+        <span>다음 과부하 목표</span>
+        <b>${escHtml(nextSummary)}</b>
+      </div>
+    </button>
+  `;
+}
+
+function renderOverviewGroupedCards(series) {
+  if (activePart !== 'ALL') {
+    return `<div class="ov-grid">${series.map(renderOverviewCardHtml).join('')}</div>`;
+  }
+  const parts = allBodyParts(series.map((s) => s.ex));
+  return `
+    <div class="ov-part-groups">
+      ${parts
+        .map((part) => {
+          const items = series.filter((s) => s.ex.part === part);
+          const done = items.filter((s) => s.doneToday).length;
+          return `
+            <div class="ov-part-group">
+              <div class="ov-part-group-head">
+                <span class="ov-part-pill">${escHtml(part)}</span>
+                <small>${items.length}종목 · 오늘 ${done}/${items.length} 완료</small>
+              </div>
+              <div class="ov-grid">${items.map(renderOverviewCardHtml).join('')}</div>
+            </div>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+}
+
+function renderPartTabs() {
+  const list = getExercises();
+  const parts = allBodyParts(list);
+  if (activePart !== 'ALL' && !parts.includes(activePart)) {
+    activePart = 'ALL';
+    localStorage.setItem(prefix + 'part', 'ALL');
+  }
+  const nav = $('partTabs');
+  if (!nav) return;
+  nav.replaceChildren();
+
+  const makeTab = (label, value, count, hasDoneToday = false) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'part-tab';
+    btn.dataset.part = value;
+    btn.setAttribute('aria-pressed', String(activePart === value));
+    const txt = document.createElement('span');
+    txt.textContent = label;
+    const cnt = document.createElement('span');
+    cnt.className = 'part-tab-count';
+    cnt.textContent = String(count);
+    btn.append(txt, cnt);
+    if (hasDoneToday) {
+      const dot = document.createElement('span');
+      dot.className = 'tab-dot';
+      btn.append(dot);
+    }
+    btn.onclick = () => {
+      activePart = value;
+      localStorage.setItem(prefix + 'part', value);
+      if (viewMode === 'exercise' && value !== 'ALL') {
+        const cur = list.find((ex) => ex.id === id);
+        if (!cur || cur.part !== value) {
+          const firstMatch = list.find((ex) => ex.part === value);
+          if (firstMatch) {
+            id = firstMatch.id;
+            localStorage.setItem(prefix + 'selected', id);
+            showAllHistory = false;
+          }
+        }
+      }
+      render();
+      syncPresenceAndBoard();
+    };
+    return btn;
+  };
+
+  const allDone = list.some((ex) => sessionsFor(ex.id).some((r) => r.date === today));
+  nav.append(makeTab('전체 부위', 'ALL', list.length, allDone));
+  for (const p of parts) {
+    const items = list.filter((ex) => ex.part === p);
+    const done = items.some((ex) => sessionsFor(ex.id).some((r) => r.date === today));
+    nav.append(makeTab(p, p, items.length, done));
+  }
+}
+
 function renderExerciseTabs() {
   const list = getExercises();
+  const visible = activePart === 'ALL' ? list : list.filter((ex) => ex.part === activePart);
   const nav = $('exercises');
   nav.replaceChildren();
 
@@ -1147,7 +1289,7 @@ function renderExerciseTabs() {
   };
   nav.append(ovBtn);
 
-  for (const ex of list) {
+  for (const ex of visible) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'exercise-tab';
@@ -1221,6 +1363,7 @@ function render() {
   $('todayBadge').hidden = viewMode === 'overview' || !saved;
   $('exerciseLayout').hidden = viewMode === 'overview';
   $('overviewSection').hidden = viewMode !== 'overview';
+  $('heroPartBadge').textContent = ex.part;
   $('exercise').textContent = ex.name;
   $('deleteExHeroBtn').hidden = getExercises().length <= 1;
   $('goal').textContent = (weighted ? '+' + target.kg + ' kg · ' : '') + target.reps.join(' · ') + '회';
@@ -1244,6 +1387,7 @@ function render() {
   $('save').textContent = saved ? '오늘 기록 수정' : '오늘 기록 저장';
   $('deleteToday').hidden = !saved;
   showNotice('');
+  renderPartTabs();
   renderExerciseTabs();
   renderTimerControls();
   if (viewMode === 'overview') renderOverview();
@@ -1301,18 +1445,22 @@ async function deleteSessionRecord(record) {
   showNotice(date + ' 운동 기록을 삭제했어요.');
 }
 
-function openConfigModal(focusName = false) {
+function openConfigModal(focusTarget = false) {
   clearDeleteConfirmations();
   const list = getExercises();
   const ex = currentExercise();
   const c = settings();
   $('exName').value = ex.name;
+  setupPartPicker('exPart', 'configPartChips', ex.part);
   syncWeightedTypeUI('configWeighted', 'configTypeChoices', 'weightConfig', Boolean(ex.weighted));
   for (const field of ['base', 'count', 'startKg', 'stepKg']) $(field).value = c[field];
   $('deleteExercise').hidden = list.length <= 1;
   showNotice('', false, $('configNotice'));
   $('config').showModal();
-  if (focusName) {
+  if (focusTarget === 'part') {
+    $('exPart').focus();
+    $('exPart').select();
+  } else if (focusTarget) {
     $('exName').focus();
     $('exName').select();
   }
@@ -1321,6 +1469,7 @@ function openConfigModal(focusName = false) {
 function openAddExerciseModal() {
   clearDeleteConfirmations();
   $('newExName').value = '';
+  setupPartPicker('newExPart', 'newPartChips', activePart !== 'ALL' ? activePart : '등');
   syncWeightedTypeUI('newExWeighted', 'newExTypeChoices', 'newWeightConfig', false);
   $('newBase').value = '8';
   $('newCount').value = '3';
@@ -1622,7 +1771,8 @@ $('cancelEditLog').onclick = () => {
 
 // Exercise Settings / Rename / Delete Modal
 $('settings').onclick = () => openConfigModal(false);
-$('renameExBtn').onclick = () => openConfigModal(true);
+$('renameExBtn').onclick = () => openConfigModal('name');
+$('heroPartBadge').onclick = () => openConfigModal('part');
 $('config').oncancel = clearDeleteConfirmations;
 $('cancel').onclick = () => {
   clearDeleteConfirmations();
@@ -1643,6 +1793,7 @@ $('configForm').onsubmit = async (event) => {
 
   const baseMeta = read(META_KEY);
   const baseConfig = read(key('config'));
+  const partVal = $('exPart').value.trim().slice(0, 16) || '미분류';
   const weighted = $('configWeighted').value === '1';
   const baseCount = Number($('base').value);
   const setCount = Number($('count').value);
@@ -1650,7 +1801,7 @@ $('configForm').onsubmit = async (event) => {
   const stepKg = weighted ? Number($('stepKg').value) : 2.5;
 
   const list = getExercises().map((item) =>
-    item.id === id ? { ...item, name: trimmedName, base: baseCount, weighted } : item,
+    item.id === id ? { ...item, name: trimmedName, part: partVal, base: baseCount, weighted } : item,
   );
   const metaValue = { items: list };
   const configValue = { base: baseCount, count: setCount, startKg, stepKg };
@@ -1700,18 +1851,23 @@ async function deleteExerciseById(targetId) {
 function renderManageExercisesList() {
   const list = getExercises();
   const canDelete = list.length > 1;
+  const partPool = [...new Set([...PRESET_PARTS, ...list.map((ex) => ex.part).filter((p) => p && p !== '미분류'), '미분류'])];
   $('manageExList').innerHTML = list
     .map((ex, idx) => {
       const cfg = settings(ex.id);
       const count = sessionsFor(ex.id).length;
       const modeLabel = ex.weighted ? '중량' : '맨몸';
+      const partOptions = partPool
+        .map((p) => `<option value="${escHtml(p)}"${ex.part === p ? ' selected' : ''}>${escHtml(p)}</option>`)
+        .join('');
       return `
         <div class="manage-item">
           <div class="manage-item-info">
             <div class="manage-item-title">${escHtml(ex.name)}</div>
-            <div class="manage-item-sub">${modeLabel} · 기본 ${cfg.base}회×${cfg.count}세트 · 기록 ${count}건</div>
+            <div class="manage-item-sub">${escHtml(ex.part)} · ${modeLabel} · 기본 ${cfg.base}회×${cfg.count}세트 · 기록 ${count}건</div>
           </div>
           <div class="manage-item-actions">
+            <select class="manage-part-select" data-m-part="${escHtml(ex.id)}" aria-label="${escHtml(ex.name)} 부위 선택">${partOptions}</select>
             <button type="button" class="manage-order-btn" data-m-act="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} aria-label="위로 이동">↑</button>
             <button type="button" class="manage-order-btn" data-m-act="down" data-idx="${idx}" ${idx === list.length - 1 ? 'disabled' : ''} aria-label="아래로 이동">↓</button>
             <button type="button" class="mini-btn" data-m-act="edit" data-exid="${escHtml(ex.id)}">설정</button>
@@ -1732,6 +1888,20 @@ function openManageExercisesModal() {
   renderManageExercisesList();
   $('manageExercisesDialog').showModal();
 }
+
+$('manageExList').onchange = async (e) => {
+  const sel = e.target.closest('select[data-m-part]');
+  if (!sel) return;
+  const targetId = sel.dataset.mPart;
+  const nextPart = sel.value.trim() || '미분류';
+  const baseMeta = read(META_KEY);
+  const nextList = getExercises().map((item) => (item.id === targetId ? { ...item, part: nextPart } : item));
+  if (await persist(META_KEY, { items: nextList }, baseMeta)) {
+    render();
+    renderManageExercisesList();
+    showNotice(`부위를 '${nextPart}'(으)로 변경했어요.`, false, $('manageExNotice'));
+  }
+};
 
 $('manageExList').onclick = async (e) => {
   const btn = e.target.closest('button[data-m-act]');
@@ -1839,25 +2009,32 @@ $('addExerciseForm').onsubmit = async (event) => {
 
   const baseMeta = read(META_KEY);
   const newId = 'ex_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const partVal = $('newExPart').value.trim().slice(0, 16) || '미분류';
   const weighted = $('newExWeighted').value === '1';
   const baseVal = Number($('newBase').value);
   const countVal = Number($('newCount').value);
   const startKg = weighted ? Number($('newStartKg').value) : 0;
   const stepKg = weighted ? Number($('newStepKg').value) : 2.5;
 
-  const nextList = [...list, { id: newId, name: trimmedName, base: baseVal, weighted }];
+  const nextList = [...list, { id: newId, name: trimmedName, part: partVal, base: baseVal, weighted }];
   const ok = await persistMany([
     { fullKey: META_KEY, value: { items: nextList }, base: baseMeta },
     { fullKey: key('config', newId), value: { base: baseVal, count: countVal, startKg, stepKg }, base: null },
   ]);
   if (ok) {
     id = newId;
+    if (activePart !== 'ALL' && activePart !== partVal) {
+      activePart = partVal;
+      localStorage.setItem(prefix + 'part', activePart);
+    }
     localStorage.setItem(prefix + 'selected', newId);
+    viewMode = 'exercise';
+    localStorage.setItem(prefix + 'view', 'exercise');
     showAllHistory = false;
     $('addExerciseDialog').close();
     render();
     syncPresenceAndBoard();
-    showNotice(`'${trimmedName}' 운동을 추가했어요.`);
+    showNotice(`'${trimmedName}' (${partVal}) 운동을 추가했어요.`);
   }
 };
 
