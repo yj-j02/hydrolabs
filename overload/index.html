@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101d33">
+<title>Overload · hydro labs</title>
+<link rel="icon" href="../logos/overload_app_icon.svg">
+<link rel="stylesheet" href="style.css">
+<header><div class="brand"><img src="../logos/overload_app_icon.svg" alt="">Overload</div><a href="../">hydro labs ↗</a></header>
+<main>
+  <p class="date" id="date"></p><h1>오늘의 트레이닝</h1>
+  <nav id="exercises" aria-label="운동 선택"></nav>
+  <div class="layout">
+    <div><section class="hero"><div class="top"><span>오늘의 목표</span><button id="settings" class="ghost">기준 설정</button></div><h2 id="exercise"></h2><div class="goal" id="goal"></div><p id="reason"></p></section>
+    <section><h2>세트 기록</h2><form id="session"><div id="load"></div><div id="sets"></div><label class="effort">마지막 세트가 어땠나요?<select id="effort"><option value="">선택해 주세요</option><option value="room">2회 이상 더 가능</option><option value="hard">0–1회 더 가능</option></select></label><button class="primary" id="save">오늘 기록 저장</button></form><p role="status" id="notice"></p></section></div>
+    <aside><section><p class="kicker">PROGRESS</p><h2>성장 추이</h2><div id="trend"></div></section><section><h2>최근 운동</h2><div id="history"></div></section></aside>
+  </div><footer>기록은 이 기기의 현재 브라우저에 저장돼요.</footer>
+</main>
+<dialog id="config"><form id="configForm"><h2>운동 기준 설정</h2><label>시작 반복 수 · 세트당<input id="base" type="number" required min="1" max="100"></label><label>세트 수<input id="count" type="number" required min="1" max="8"></label><div id="weightConfig"><label>시작 추가 중량 (kg)<input id="startKg" type="number" min="0" max="300" step="0.25"></label><label>증량 단위 (kg)<input id="stepKg" type="number" min="0.25" max="20" step="0.25"></label></div><div class="actions"><button type="button" id="cancel">취소</button><button class="primary">기준 저장</button></div></form></dialog>
+<script type="module" src="app.js"></script></html>
