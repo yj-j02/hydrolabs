@@ -1545,3 +1545,100 @@ dialog.modal::backdrop {
   line-height: 1.5;
   color: var(--text-muted);
 }
+
+.hero-mini-btn.is-danger {
+  background: rgba(240, 68, 82, 0.22);
+  border-color: rgba(255, 175, 182, 0.34);
+  color: #ffe4e6;
+}
+
+.hero-mini-btn.is-danger:hover {
+  background: rgba(240, 68, 82, 0.38);
+}
+
+.hero-mini-btn.is-danger.is-confirming {
+  background: var(--red);
+  border-color: var(--red);
+  color: #ffffff;
+}
+
+.exercise-manage-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 650;
+  transition: all 0.15s ease;
+}
+
+.exercise-manage-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.manage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.manage-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 15px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.manage-item-info {
+  min-width: 0;
+}
+
+.manage-item-title {
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manage-item-sub {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+
+.manage-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.manage-order-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.manage-order-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
