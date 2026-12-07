@@ -7,7 +7,7 @@
   <title>Overload · hydro labs</title>
   <link rel="icon" href="../logos/overload_app_icon.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261207-overview">
+  <link rel="stylesheet" href="style.css?v=20261207-parts">
 </head>
 <body>
   <header class="topbar">
@@ -39,6 +39,7 @@
       <div class="summary-badge" id="todayBadge" hidden>오늘 완료</div>
     </div>
 
+    <nav id="partTabs" class="part-tabs" aria-label="부위별 묶음 필터"></nav>
     <nav id="exercises" class="exercise-tabs" aria-label="운동 선택"></nav>
 
     <section id="overviewSection" class="overview-section" hidden></section>
@@ -52,7 +53,10 @@
           </svg>
           <div class="hero-content">
             <div class="hero-top">
-              <span class="hero-pill">오늘의 목표</span>
+              <div class="hero-pills-left">
+                <span class="hero-pill">오늘의 목표</span>
+                <button type="button" id="heroPartBadge" class="hero-part-pill" title="부위 변경하기"></button>
+              </div>
               <button id="settings" class="hero-ghost-btn" type="button">운동 · 기준 설정</button>
             </div>
             <div class="hero-title-row">
@@ -199,6 +203,11 @@
           <span>운동 이름</span>
           <input id="exName" type="text" required maxlength="30" placeholder="운동 이름을 입력해 주세요">
         </label>
+        <div class="field">
+          <span>부위 묶음 (직접 입력 가능)</span>
+          <input id="exPart" type="text" maxlength="16" placeholder="예: 등, 가슴, 어깨, 하체, 팔">
+          <div id="configPartChips" class="part-chips" role="group" aria-label="추천 부위 선택"></div>
+        </div>
         <div class="effort-block">
           <span class="effort-label">기록 방식</span>
           <input type="hidden" id="configWeighted" value="0">
@@ -257,6 +266,11 @@
           <span>운동 이름</span>
           <input id="newExName" type="text" required maxlength="30" placeholder="예: 바벨 로우, 중량 딥스">
         </label>
+        <div class="field">
+          <span>부위 묶음 (직접 입력 가능)</span>
+          <input id="newExPart" type="text" maxlength="16" placeholder="예: 등, 가슴, 어깨, 하체, 팔">
+          <div id="newPartChips" class="part-chips" role="group" aria-label="추천 부위 선택"></div>
+        </div>
         <div class="effort-block">
           <span class="effort-label">기록 방식</span>
           <input type="hidden" id="newExWeighted" value="0">
@@ -418,6 +432,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=20261207-overview"></script>
+  <script type="module" src="app.js?v=20261207-parts"></script>
 </body>
 </html>

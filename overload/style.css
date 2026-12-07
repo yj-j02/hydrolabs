@@ -2084,4 +2084,169 @@ dialog.modal::backdrop {
     align-items: flex-start;
     gap: 10px;
   }
+
+  .manage-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .manage-item-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}
+
+/* ==================== BODY-PART GROUPING UI ==================== */
+.part-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.part-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: all 0.14s ease;
+}
+
+.part-tab:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.part-tab[aria-pressed="true"] {
+  background: #ffffff;
+  border-color: var(--blue);
+  color: var(--blue-dark);
+  box-shadow: 0 2px 8px rgba(49, 130, 246, 0.14);
+}
+
+.part-tab-count {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(11, 31, 58, 0.06);
+}
+
+.part-tab[aria-pressed="true"] .part-tab-count {
+  background: rgba(49, 130, 246, 0.12);
+  color: var(--blue-dark);
+}
+
+.part-tab .tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--green);
+}
+
+.hero-pills-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hero-part-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  transition: background-color 0.15s ease;
+}
+
+.hero-part-pill:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.part-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.part-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  transition: all 0.14s ease;
+}
+
+.part-chip:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.part-chip[aria-pressed="true"] {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #ffffff;
+}
+
+.manage-part-select {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ov-part-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ov-part-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ov-part-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ov-part-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.ov-part-group-head small {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
