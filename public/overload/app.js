@@ -53,6 +53,9 @@ let showAllHistory = false;
 let editingLog = null;
 let confirmTimer = null;
 let rankMode = 'total'; // 'total' | 'today'
+let viewMode = localStorage.getItem(prefix + 'view') === 'overview' ? 'overview' : 'exercise';
+let ovMetric = 'growth'; // 'growth' | 'reps' | 'bars'
+const ovHiddenIds = new Set();
 
 const key = (suffix, exerciseId = id) => prefix + exerciseId + '.' + suffix;
 const timerKey = (dateStr) => prefix + 'timer.' + dateStr;
@@ -563,8 +566,7 @@ async function persist(k, value, base) {
   return persistMany([{ fullKey: k, value, base }]);
 }
 
-function recommend(config, history) {
-  const weighted = isWeighted();
+function recommend(config, history, weighted = isWeighted()) {
   const last = history.at(-1);
   const initial = Array(config.count).fill(config.base);
   if (!last) {
@@ -763,17 +765,394 @@ function drawProgress(logs) {
   `;
 }
 
+const OV_COLORS = ['#3182f6', '#00b46b', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#14b8a6', '#6366f1', '#84cc16'];
+
+function sessionStrengthScore(rec, weighted) {
+  const reps = total(rec?.reps || []);
+  const kg = weighted ? Number(rec?.kg) || 0 : 0;
+  return reps * (1 + kg * 0.05);
+}
+
+function buildSparklineSvg(logs, weighted, color) {
+  const sample = logs.slice(-7);
+  if (!sample.length) {
+    return '<div class="ov-spark-empty">기록 대기 중</div>';
+  }
+  const vals = sample.map((r) => sessionStrengthScore(r, weighted));
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = Math.max(1, max - min);
+  const w = 120;
+  const h = 38;
+  const padX = 5;
+  const padY = 6;
+  const pts = vals.map((v, i) => {
+    const x = sample.length === 1 ? w / 2 : padX + (i / (sample.length - 1)) * (w - padX * 2);
+    const y = sample.length === 1 ? h / 2 : padY + (1 - (v - min) / span) * (h - padY * 2);
+    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+  });
+  const line = pts.map(([x, y]) => `${x},${y}`).join(' ');
+  const dots = pts
+    .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i === pts.length - 1 ? 3 : 2}" fill="${i === pts.length - 1 ? color : '#ffffff'}" stroke="${color}" stroke-width="1.6"/>`)
+    .join('');
+  return `
+    <svg class="ov-spark-svg" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+      ${pts.length > 1 ? `<polyline fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${line}"/>` : ''}
+      ${dots}
+    </svg>
+  `;
+}
+
+function renderOverview() {
+  const root = $('overviewSection');
+  if (!root) return;
+  const list = getExercises();
+  const series = list.map((ex, idx) => {
+    const logs = sessionsFor(ex.id);
+    const color = OV_COLORS[idx % OV_COLORS.length];
+    const weighted = Boolean(ex.weighted);
+    const first = logs[0] || null;
+    const last = logs.at(-1) || null;
+    const baseScore = first ? Math.max(1, sessionStrengthScore(first, weighted)) : 1;
+    const lastScore = last ? sessionStrengthScore(last, weighted) : 0;
+    const growthPct = logs.length >= 2 ? Math.round(((lastScore - baseScore) / baseScore) * 100) : logs.length === 1 ? 0 : null;
+    const doneToday = logs.some((r) => r.date === today);
+    const totalReps = logs.reduce((s, r) => s + total(r.reps), 0);
+    const nextGoal = recommend(settings(ex.id), logs, weighted);
+    return {
+      ex,
+      color,
+      weighted,
+      logs,
+      first,
+      last,
+      baseScore,
+      growthPct,
+      doneToday,
+      totalReps,
+      nextGoal,
+      points: logs.map((r) => {
+        const sc = sessionStrengthScore(r, weighted);
+        const pct = Math.round((sc / baseScore) * 100);
+        return {
+          date: r.date,
+          reps: total(r.reps),
+          kg: weighted ? Number(r.kg) || 0 : 0,
+          pct,
+        };
+      }),
+    };
+  });
+
+  const doneCount = series.filter((s) => s.doneToday).length;
+  const totalSessions = series.reduce((s, item) => s + item.logs.length, 0);
+  const totalRepsAll = series.reduce((s, item) => s + item.totalReps, 0);
+  const topGainer = [...series]
+    .filter((s) => s.growthPct !== null)
+    .sort((a, b) => b.growthPct - a.growthPct)[0];
+
+  const activeSeries = series.filter((s) => !ovHiddenIds.has(s.ex.id) && s.points.length > 0);
+  const dateSet = new Set();
+  for (const s of activeSeries) {
+    for (const p of s.points) dateSet.add(p.date);
+  }
+  const allDates = [...dateSet].sort().slice(-14);
+
+  let chartHtml = '';
+  if (!totalSessions) {
+    chartHtml = '<p class="empty ov-empty">아직 저장된 운동 기록이 없어요. 종목 탭에서 첫 세션을 저장하면 전체 운동 비교 그래프가 여기에 그려져요.</p>';
+  } else if (ovMetric === 'bars') {
+    const maxReps = Math.max(1, ...series.map((s) => Math.max(s.last ? total(s.last.reps) : 0, total(s.nextGoal.reps))));
+    chartHtml = `
+      <div class="ov-compare-bars">
+        ${series
+          .map((s) => {
+            const lastReps = s.last ? total(s.last.reps) : 0;
+            const nextReps = total(s.nextGoal.reps);
+            const curPct = Math.round((lastReps / maxReps) * 100);
+            const nextPct = Math.round((nextReps / maxReps) * 100);
+            const pctBadge =
+              s.growthPct === null
+                ? '기록 없음'
+                : `${s.growthPct > 0 ? '+' : ''}${s.growthPct}%`;
+            return `
+              <div class="ov-cbar-row">
+                <div class="ov-cbar-meta">
+                  <span class="ov-dot" style="background:${s.color}"></span>
+                  <strong>${escHtml(s.ex.name)}</strong>
+                  <span class="ov-badge">${s.weighted && s.last ? '+' + s.last.kg + 'kg' : s.weighted ? '중량' : '맨몸'}</span>
+                  <span class="ov-delta ${s.growthPct > 0 ? 'is-up' : ''}">${pctBadge}</span>
+                </div>
+                <div class="ov-cbar-tracks">
+                  <div class="ov-cbar-line">
+                    <span class="ov-cbar-lbl">최근</span>
+                    <div class="ov-cbar-track"><i style="width:${curPct}%;background:${s.color}"></i></div>
+                    <span class="ov-cbar-val">${lastReps}회</span>
+                  </div>
+                  <div class="ov-cbar-line">
+                    <span class="ov-cbar-lbl">다음 목표</span>
+                    <div class="ov-cbar-track is-goal"><i style="width:${nextPct}%;background:${s.color}"></i></div>
+                    <span class="ov-cbar-val">${nextReps}회${s.weighted ? ' · +' + s.nextGoal.kg + 'kg' : ''}</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  } else if (!activeSeries.length || !allDates.length) {
+    chartHtml = '<p class="empty ov-empty">표시할 운동을 범례에서 하나 이상 선택해 주세요.</p>';
+  } else {
+    const isGrowth = ovMetric === 'growth';
+    const rawValues = [];
+    for (const s of activeSeries) {
+      for (const p of s.points) {
+        if (allDates.includes(p.date)) rawValues.push(isGrowth ? p.pct : p.reps);
+      }
+    }
+    const minRaw = Math.min(...rawValues, isGrowth ? 90 : 0);
+    const maxRaw = Math.max(...rawValues, isGrowth ? 115 : 10);
+    const yMin = isGrowth ? Math.max(0, Math.floor((minRaw - 5) / 10) * 10) : 0;
+    const yMax = isGrowth
+      ? Math.max(yMin + 20, Math.ceil((maxRaw + 8) / 10) * 10)
+      : Math.max(10, Math.ceil((maxRaw * 1.15) / 5) * 5);
+
+    const W = 680;
+    const H = 228;
+    const padL = 46;
+    const padR = 20;
+    const padT = 16;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const xForDate = (d) => {
+      if (allDates.length === 1) return padL + plotW / 2;
+      const idx = allDates.indexOf(d);
+      return padL + (idx / (allDates.length - 1)) * plotW;
+    };
+    const yForVal = (v) => padT + (1 - (v - yMin) / Math.max(1, yMax - yMin)) * plotH;
+
+    const ticks = 4;
+    const gridLines = Array.from({ length: ticks + 1 }, (_, i) => {
+      const ratio = i / ticks;
+      const val = Math.round(yMin + (yMax - yMin) * (1 - ratio));
+      const y = Math.round((padT + plotH * ratio) * 10) / 10;
+      const label = isGrowth ? `${val}%` : `${val}`;
+      return `
+        <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${isGrowth && val === 100 ? '#cbd5e1' : '#edf1f7'}" stroke-dasharray="${isGrowth && val === 100 ? '4 4' : 'none'}" stroke-width="1"/>
+        <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#8b95a1" font-size="11" font-weight="600">${label}</text>
+      `;
+    }).join('');
+
+    const labelStep = Math.max(1, Math.ceil(allDates.length / 6));
+    const xTicks = allDates
+      .map((d, idx) => {
+        if (idx !== 0 && idx !== allDates.length - 1 && idx % labelStep !== 0) return '';
+        const x = Math.round(xForDate(d) * 10) / 10;
+        return `<text x="${x}" y="${H - 10}" text-anchor="middle" fill="#8b95a1" font-size="11" font-weight="600">${d.slice(5).replace('-', '/')}</text>`;
+      })
+      .join('');
+
+    const polylines = activeSeries
+      .map((s) => {
+        const pts = s.points
+          .filter((p) => allDates.includes(p.date))
+          .map((p) => {
+            const v = isGrowth ? p.pct : p.reps;
+            return {
+              x: Math.round(xForDate(p.date) * 10) / 10,
+              y: Math.round(yForVal(v) * 10) / 10,
+              p,
+            };
+          });
+        if (!pts.length) return '';
+        const poly = pts.map((pt) => `${pt.x},${pt.y}`).join(' ');
+        const circles = pts
+          .map((pt, idx) => {
+            const isLast = idx === pts.length - 1;
+            const tip = `${s.ex.name} (${pt.p.date}): ${pt.p.reps}회${pt.p.kg ? ' +' + pt.p.kg + 'kg' : ''} · 기준 대비 ${pt.p.pct}%`;
+            return `<circle cx="${pt.x}" cy="${pt.y}" r="${isLast ? 4.5 : 3.2}" fill="${isLast ? s.color : '#ffffff'}" stroke="${s.color}" stroke-width="2"><title>${escHtml(tip)}</title></circle>`;
+          })
+          .join('');
+        return `
+          ${pts.length > 1 ? `<polyline fill="none" stroke="${s.color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${poly}"/>` : ''}
+          ${circles}
+        `;
+      })
+      .join('');
+
+    chartHtml = `
+      <div class="ov-svg-wrap">
+        <svg class="ov-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="전체 운동 비교 추이 차트">
+          ${gridLines}
+          ${xTicks}
+          ${polylines}
+        </svg>
+      </div>
+      <p class="ov-chart-note">${isGrowth ? '각 종목의 첫 기록(100%) 대비 점진적 과부하(반복 수 + 중량 가중치) 성장률을 한눈에 비교해요.' : '세션별 총 반복 수를 같은 날짜 축 위에서 비교해요. 점에 마우스를 올리면 상세 기록을 볼 수 있어요.'}</p>
+    `;
+  }
+
+  root.innerHTML = `
+    <div class="ov-kpis">
+      <div class="card ov-kpi-card">
+        <span class="ov-kpi-label">오늘 완료 종목</span>
+        <strong class="ov-kpi-val">${doneCount} / ${list.length}</strong>
+        <span class="ov-kpi-sub">등록된 전체 종목</span>
+      </div>
+      <div class="card ov-kpi-card">
+        <span class="ov-kpi-label">총 누적 세션</span>
+        <strong class="ov-kpi-val">${totalSessions}회</strong>
+        <span class="ov-kpi-sub">모든 운동 합산</span>
+      </div>
+      <div class="card ov-kpi-card">
+        <span class="ov-kpi-label">누적 총 반복</span>
+        <strong class="ov-kpi-val">${totalRepsAll.toLocaleString()}회</strong>
+        <span class="ov-kpi-sub">전체 수행 반복량</span>
+      </div>
+      <div class="card ov-kpi-card">
+        <span class="ov-kpi-label">최고 성장 종목</span>
+        <strong class="ov-kpi-val">${topGainer ? escHtml(topGainer.ex.name) : '집계 중'}</strong>
+        <span class="ov-kpi-sub">${topGainer ? `첫 기록 대비 ${topGainer.growthPct >= 0 ? '+' : ''}${topGainer.growthPct}%` : '2회 이상 기록 시 계산'}</span>
+      </div>
+    </div>
+
+    <section class="card ov-chart-card">
+      <div class="section-head">
+        <div>
+          <p class="kicker">COMPARISON</p>
+          <h2>전체 운동 비교 그래프</h2>
+        </div>
+        <div class="rank-mode-tabs ov-metric-tabs" role="group" aria-label="비교 기준 선택">
+          <button type="button" class="rank-mode-btn ov-metric-btn" data-metric="growth" aria-pressed="${ovMetric === 'growth'}">성장률 %</button>
+          <button type="button" class="rank-mode-btn ov-metric-btn" data-metric="reps" aria-pressed="${ovMetric === 'reps'}">총 반복 수</button>
+          <button type="button" class="rank-mode-btn ov-metric-btn" data-metric="bars" aria-pressed="${ovMetric === 'bars'}">목표 대비</button>
+        </div>
+      </div>
+
+      ${ovMetric !== 'bars' && totalSessions > 0 ? `
+        <div class="ov-legend" role="group" aria-label="종목 필터">
+          ${series
+            .map((s) => {
+              const hasData = s.points.length > 0;
+              const active = !ovHiddenIds.has(s.ex.id) && hasData;
+              return `
+                <button type="button" class="ov-legend-pill${active ? ' is-on' : ''}" data-ov-toggle="${escHtml(s.ex.id)}" ${hasData ? '' : 'disabled title="기록 없음"'}>
+                  <span class="ov-dot" style="background:${s.color}"></span>
+                  <span>${escHtml(s.ex.name)}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      ` : ''}
+
+      ${chartHtml}
+    </section>
+
+    <section class="ov-grid-wrap">
+      <div class="ov-grid-head">
+        <h2>종목별 성장 · 다음 점진적 과부하 목표</h2>
+        <span class="section-sub">카드를 누르면 해당 운동 기록 화면으로 바로 이동해요</span>
+      </div>
+      <div class="ov-grid">
+        ${series
+          .map((s) => {
+            const firstText = s.first ? `${total(s.first.reps)}회${s.weighted && s.first.kg ? ' · +' + s.first.kg + 'kg' : ''}` : '기록 없음';
+            const lastText = s.last ? `${total(s.last.reps)}회${s.weighted && s.last.kg ? ' · +' + s.last.kg + 'kg' : ''}` : '기록 없음';
+            const pctText =
+              s.growthPct === null
+                ? '대기 중'
+                : `${s.growthPct > 0 ? '+' : ''}${s.growthPct}%`;
+            const nextSummary = (s.weighted ? `+${s.nextGoal.kg}kg · ` : '') + s.nextGoal.reps.join('·') + '회';
+            return `
+              <button type="button" class="card ov-ex-card" data-jump-ex="${escHtml(s.ex.id)}">
+                <div class="ov-ex-top">
+                  <div class="ov-ex-title">
+                    <span class="ov-dot" style="background:${s.color}"></span>
+                    <strong>${escHtml(s.ex.name)}</strong>
+                  </div>
+                  <div class="ov-ex-tags">
+                    ${s.doneToday ? '<span class="history-pill is-today">오늘 완료</span>' : ''}
+                    <span class="ov-delta ${s.growthPct > 0 ? 'is-up' : ''}">${pctText}</span>
+                  </div>
+                </div>
+                <div class="ov-ex-mid">
+                  <div class="ov-ex-stats">
+                    <div><span>첫 기록</span><b>${firstText}</b></div>
+                    <div><span>최근 기록</span><b>${lastText}</b></div>
+                    <div><span>누적 세션</span><b>${s.logs.length}회</b></div>
+                  </div>
+                  ${buildSparklineSvg(s.logs, s.weighted, s.color)}
+                </div>
+                <div class="ov-ex-next">
+                  <span>다음 과부하 목표</span>
+                  <b>${escHtml(nextSummary)}</b>
+                </div>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    </section>
+  `;
+
+  for (const btn of root.querySelectorAll('.ov-metric-btn')) {
+    btn.onclick = () => {
+      ovMetric = btn.dataset.metric;
+      renderOverview();
+    };
+  }
+  for (const pill of root.querySelectorAll('.ov-legend-pill')) {
+    pill.onclick = () => {
+      const targetId = pill.dataset.ovToggle;
+      if (ovHiddenIds.has(targetId)) ovHiddenIds.delete(targetId);
+      else ovHiddenIds.add(targetId);
+      renderOverview();
+    };
+  }
+  for (const card of root.querySelectorAll('.ov-ex-card')) {
+    card.onclick = () => {
+      id = card.dataset.jumpEx;
+      viewMode = 'exercise';
+      localStorage.setItem(prefix + 'selected', id);
+      localStorage.setItem(prefix + 'view', 'exercise');
+      showAllHistory = false;
+      render();
+      syncPresenceAndBoard();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+  }
+}
+
 function renderExerciseTabs() {
   const list = getExercises();
   const nav = $('exercises');
   nav.replaceChildren();
+
+  const ovBtn = document.createElement('button');
+  ovBtn.type = 'button';
+  ovBtn.id = 'overviewTabBtn';
+  ovBtn.className = 'exercise-tab is-overview';
+  ovBtn.setAttribute('aria-pressed', String(viewMode === 'overview'));
+  ovBtn.innerHTML =
+    '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="9" width="3" height="5.5" rx="1" fill="currentColor"/><rect x="6.5" y="5" width="3" height="9.5" rx="1" fill="currentColor"/><rect x="11.5" y="2" width="3" height="12.5" rx="1" fill="currentColor"/></svg>' +
+    '<span>전체 비교</span>';
+  ovBtn.onclick = () => {
+    viewMode = 'overview';
+    localStorage.setItem(prefix + 'view', 'overview');
+    render();
+  };
+  nav.append(ovBtn);
 
   for (const ex of list) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'exercise-tab';
     btn.dataset.id = ex.id;
-    btn.setAttribute('aria-pressed', String(ex.id === id));
+    btn.setAttribute('aria-pressed', String(viewMode === 'exercise' && ex.id === id));
     btn.textContent = ex.name;
 
     if (sessionsFor(ex.id).some((r) => r.date === today)) {
@@ -785,7 +1164,9 @@ function renderExerciseTabs() {
 
     btn.onclick = () => {
       id = ex.id;
+      viewMode = 'exercise';
       localStorage.setItem(prefix + 'selected', ex.id);
+      localStorage.setItem(prefix + 'view', 'exercise');
       showAllHistory = false;
       render();
       syncPresenceAndBoard();
@@ -835,8 +1216,11 @@ function render() {
       day: 'numeric',
       weekday: 'long',
       ...(cloud.name ? { timeZone: 'Asia/Seoul' } : {}),
-    }) + ' · TODAY';
-  $('todayBadge').hidden = !saved;
+    }) + (viewMode === 'overview' ? ' · OVERVIEW' : ' · TODAY');
+  $('pageTitle').textContent = viewMode === 'overview' ? '전체 운동 비교' : '오늘의 트레이닝';
+  $('todayBadge').hidden = viewMode === 'overview' || !saved;
+  $('exerciseLayout').hidden = viewMode === 'overview';
+  $('overviewSection').hidden = viewMode !== 'overview';
   $('exercise').textContent = ex.name;
   $('deleteExHeroBtn').hidden = getExercises().length <= 1;
   $('goal').textContent = (weighted ? '+' + target.kg + ' kg · ' : '') + target.reps.join(' · ') + '회';
@@ -862,7 +1246,8 @@ function render() {
   showNotice('');
   renderExerciseTabs();
   renderTimerControls();
-  drawProgress(logs);
+  if (viewMode === 'overview') renderOverview();
+  else drawProgress(logs);
   renderCommunity();
 }
 
@@ -977,7 +1362,13 @@ $('timerFinish').onclick = async () => {
   showNotice(`오늘 운동을 마쳤어요! (${formatHumanDuration(finalSec)} 기록됨)`);
 };
 
-// Community Ranking Tabs & Nickname Modal
+// Trend card shortcut & Community Ranking Tabs & Nickname Modal
+$('openOverviewBtn')?.addEventListener('click', () => {
+  viewMode = 'overview';
+  localStorage.setItem(prefix + 'view', 'overview');
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
 document.querySelector('.rank-mode-tabs').onclick = (e) => {
   const btn = e.target.closest('.rank-mode-btn');
   if (!btn) return;

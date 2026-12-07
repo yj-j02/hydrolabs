@@ -7,7 +7,7 @@
   <title>Overload · hydro labs</title>
   <link rel="icon" href="../logos/overload_app_icon.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261207-timer-finish">
+  <link rel="stylesheet" href="style.css?v=20261207-overview">
 </head>
 <body>
   <header class="topbar">
@@ -34,14 +34,16 @@
     <div class="page-head">
       <div class="page-head-copy">
         <p class="date" id="date"></p>
-        <h1>오늘의 트레이닝</h1>
+        <h1 id="pageTitle">오늘의 트레이닝</h1>
       </div>
       <div class="summary-badge" id="todayBadge" hidden>오늘 완료</div>
     </div>
 
     <nav id="exercises" class="exercise-tabs" aria-label="운동 선택"></nav>
 
-    <div class="layout">
+    <section id="overviewSection" class="overview-section" hidden></section>
+
+    <div id="exerciseLayout" class="layout">
       <div class="primary-col">
         <section class="card hero-card">
           <svg aria-hidden="true" class="hero-waves" viewBox="0 0 600 180" preserveAspectRatio="none">
@@ -162,6 +164,7 @@
               <p class="kicker">PROGRESS</p>
               <h2>성장 추이</h2>
             </div>
+            <button type="button" id="openOverviewBtn" class="soft-btn">전체 비교 ↗</button>
           </div>
           <div id="trend"></div>
         </section>
@@ -415,6 +418,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=20261207-timer-finish"></script>
+  <script type="module" src="app.js?v=20261207-overview"></script>
 </body>
 </html>
