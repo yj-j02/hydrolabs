@@ -96,11 +96,16 @@ export function BrandPhilosophy() {
                 alt="나기 클립 (Nagi Clips)"
                 className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
               />
+              <img
+                src="./logos/overload_app_icon.svg"
+                alt="Overload"
+                className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
+              />
             </div>
             <div className="min-w-0">
               <p className="text-[13px] font-bold text-[#60A5FA]">hydro BRAND FAMILY</p>
-              <p className="text-[15px] font-semibold text-white">원 · 별 · 캔들 · 플레이 · Two-Wave Identity</p>
-              <p className="text-[12px] text-white/60">hydro labs · THE GENERAL · hydro Quant · Nagi Clips</p>
+              <p className="text-[15px] font-semibold text-white">Two-Wave Identity</p>
+              <p className="text-[12px] text-white/60">hydro labs · THE GENERAL · hydro Quant · Nagi Clips · Overload</p>
             </div>
           </div>
         </div>

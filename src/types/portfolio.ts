@@ -1,6 +1,6 @@
 export type ProjectCategory = 'game' | 'fintech' | 'web' | 'media' | 'ai';
 
-export type ProjectStatus = 'LIVE' | 'IN PROGRESS' | 'BETA';
+export type ProjectStatus = 'LIVE' | 'IN PROGRESS' | 'BETA' | 'COMING SOON';
 
 export type ProjectTheme = 'navy' | 'blue' | 'emerald' | 'slate' | 'violet';
 
@@ -61,6 +61,12 @@ export const STATUS_CONFIG: Record<
     dotColor: '#FF9500',
     bgColor: '#FFF4E5',
     textColor: '#B86600',
+  },
+  'COMING SOON': {
+    label: '준비 중',
+    dotColor: '#8B95A1',
+    bgColor: '#F2F4F6',
+    textColor: '#4E5968',
   },
 };
 

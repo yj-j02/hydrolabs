@@ -10,8 +10,7 @@
 
 - **THE GENERAL (Steel Tide)** — 한국·미국 3군 장교 커리어 · 국방 경영 · 국정 운영 ([플레이 바로가기](https://yj-j02.github.io/the-general/))
 - **Hydro Quant (Nexus Auto-Trader)** — 한국·미국 주식 알고리즘 자동매매 & 퀀트 엔진
-- **Stock In U** — 글로벌 매크로 티커 & 미국·한국 증시 분석 대시보드
-- **Overload** — 점진적 과부하 기반 근력·볼륨 성장 트래커
+- **Overload** — 점진적 과부하 기반 근력·볼륨 성장 트래커 (준비 중)
 
 ---
 
