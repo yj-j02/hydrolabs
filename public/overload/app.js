@@ -801,6 +801,14 @@ function renderExerciseTabs() {
     addBtn.onclick = openAddExerciseModal;
     nav.append(addBtn);
   }
+
+  const manageBtn = document.createElement('button');
+  manageBtn.type = 'button';
+  manageBtn.id = 'manageExercisesBtn';
+  manageBtn.className = 'exercise-manage-btn';
+  manageBtn.textContent = '종목 관리';
+  manageBtn.onclick = openManageExercisesModal;
+  nav.append(manageBtn);
 }
 
 function render() {
@@ -829,6 +837,7 @@ function render() {
     }) + ' · TODAY';
   $('todayBadge').hidden = !saved;
   $('exercise').textContent = ex.name;
+  $('deleteExHeroBtn').hidden = getExercises().length <= 1;
   $('goal').textContent = (weighted ? '+' + target.kg + ' kg · ' : '') + target.reps.join(' · ') + '회';
   $('goalTotal').textContent = `목표 총 ${total(target.reps)}회`;
   $('reason').textContent = target.reason;
@@ -1267,31 +1276,155 @@ $('configForm').onsubmit = async (event) => {
   }
 };
 
+async function deleteExerciseById(targetId) {
+  const list = getExercises();
+  if (list.length <= 1) return false;
+  const ex = list.find((item) => item.id === targetId);
+  if (!ex) return false;
+
+  const baseMeta = read(META_KEY);
+  const remaining = list.filter((item) => item.id !== ex.id);
+  const entries = [{ fullKey: META_KEY, value: { items: remaining }, base: baseMeta }];
+
+  const baseConfig = read(key('config', ex.id));
+  if (baseConfig !== null) {
+    entries.push({ fullKey: key('config', ex.id), value: null, base: baseConfig });
+  }
+  for (const log of sessionsFor(ex.id)) {
+    entries.push({ fullKey: key('log.' + log.date, ex.id), value: null, base: log });
+  }
+
+  if (!(await persistMany(entries))) return false;
+  removeDraft(key('draft.' + today, ex.id));
+  if (id === ex.id) {
+    id = remaining[0].id;
+    localStorage.setItem(prefix + 'selected', id);
+  }
+  render();
+  syncPresenceAndBoard();
+  showNotice(`'${ex.name}' 운동과 기록을 삭제했어요.`);
+  return true;
+}
+
+function renderManageExercisesList() {
+  const list = getExercises();
+  const canDelete = list.length > 1;
+  $('manageExList').innerHTML = list
+    .map((ex, idx) => {
+      const cfg = settings(ex.id);
+      const count = sessionsFor(ex.id).length;
+      const modeLabel = ex.weighted ? '중량' : '맨몸';
+      return `
+        <div class="manage-item">
+          <div class="manage-item-info">
+            <div class="manage-item-title">${escHtml(ex.name)}</div>
+            <div class="manage-item-sub">${modeLabel} · 기본 ${cfg.base}회×${cfg.count}세트 · 기록 ${count}건</div>
+          </div>
+          <div class="manage-item-actions">
+            <button type="button" class="manage-order-btn" data-m-act="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} aria-label="위로 이동">↑</button>
+            <button type="button" class="manage-order-btn" data-m-act="down" data-idx="${idx}" ${idx === list.length - 1 ? 'disabled' : ''} aria-label="아래로 이동">↓</button>
+            <button type="button" class="mini-btn" data-m-act="edit" data-exid="${escHtml(ex.id)}">설정</button>
+            <button type="button" class="mini-btn is-danger" data-m-act="delete" data-exid="${escHtml(ex.id)}" ${canDelete ? '' : 'disabled'}>삭제</button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const missingDefaults = DEFAULT_EXERCISES.some((d) => !list.some((item) => item.id === d.id));
+  $('restoreDefaultsBtn').hidden = !missingDefaults;
+}
+
+function openManageExercisesModal() {
+  clearDeleteConfirmations();
+  showNotice('', false, $('manageExNotice'));
+  renderManageExercisesList();
+  $('manageExercisesDialog').showModal();
+}
+
+$('manageExList').onclick = async (e) => {
+  const btn = e.target.closest('button[data-m-act]');
+  if (!btn || btn.disabled) return;
+  const act = btn.dataset.mAct;
+  if (act === 'up' || act === 'down') {
+    const list = getExercises();
+    const idx = Number(btn.dataset.idx);
+    const swapIdx = act === 'up' ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= list.length) return;
+    [list[idx], list[swapIdx]] = [list[swapIdx], list[idx]];
+    const baseMeta = read(META_KEY);
+    if (await persist(META_KEY, { items: list }, baseMeta)) {
+      renderExerciseTabs();
+      renderManageExercisesList();
+    }
+    return;
+  }
+  if (act === 'edit') {
+    const exId = btn.dataset.exid;
+    id = exId;
+    localStorage.setItem(prefix + 'selected', id);
+    $('manageExercisesDialog').close();
+    render();
+    openConfigModal(true);
+    return;
+  }
+  if (act === 'delete') {
+    const exId = btn.dataset.exid;
+    armTwoStepConfirm(btn, '삭제', '삭제 확인', async () => {
+      if (await deleteExerciseById(exId)) {
+        renderManageExercisesList();
+        showNotice('운동 종목을 삭제했어요.', false, $('manageExNotice'));
+      }
+    });
+  }
+};
+
+$('restoreDefaultsBtn').onclick = async () => {
+  const list = getExercises();
+  const missing = DEFAULT_EXERCISES.filter((d) => !list.some((item) => item.id === d.id));
+  if (!missing.length) return;
+  const nextList = [...list, ...missing.map((d) => ({ ...d }))];
+  if (nextList.length > 30) {
+    showNotice('총 30개 종목 한도를 초과해 복원할 수 없어요.', true, $('manageExNotice'));
+    return;
+  }
+  const baseMeta = read(META_KEY);
+  if (await persist(META_KEY, { items: nextList }, baseMeta)) {
+    render();
+    renderManageExercisesList();
+    showNotice('삭제했던 기본 종목을 복원했어요.', false, $('manageExNotice'));
+  }
+};
+
+$('openAddFromManage').onclick = () => {
+  $('manageExercisesDialog').close();
+  openAddExerciseModal();
+};
+$('manageExercisesDialog').oncancel = clearDeleteConfirmations;
+$('closeManageEx').onclick = () => {
+  clearDeleteConfirmations();
+  $('manageExercisesDialog').close();
+};
+$('doneManageEx').onclick = () => {
+  clearDeleteConfirmations();
+  $('manageExercisesDialog').close();
+};
+
+$('deleteExHeroBtn').onclick = () => {
+  const list = getExercises();
+  if (list.length <= 1) return;
+  armTwoStepConfirm($('deleteExHeroBtn'), '삭제', '정말 삭제?', () => {
+    deleteExerciseById(id);
+  });
+};
+
 $('deleteExercise').onclick = () => {
   const list = getExercises();
   if (list.length <= 1) return;
-  const ex = currentExercise();
   armTwoStepConfirm($('deleteExercise'), '운동 삭제', '기록도 삭제됨 · 확인', async () => {
-    const baseMeta = read(META_KEY);
-    const remaining = list.filter((item) => item.id !== ex.id);
-    const entries = [{ fullKey: META_KEY, value: { items: remaining }, base: baseMeta }];
-
-    const baseConfig = read(key('config', ex.id));
-    if (baseConfig !== null) {
-      entries.push({ fullKey: key('config', ex.id), value: null, base: baseConfig });
+    if (await deleteExerciseById(id)) {
+      $('config').close();
     }
-    for (const log of sessionsFor(ex.id)) {
-      entries.push({ fullKey: key('log.' + log.date, ex.id), value: null, base: log });
-    }
-
-    if (!(await persistMany(entries))) return;
-    removeDraft(key('draft.' + today, ex.id));
-    id = remaining[0].id;
-    localStorage.setItem(prefix + 'selected', id);
-    $('config').close();
-    render();
-    syncPresenceAndBoard();
-    showNotice(`'${ex.name}' 운동과 기록을 삭제했어요.`);
   });
 };
 
