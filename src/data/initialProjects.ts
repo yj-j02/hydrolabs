@@ -69,7 +69,7 @@ export const INITIAL_PROJECTS: Project[] = [
       '근성장의 핵심 원리인 점진적 과부하(Progressive Overload)에 집중해 이전 기록 대비 볼륨 증감을 즉시 피드백하고, 부위별 트레이닝 추이를 Recharts 그래프로 시각화하는 피트니스 웹앱을 준비 중입니다.',
     category: 'web',
     status: 'COMING SOON',
-    theme: 'emerald',
+    theme: 'navy',
     featured: false,
     year: '2026',
     version: '출시 전',
@@ -81,7 +81,7 @@ export const INITIAL_PROJECTS: Project[] = [
     ],
     techStack: ['React 19', 'TypeScript', 'Tailwind CSS', 'Recharts'],
     metrics: [
-      { label: '코어 지표', value: '1RM · 총 볼륨', accent: 'green' },
+      { label: '코어 지표', value: '1RM · 총 볼륨', accent: 'blue' },
       { label: '프레임워크', value: 'React 19', accent: 'neutral' },
     ],
   },
