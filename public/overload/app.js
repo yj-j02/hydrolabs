@@ -1333,6 +1333,14 @@ function renderExerciseTabs() {
   manageBtn.textContent = '종목 관리';
   manageBtn.onclick = openManageExercisesModal;
   nav.append(manageBtn);
+
+  const importBtn = document.createElement('button');
+  importBtn.type = 'button';
+  importBtn.id = 'importMemoBtn';
+  importBtn.className = 'exercise-manage-btn is-import';
+  importBtn.textContent = '📋 메모 가져오기';
+  importBtn.onclick = openImportMemoModal;
+  nav.append(importBtn);
 }
 
 function render() {
@@ -2138,6 +2146,587 @@ window.addEventListener('storage', (e) => {
     render();
   }
 });
+
+// ==================== SMART MEMO PARSER & IMPORT ====================
+let parsedMemoRows = [];
+let parsedMemoSkipped = [];
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function makeIsoDate(year, month, dayNum) {
+  if (month < 1 || month > 12 || dayNum < 1 || dayNum > 31) return null;
+  const d = new Date(year, month - 1, dayNum);
+  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== dayNum) return null;
+  return `${year}-${pad2(month)}-${pad2(dayNum)}`;
+}
+
+function inferShortYearDate(month, dayNum) {
+  const nowStr = day();
+  const [curY, curM, curD] = nowStr.split('-').map(Number);
+  const nowDate = new Date(curY, curM - 1, curD);
+  let candidate = makeIsoDate(curY, month, dayNum);
+  if (!candidate) return null;
+  const candDate = new Date(curY, month - 1, dayNum);
+  // If parsed date is more than 7 days in the future relative to today, assume previous year
+  if (candDate.getTime() - nowDate.getTime() > 7 * 86400000) {
+    candidate = makeIsoDate(curY - 1, month, dayNum) || candidate;
+  }
+  return candidate;
+}
+
+function offsetDateDays(baseIso, deltaDays) {
+  const [y, m, d] = baseIso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + deltaDays);
+  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+}
+
+function extractDateToken(rawLine) {
+  let line = rawLine.trim();
+  const baseToday = day();
+
+  // Relative Korean keywords at start: 오늘, 어제, 그제, 그저께
+  const relMatch = /^(오늘|어제|그저께|그제)(?:[\s:,\-\[\]()월화수목금토일요일]*)(.*)$/.exec(line);
+  if (relMatch) {
+    const delta = relMatch[1] === '오늘' ? 0 : relMatch[1] === '어제' ? -1 : -2;
+    return { date: offsetDateDays(baseToday, delta), rest: relMatch[2].trim() };
+  }
+
+  // Full YYYY-MM-DD / YYYY.MM.DD / YYYY/MM/DD / YYYY년 M월 D일
+  const fullPatterns = [
+    /^[\[\(#*]*\s*(20\d{2})\s*[./\-년]\s*(\d{1,2})\s*[./\-월]\s*(\d{1,2})\s*일?\s*(?:\([월화수목금토일]\)|[월화수목금토일]요일)?[\]\)\s:,\-]*(.*)$/,
+    /^[\[\(#*]*\s*(\d{2})\s*[./\-]\s*(\d{1,2})\s*[./\-]\s*(\d{1,2})\s*(?:\([월화수목금토일]\)|[월화수목금토일]요일)?[\]\)\s:,\-]*(.*)$/,
+  ];
+  for (let idx = 0; idx < fullPatterns.length; idx++) {
+    const m = fullPatterns[idx].exec(line);
+    if (m) {
+      const y = idx === 0 ? Number(m[1]) : 2000 + Number(m[1]);
+      const iso = makeIsoDate(y, Number(m[2]), Number(m[3]));
+      if (iso) return { date: iso, rest: m[4].trim() };
+    }
+  }
+
+  // Short M/D or M.D or M월 D일 at start (must NOT be e.g. 60kg or 5/5/5 reps like 3+ slashes)
+  const shortPatterns = [
+    /^[\[\(#*]*\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?\s*(?:\([월화수목금토일]\)|[월화수목금토일]요일)?[\]\)\s:,\-]*(.*)$/,
+    /^[\[\(#*]*\s*(\d{1,2})\s*[./]\s*(\d{1,2})(?!\s*[./]\s*\d)\s*(?:\([월화수목금토일]\)|[월화수목금토일]요일)?[\]\)\s:,\-]*(.*)$/,
+  ];
+  for (const re of shortPatterns) {
+    const m = re.exec(line);
+    if (m) {
+      const month = Number(m[1]);
+      const d = Number(m[2]);
+      // Guard against decimal kg right at start or 12.5kg
+      if (/^(?:kg|킬로|키로|k\b|회|개|세트|셋)/i.test(m[3])) continue;
+      const iso = inferShortYearDate(month, d);
+      if (iso) return { date: iso, rest: m[3].trim() };
+    }
+  }
+
+  return { date: null, rest: line };
+}
+
+function normalizeExKey(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/[\s()\[\]\-·_/.,:]+/g, '');
+}
+
+const EXERCISE_ALIASES = {
+  풀업: ['턱걸이'],
+  친업: ['턱걸이'],
+  치닝: ['턱걸이'],
+  pullup: ['턱걸이'],
+  chinup: ['턱걸이'],
+  푸시업: ['푸쉬업'],
+  팔굽혀펴기: ['푸쉬업'],
+  팔굽: ['푸쉬업'],
+  pushup: ['푸쉬업'],
+  딥: ['딥스'],
+  dips: ['딥스'],
+  스쿼: ['스쿼트'],
+  맨몸스쿼트: ['스쿼트'],
+  squat: ['스쿼트'],
+  중량턱걸이: ['중량 풀업'],
+  웨이티드풀업: ['중량 풀업'],
+  weightedpullup: ['중량 풀업'],
+};
+
+function findMatchingExercise(rawName, list) {
+  const norm = normalizeExKey(rawName);
+  if (!norm) return null;
+  // Exact normalized match
+  const exact = list.find((ex) => normalizeExKey(ex.name) === norm);
+  if (exact) return exact;
+  // Alias lookup
+  const targets = EXERCISE_ALIASES[norm];
+  if (targets) {
+    for (const t of targets) {
+      const hit = list.find((ex) => normalizeExKey(ex.name) === normalizeExKey(t));
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+function guessBodyPart(name) {
+  const s = normalizeExKey(name);
+  if (/(벤치|푸쉬|푸시|체스트|딥스|플라이|인클라인|디클라인|팔굽|chest|bench|press)/.test(s) && !/(숄더|밀리|오버헤드|레그|shoulder|leg)/.test(s)) {
+    return '가슴';
+  }
+  if (/(풀업|턱걸이|로우|랫풀|데드|친업|티바|백익스|pullup|chinup|row|deadlift|lat)/.test(s)) {
+    return '등';
+  }
+  if (/(스쿼트|런지|레그|카프|햄스트링|힙|불가리안|스티프|squat|lunge|leg|calf)/.test(s)) {
+    return '하체';
+  }
+  if (/(밀리터리|밀프|오버헤드|숄더|레터럴|사레레|후면|페이스풀|어깨|shoulder|ohp|lateral)/.test(s)) {
+    return '어깨';
+  }
+  if (/(컬|이두|삼두|트라이셉|바이셉|해머|프렌치|푸시다운|푸쉬다운|팔|curl|tricep|bicep)/.test(s)) {
+    return '팔';
+  }
+  if (/(플랭크|크런치|레그레이즈|복근|코어|행잉|윗몸|ab|core|plank)/.test(s)) {
+    return '코어';
+  }
+  return '전신';
+}
+
+function parseSetsAndReps(payloadText) {
+  let s = payloadText.trim();
+  if (!s) return [];
+
+  // Strip labeled set prefixes like "1세트 8 2세트 7" or "1set: 10"
+  s = s.replace(/\d+\s*(?:세트|셋|set)\s*[:\-]?\s*(?=\d)/gi, ' ');
+
+  // Expand explicit reps x sets: "8회 x 3세트", "12회 3세트", "12개 3셋", "10 x 4set"
+  s = s.replace(/(\d+)\s*(?:회|개|reps?)\s*[x×*]?\s*(\d+)\s*(?:세트|셋|sets?)/gi, (_, r, sets) => {
+    const repVal = Math.max(1, Math.min(999, Number(r)));
+    const setCnt = Math.max(1, Math.min(30, Number(sets)));
+    return Array(setCnt).fill(repVal).join(' ') + ' ';
+  });
+  s = s.replace(/(\d+)\s*[x×*]\s*(\d+)\s*(?:세트|셋|sets?)/gi, (_, r, sets) => {
+    const repVal = Math.max(1, Math.min(999, Number(r)));
+    const setCnt = Math.max(1, Math.min(30, Number(sets)));
+    return Array(setCnt).fill(repVal).join(' ') + ' ';
+  });
+
+  // Expand explicit sets x reps: "3세트 12회", "4set x 10"
+  s = s.replace(/(\d+)\s*(?:세트|셋|set|sets)\s*[x×*]?\s*(\d+)\s*(?:회|개|rep|reps)?/gi, (_, sets, r) => {
+    const setCnt = Math.max(1, Math.min(30, Number(sets)));
+    const repVal = Math.max(1, Math.min(999, Number(r)));
+    return Array(setCnt).fill(repVal).join(' ') + ' ';
+  });
+
+  // Expand generic AxB: e.g. "8x3" -> [8,8,8], "3x12" -> [12,12,12]
+  s = s.replace(/(\d+)\s*[x×*]\s*(\d+)/gi, (_, aStr, bStr) => {
+    const a = Number(aStr);
+    const b = Number(bStr);
+    if (!a || !b) return ' ';
+    let repVal = a;
+    let setCnt = b;
+    if (a <= 6 && b >= 7 && b <= 60) {
+      setCnt = a;
+      repVal = b;
+    } else if (b > 20 && a <= 15) {
+      setCnt = a;
+      repVal = b;
+    }
+    setCnt = Math.min(30, setCnt);
+    repVal = Math.min(999, repVal);
+    return Array(setCnt).fill(repVal).join(' ') + ' ';
+  });
+
+  // Remove Korean unit suffixes
+  s = s.replace(/(?:회|개|reps?|번)/gi, ' ');
+
+  const nums = s
+    .split(/[\s,·/|~\-]+/)
+    .map((tok) => tok.trim())
+    .filter((tok) => /^\d{1,3}$/.test(tok))
+    .map((tok) => Math.max(0, Math.min(999, Number(tok))));
+
+  return nums.filter((n) => n > 0).slice(0, 100);
+}
+
+function parseWorkoutMemo(rawText) {
+  const existingList = getExercises();
+  const lines = String(rawText || '').split(/\r?\n/);
+  let currentDate = day();
+  const rawEntries = [];
+  const skipped = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i].trim();
+    if (!line) continue;
+
+    // Strip common bullet prefixes
+    line = line.replace(/^(?:[-*•✔✅▪▸]|\d+\.)\s+/, '').trim();
+    if (!line) continue;
+
+    // Try extracting date
+    const { date: parsedDate, rest } = extractDateToken(line);
+    if (parsedDate) {
+      currentDate = parsedDate;
+      line = rest;
+      if (!line) continue; // Date-only header line
+    }
+
+    // Strip trailing comment after '#'
+    line = line.replace(/#.*$/, '').trim();
+    if (!line) continue;
+
+    // Detect & remove effort keywords
+    let effort = 'room';
+    if (/(?:빠듯|빡셈|빡샘|힘듦|힘듬|겨우|실패|한계|무겁|무거움|0\s*[-~]\s*1|rir\s*[01])/i.test(line)) {
+      effort = 'hard';
+    }
+    line = line
+      .replace(/\(?\b(?:rir\s*[0-9]+|room|hard)\b\)?/gi, ' ')
+      .replace(/\(?(?:여유(?:\s*2\+?)?|가벼움|쉬움|할만함|할만|빠듯(?:\s*0\s*[-~]\s*1)?|빡셈|빡샘|힘듦|힘듬|겨우|실패|한계|무겁|무거움|2\+?\s*(?:이상\s*)?(?:더\s*)?가능|0\s*[-~]\s*1\s*(?:회\s*)?(?:더\s*)?가능)\)?/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    // Detect weight token e.g. +10kg, 60kg, 12.5킬로, 5k
+    let kg = 0;
+    let hasWeightToken = false;
+    const wMatch = /([+-]?\d+(?:\.\d+)?)\s*(?:kg|킬로그램|킬로|키로|k(?![a-z가-힣]))/i.exec(line);
+    if (wMatch) {
+      kg = Math.max(0, Math.min(300, Math.round(Number(wMatch[1]) * 100) / 100));
+      hasWeightToken = kg > 0;
+      line = (line.slice(0, wMatch.index) + ' ' + line.slice(wMatch.index + wMatch[0].length)).replace(/\s+/g, ' ').trim();
+    }
+    if (/(?:맨몸|자중|\bbw\b)/i.test(line)) {
+      hasWeightToken = hasWeightToken || false;
+      line = line.replace(/(?:맨몸|자중|\bbw\b)/gi, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    // Split exercise name from numeric rep/set payload (supports 세트/셋/set/sets/회/개/번/rep/reps + x/*)
+    const splitMatch = /^(.+?)\s+((?:\d+\s*(?:세트|셋|sets?|회|개|번|reps?)?(?:[\s,·/|x×*~\-:]+|$))+)$/i.exec(line);
+    if (!splitMatch) {
+      skipped.push({ lineNo: i + 1, text: lines[i].trim() });
+      continue;
+    }
+
+    const rawName = splitMatch[1].replace(/[:\-|]+$/, '').trim();
+    const numericTail = splitMatch[2].trim();
+    const reps = parseSetsAndReps(numericTail);
+
+    if (!rawName || !reps.length || rawName.length > 30) {
+      skipped.push({ lineNo: i + 1, text: lines[i].trim() });
+      continue;
+    }
+
+    const matched = findMatchingExercise(rawName, existingList);
+    const targetName = matched ? matched.name : rawName;
+    const normKey = matched ? `id:${matched.id}` : `new:${normalizeExKey(rawName)}`;
+
+    // Check if same day & exercise & weight already pushed -> merge sets smoothly!
+    const existingSame = rawEntries.find((e) => e.date === currentDate && e.normKey === normKey && e.kg === kg);
+    if (existingSame) {
+      existingSame.reps = [...existingSame.reps, ...reps].slice(0, 100);
+      existingSame.effort = effort;
+    } else {
+      rawEntries.push({
+        id: 'row_' + rawEntries.length,
+        checked: true,
+        date: currentDate,
+        normKey,
+        rawName,
+        matchedEx: matched,
+        name: targetName,
+        part: matched ? matched.part : guessBodyPart(rawName),
+        weighted: matched ? Boolean(matched.weighted || hasWeightToken) : hasWeightToken,
+        kg,
+        reps,
+        effort,
+      });
+    }
+  }
+
+  return { entries: rawEntries, skipped };
+}
+
+function renderMemoPreview() {
+  const wrap = $('memoPreviewWrap');
+  const applyBtn = $('applyMemoBtn');
+  const summaryEl = $('memoApplySummary');
+  const noticeEl = $('importMemoNotice');
+  showNotice('', false, noticeEl);
+
+  const raw = $('memoInput').value;
+  if (!raw.trim()) {
+    parsedMemoRows = [];
+    parsedMemoSkipped = [];
+    wrap.hidden = true;
+    wrap.innerHTML = '';
+    applyBtn.disabled = true;
+    summaryEl.textContent = '';
+    return;
+  }
+
+  const overwrite = $('memoOverwrite').checked;
+  const list = getExercises();
+  const { entries, skipped } = parseWorkoutMemo(raw);
+  parsedMemoRows = entries;
+  parsedMemoSkipped = skipped;
+
+  if (!entries.length) {
+    wrap.hidden = false;
+    wrap.innerHTML = `<p class="empty">인식된 운동 기록이 없어요. <code>턱걸이 5 5 4</code> 또는 <code>벤치프레스 60kg 8x3</code>처럼 종목과 횟수를 함께 적어 주세요.</p>`;
+    applyBtn.disabled = true;
+    summaryEl.textContent = skipped.length ? `인식 실패 ${skipped.length}줄` : '';
+    return;
+  }
+
+  const newExercises = new Map();
+  for (const row of entries) {
+    if (!row.matchedEx && !newExercises.has(row.normKey)) {
+      newExercises.set(row.normKey, { name: row.name, part: row.part, weighted: row.weighted });
+    }
+  }
+
+  wrap.hidden = false;
+  wrap.innerHTML = `
+    <div class="memo-summary-bar">
+      <span class="memo-stat-pill is-blue">총 ${entries.length}건 인식됨</span>
+      ${newExercises.size ? `<span class="memo-stat-pill is-green">＋ 새 종목 ${newExercises.size}개 자동 생성</span>` : ''}
+      ${skipped.length ? `<span class="memo-stat-pill">${skipped.length}줄 건너뜀</span>` : ''}
+    </div>
+    <div class="memo-rows">
+      ${entries
+        .map((row, idx) => {
+          const existingLogs = row.matchedEx ? sessionsFor(row.matchedEx.id) : [];
+          const hasExistingOnDate = existingLogs.some((r) => r.date === row.date);
+          const repsText = `${row.reps.join('·')}회 (${total(row.reps)})`;
+          return `
+            <div class="memo-row${hasExistingOnDate && !overwrite ? ' is-conflict' : ''}" data-memo-idx="${idx}">
+              <input type="checkbox" class="memo-row-check" ${row.checked ? 'checked' : ''} aria-label="이 기록 포함">
+              <div class="memo-row-main">
+                <div class="memo-row-top">
+                  <span class="memo-date-chip">${escHtml(row.date)}</span>
+                  <strong>${escHtml(row.name)}</strong>
+                  <span class="ov-badge">${escHtml(row.part)}</span>
+                  ${row.matchedEx ? '' : '<span class="history-pill is-today">새 종목</span>'}
+                  ${hasExistingOnDate ? `<span class="history-pill ${overwrite ? 'is-room' : 'is-hard'}">${overwrite ? '덮어쓰기' : '기존 기록 유지됨'}</span>` : ''}
+                </div>
+                <div class="memo-row-sub">
+                  <span>${row.weighted || row.kg > 0 ? `+${row.kg} kg` : '맨몸'} · ${row.reps.length}세트</span>
+                  <b>${escHtml(repsText)}</b>
+                </div>
+              </div>
+              <button type="button" class="mini-btn memo-effort-btn" data-memo-effort="${idx}">
+                ${row.effort === 'room' ? '여유 2+' : '빠듯 0–1'}
+              </button>
+            </div>
+          `;
+        })
+        .join('')}
+    </div>
+    ${skipped.length ? `
+      <details class="memo-skipped-box">
+        <summary>인식하지 못한 줄 (${skipped.length}개)</summary>
+        <ul>${skipped.slice(0, 8).map((s) => `<li><b>${s.lineNo}줄:</b> ${escHtml(s.text)}</li>`).join('')}</ul>
+      </details>
+    ` : ''}
+  `;
+
+  updateMemoApplyCounter();
+}
+
+function updateMemoApplyCounter() {
+  const overwrite = $('memoOverwrite').checked;
+  const activeCount = parsedMemoRows.filter((row) => {
+    if (!row.checked) return false;
+    if (!overwrite && row.matchedEx && sessionsFor(row.matchedEx.id).some((r) => r.date === row.date)) {
+      return false;
+    }
+    return true;
+  }).length;
+  $('applyMemoBtn').disabled = activeCount === 0;
+  $('memoApplySummary').textContent = activeCount > 0 ? `${activeCount}건 적용 가능` : '적용할 새 기록이 없어요';
+}
+
+function openImportMemoModal() {
+  clearDeleteConfirmations();
+  showNotice('', false, $('importMemoNotice'));
+  renderMemoPreview();
+  $('importMemoDialog').showModal();
+  $('memoInput').focus();
+}
+
+$('closeImportMemo').onclick = () => $('importMemoDialog').close();
+$('cancelImportMemo').onclick = () => $('importMemoDialog').close();
+$('memoInput').addEventListener('input', renderMemoPreview);
+$('memoOverwrite').addEventListener('change', renderMemoPreview);
+
+$('memoClearBtn').onclick = () => {
+  $('memoInput').value = '';
+  renderMemoPreview();
+  $('memoInput').focus();
+};
+
+$('memoSampleBtn').onclick = () => {
+  const todayIso = day();
+  const d1 = offsetDateDays(todayIso, -4);
+  const d2 = offsetDateDays(todayIso, -2);
+  $('memoInput').value = [
+    `${d1}`,
+    `턱걸이 5 5 4 4 여유`,
+    `푸쉬업 10 10 10`,
+    `벤치프레스 60kg 8x3 여유`,
+    ``,
+    `${d2}`,
+    `중량 풀업 +10kg 5 5 5 여유`,
+    `딥스 8 8 6 빠듯`,
+    `스쿼트 15x3`,
+  ].join('\n');
+  renderMemoPreview();
+};
+
+$('memoFileInput').onchange = async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    $('memoInput').value = text.slice(0, 50000);
+    renderMemoPreview();
+  } catch {
+    showNotice('파일을 읽지 못했어요. 직접 텍스트를 붙여넣어 보세요.', true, $('importMemoNotice'));
+  } finally {
+    e.target.value = '';
+  }
+};
+
+$('memoPreviewWrap').onclick = (e) => {
+  const checkEl = e.target.closest('.memo-row-check');
+  if (checkEl) {
+    const rowIdx = Number(checkEl.closest('.memo-row').dataset.memoIdx);
+    if (parsedMemoRows[rowIdx]) parsedMemoRows[rowIdx].checked = checkEl.checked;
+    updateMemoApplyCounter();
+    return;
+  }
+  const effBtn = e.target.closest('.memo-effort-btn');
+  if (effBtn) {
+    const rowIdx = Number(effBtn.dataset.memoEffort);
+    const row = parsedMemoRows[rowIdx];
+    if (!row) return;
+    row.effort = row.effort === 'room' ? 'hard' : 'room';
+    effBtn.textContent = row.effort === 'room' ? '여유 2+' : '빠듯 0–1';
+  }
+};
+
+$('importMemoForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const overwrite = $('memoOverwrite').checked;
+  const list = getExercises();
+  const baseMeta = read(META_KEY);
+  const nextList = list.map((item) => ({ ...item }));
+  const createdConfigs = new Map();
+  const newExercisesCountStart = nextList.length;
+  const entriesToSave = [];
+  const importedIds = new Set();
+
+  // Map normKey -> exerciseId (create missing exercises cleanly)
+  const resolvedIdByNorm = new Map();
+  for (const ex of nextList) {
+    resolvedIdByNorm.set(`id:${ex.id}`, ex.id);
+  }
+
+  const chosen = parsedMemoRows.filter((row) => row.checked);
+  for (const row of chosen) {
+    let targetId = row.matchedEx?.id || resolvedIdByNorm.get(row.normKey);
+    if (!targetId) {
+      if (nextList.length >= 30) {
+        showNotice(`최대 30개 종목 제한으로 '${row.name}'을 추가할 수 없어요.`, true, $('importMemoNotice'));
+        return;
+      }
+      targetId = 'ex_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const baseReps = Math.max(1, Math.min(100, row.reps[0] || 8));
+      const setCount = Math.max(1, Math.min(100, row.reps.length || 3));
+      const weighted = Boolean(row.weighted || row.kg > 0);
+      const exObj = { id: targetId, name: row.name.slice(0, 30), part: row.part, base: baseReps, weighted };
+      nextList.push(exObj);
+      resolvedIdByNorm.set(row.normKey, targetId);
+      createdConfigs.set(targetId, {
+        base: baseReps,
+        count: setCount,
+        startKg: weighted ? row.kg : 0,
+        stepKg: 2.5,
+      });
+    }
+
+    const existingLogs = sessionsFor(targetId);
+    const existingSameDate = existingLogs.find((r) => r.date === row.date) || null;
+    if (existingSameDate && !overwrite) continue;
+
+    const cleanReps = row.reps.map((n) => Math.max(1, Math.min(999, Math.round(n)))).slice(0, 100);
+    const cleanGoal = cleanReps.map((n) => Math.max(1, Math.min(100, n)));
+    const recordObj = {
+      date: row.date,
+      kg: row.weighted || row.kg > 0 ? Math.max(0, Math.min(300, Number(row.kg))) : 0,
+      targetKg: row.weighted || row.kg > 0 ? Math.max(0, Math.min(300, Number(row.kg))) : 0,
+      effort: row.effort === 'hard' ? 'hard' : 'room',
+      reps: cleanReps,
+      goal: cleanGoal,
+    };
+
+    importedIds.add(targetId);
+    entriesToSave.push({
+      fullKey: key('log.' + row.date, targetId),
+      value: recordObj,
+      base: existingSameDate,
+    });
+  }
+
+  if (!entriesToSave.length) {
+    showNotice('새로 적용할 기록이 없어요. 날짜 중복 시 덮어쓰기를 켜 보세요.', true, $('importMemoNotice'));
+    return;
+  }
+
+  const batch = [];
+  if (nextList.length !== newExercisesCountStart) {
+    batch.push({ fullKey: META_KEY, value: { items: nextList }, base: baseMeta });
+    for (const [newExId, cfgObj] of createdConfigs.entries()) {
+      batch.push({ fullKey: key('config', newExId), value: cfgObj, base: null });
+    }
+  }
+  batch.push(...entriesToSave);
+
+  if (await persistMany(batch)) {
+    const addedCount = nextList.length - newExercisesCountStart;
+    $('importMemoDialog').close();
+    if (activePart !== 'ALL') {
+      activePart = 'ALL';
+      localStorage.setItem(prefix + 'part', 'ALL');
+    }
+    if (importedIds.size === 1) {
+      id = [...importedIds][0];
+      viewMode = 'exercise';
+      localStorage.setItem(prefix + 'selected', id);
+      localStorage.setItem(prefix + 'view', 'exercise');
+    } else {
+      viewMode = 'overview';
+      localStorage.setItem(prefix + 'view', 'overview');
+    }
+    render();
+    syncPresenceAndBoard();
+    const msg =
+      `메모에서 ${entriesToSave.length}건의 기록을 적용했어요!` +
+      (addedCount > 0 ? ` (새 종목 ${addedCount}개 자동 생성)` : '');
+    showNotice(msg);
+    status(msg);
+    const ovRoot = $('overviewSection');
+    if (viewMode === 'overview' && ovRoot) {
+      const banner = document.createElement('p');
+      banner.className = 'notice ov-import-banner';
+      banner.setAttribute('role', 'status');
+      banner.textContent = msg;
+      ovRoot.prepend(banner);
+    }
+  }
+};
 
 // Live 1s Clock & Realtime Presence Init
 liveBoard.onLiveBoardUpdate(() => renderCommunity());
