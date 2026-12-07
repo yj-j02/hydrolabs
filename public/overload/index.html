@@ -7,7 +7,7 @@
   <title>Overload · hydro labs</title>
   <link rel="icon" href="../logos/overload_app_icon.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261207-science">
+  <link rel="stylesheet" href="style.css?v=20261207-routine">
 </head>
 <body>
   <header class="topbar">
@@ -37,7 +37,10 @@
         <p class="date" id="date"></p>
         <h1 id="pageTitle">오늘의 트레이닝</h1>
       </div>
-      <div class="summary-badge" id="todayBadge" hidden>오늘 완료</div>
+      <div class="page-head-actions">
+        <button type="button" id="routineOpenBtn" class="routine-head-btn">🎯 오늘 순서</button>
+        <div class="summary-badge" id="todayBadge" hidden>오늘 완료</div>
+      </div>
     </div>
 
     <nav id="partTabs" class="part-tabs" aria-label="부위별 묶음 필터"></nav>
@@ -47,6 +50,7 @@
 
     <div id="exerciseLayout" class="layout">
       <div class="primary-col">
+        <section id="routineBar" class="card routine-bar" aria-label="오늘 운동 순서" hidden></section>
         <section class="card hero-card">
           <svg aria-hidden="true" class="hero-waves" viewBox="0 0 600 180" preserveAspectRatio="none">
             <path d="M0,78 C120,48 220,108 360,72 C470,44 540,68 600,56 L600,180 L0,180 Z" fill="rgba(255,255,255,0.08)"/>
@@ -128,6 +132,7 @@
               <button type="submit" class="primary-btn" id="save">오늘 기록 저장</button>
               <button type="button" class="danger-soft-btn" id="deleteToday" hidden>오늘 기록 삭제</button>
             </div>
+            <div id="routineFooterNav" class="routine-footer-nav" hidden></div>
           </form>
           <p role="status" class="notice" id="notice"></p>
         </section>
@@ -548,6 +553,46 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261207-science"></script>
+  <dialog id="routineDialog" class="modal modal-wide">
+    <form id="routineForm">
+      <div class="modal-head">
+        <div>
+          <p class="kicker">TODAY WORKOUT ORDER</p>
+          <h2>오늘 운동 순서 정하기</h2>
+        </div>
+        <button type="button" id="closeRoutine" class="icon-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">오늘 할 운동을 순서대로 선택해 두면 저장할 때마다 다음 운동으로 이어져요. 언제든 이전 순서로 돌아가 기록을 수정할 수 있어요.</p>
+        <div class="rt-section">
+          <div class="rt-section-head">
+            <span id="rtSelectedTitle" class="rt-label">오늘 정한 순서 (0개)</span>
+            <div class="rt-quick-tools">
+              <button type="button" id="rtLoadLastBtn" class="soft-btn" hidden>지난 순서 불러오기</button>
+              <button type="button" id="rtClearDraftBtn" class="soft-btn">비우기</button>
+            </div>
+          </div>
+          <div id="rtSelectedList" class="rt-selected-list"></div>
+        </div>
+        <div class="rt-section">
+          <div class="rt-section-head">
+            <span class="rt-label">운동 추가 (누른 순서대로 담김)</span>
+          </div>
+          <div id="rtPartFilter" class="rt-part-filter" role="group" aria-label="부위별 필터"></div>
+          <div id="rtPoolGrid" class="rt-pool-grid"></div>
+        </div>
+        <p role="status" class="notice" id="rtNotice"></p>
+      </div>
+      <div class="modal-actions modal-actions-split">
+        <button type="button" id="rtDisableBtn" class="danger-soft-btn" hidden>순서 해제</button>
+        <div class="modal-actions-right">
+          <button type="button" id="cancelRoutine" class="soft-btn">취소</button>
+          <button type="submit" id="rtSaveBtn" class="primary-btn">이 순서로 시작</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js?v=20261207-routine"></script>
 </body>
 </html>
