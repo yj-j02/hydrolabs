@@ -2454,3 +2454,297 @@ dialog.modal::backdrop {
   background: var(--green-soft) !important;
   color: var(--green-text) !important;
 }
+
+/* ==================== GRANULARITY, SHARE DONUT, DECLINE & REST COACH ==================== */
+.ov-chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ov-analytics-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ov-share-card,
+.ov-coach-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ov-share-body {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.ov-donut-wrap {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  flex-shrink: 0;
+}
+
+.ov-donut {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ov-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+
+.ov-donut-center span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.ov-donut-center strong {
+  font-size: 14.5px;
+  font-weight: 850;
+  color: var(--text);
+}
+
+.ov-share-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ov-share-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: 10px;
+  transition: background-color 0.14s ease;
+}
+
+.ov-share-row:hover {
+  background: var(--bg);
+}
+
+.ov-share-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.ov-share-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 750;
+  color: var(--text);
+}
+
+.ov-share-pct {
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ov-share-pct b {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.ov-share-track {
+  height: 7px;
+  border-radius: 999px;
+  background: #edf1f7;
+  overflow: hidden;
+}
+
+.ov-share-track > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  min-width: 4px;
+}
+
+/* Declining Progressive Overload Red Highlight */
+.ov-kpi-card.is-decline-kpi {
+  background: linear-gradient(155deg, #fff5f6 0%, #ffeef0 100%);
+  border-color: rgba(240, 68, 82, 0.34);
+}
+
+.ov-kpi-card.is-decline-kpi .ov-kpi-val {
+  color: var(--red);
+}
+
+.ov-ex-card.is-decline {
+  background: linear-gradient(155deg, #fff5f6 0%, #ffe9ec 100%);
+  border-color: rgba(240, 68, 82, 0.38);
+}
+
+.ov-ex-card.is-decline:hover {
+  border-color: rgba(240, 68, 82, 0.6);
+  box-shadow: 0 14px 28px rgba(240, 68, 82, 0.14);
+}
+
+.ov-ex-card.is-decline .ov-ex-next {
+  background: rgba(240, 68, 82, 0.09);
+  border-color: rgba(240, 68, 82, 0.22);
+}
+
+.ov-ex-card.is-decline .ov-ex-next span {
+  color: var(--red);
+}
+
+.ov-cbar-row.is-decline {
+  background: #fff5f6;
+  border-color: rgba(240, 68, 82, 0.34);
+}
+
+.ov-delta.is-down {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.ov-legend-pill.is-decline.is-on {
+  border-color: rgba(240, 68, 82, 0.42);
+  background: #fff5f6;
+}
+
+/* Rest & Recovery Coach */
+.ov-recovery-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ov-rec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.ov-rec-chip strong {
+  font-weight: 800;
+  color: var(--text);
+}
+
+.ov-rec-chip.is-rest {
+  background: #fff4e5;
+  color: #b45309;
+}
+
+.ov-rec-chip.is-rest strong {
+  color: #92400e;
+}
+
+.ov-rec-chip.is-ready {
+  background: var(--green-soft);
+  color: var(--green-text);
+}
+
+.ov-rec-chip.is-ready strong {
+  color: var(--green-text);
+}
+
+.ov-coach-tips {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.ov-gemini-box {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ov-gemini-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ov-gemini-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.ov-gemini-controls input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.ov-gemini-controls .primary-btn {
+  height: 38px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.ov-gemini-reply {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+@media (max-width: 880px) {
+  .ov-analytics-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .ov-share-body {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .ov-share-list {
+    width: 100%;
+  }
+
+  .ov-gemini-controls {
+    flex-direction: column;
+  }
+}
