@@ -2377,9 +2377,12 @@ function parseWorkoutMemo(rawText) {
     line = line.replace(/#.*$/, '').trim();
     if (!line) continue;
 
-    // Detect & remove effort keywords
-    let effort = 'room';
-    if (/(?:빠듯|빡셈|빡샘|힘듦|힘듬|겨우|실패|한계|무겁|무거움|0\s*[-~]\s*1|rir\s*[01])/i.test(line)) {
+    // Detect & remove effort keywords (default to 'hard' = 0–1 RIR when unwritten)
+    let effort = 'hard';
+    if (/(?:여유|가벼움|가벼|쉬움|할만|\broom\b|2\+?\s*(?:이상\s*)?(?:더\s*)?가능|rir\s*[2-9])/i.test(line)) {
+      effort = 'room';
+    }
+    if (/(?:빠듯|빡셈|빡샘|힘듦|힘듬|겨우|실패|한계|무겁|무거움|0\s*[-~]\s*1|rir\s*[01]|\bhard\b)/i.test(line)) {
       effort = 'hard';
     }
     line = line
