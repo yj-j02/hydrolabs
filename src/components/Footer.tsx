@@ -99,7 +99,7 @@ export function Footer() {
                     className="inline-flex items-center gap-1.5 hover:text-[#E1306C] transition-colors"
                   >
                     <InstagramIcon className="h-3.5 w-3.5 text-[#E1306C]" />
-                    <span>개인 Instagram (@yeioutd)</span>
+                    <span>개인 인스타</span>
                   </a>
                 </li>
                 <li>
@@ -110,7 +110,7 @@ export function Footer() {
                     className="inline-flex items-center gap-1.5 hover:text-[#E1306C] transition-colors"
                   >
                     <InstagramIcon className="h-3.5 w-3.5 text-[#E1306C]" />
-                    <span>Instagram (@team_hydro_labs)</span>
+                    <span>공식 인스타</span>
                   </a>
                 </li>
                 <li>
@@ -121,7 +121,7 @@ export function Footer() {
                     className="inline-flex items-center gap-1.5 hover:text-[#E1306C] transition-colors"
                   >
                     <InstagramIcon className="h-3.5 w-3.5 text-[#E1306C]" />
-                    <span>나기 클립 (@nagi.clips_kr)</span>
+                    <span>나기클립 인스타</span>
                   </a>
                 </li>
                 <li>
@@ -158,15 +158,6 @@ export function Footer() {
             className="font-medium text-[#6B7684] transition-colors hover:text-[#191F28]"
           >
             관리자 실행 · 내 PC
-          </a>
-          <a
-            href="https://www.instagram.com/team_hydro_labs/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-medium text-[#6B7684] hover:text-[#191F28] transition-colors"
-          >
-            <InstagramIcon className="h-3.5 w-3.5 text-[#E1306C]" />
-            <span>@team_hydro_labs</span>
           </a>
         </div>
       </div>
