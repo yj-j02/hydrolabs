@@ -983,7 +983,8 @@ dialog.modal {
   margin: auto;
   width: min(440px, calc(100vw - 24px));
   max-height: calc(100vh - 32px);
-  overflow-y: auto;
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 26px;
   background: var(--surface);
@@ -992,8 +993,21 @@ dialog.modal {
   box-shadow: 0 28px 72px rgba(11, 31, 58, 0.24);
 }
 
+dialog.modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.modal > form {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  min-height: 0;
+  flex: 1;
+}
+
 dialog.modal-wide {
-  width: min(500px, calc(100vw - 24px));
+  width: min(520px, calc(100vw - 24px));
 }
 
 dialog.modal::backdrop {
@@ -1002,11 +1016,12 @@ dialog.modal::backdrop {
 }
 
 .modal-head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 22px 24px 14px;
+  padding: 20px 24px 14px;
   border-bottom: 1px solid var(--surface-subtle);
 }
 
@@ -1036,6 +1051,9 @@ dialog.modal::backdrop {
 
 .modal-body {
   padding: 18px 24px;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
 }
 
 .modal-desc {
@@ -1078,6 +1096,7 @@ dialog.modal::backdrop {
 }
 
 .modal-actions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -2249,4 +2268,189 @@ dialog.modal::backdrop {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-muted);
+}
+
+/* ==================== SMART MEMO IMPORT MODAL ==================== */
+.exercise-manage-btn.is-import {
+  background: rgba(49, 130, 246, 0.09);
+  border-color: rgba(49, 130, 246, 0.22);
+  color: var(--blue-dark);
+}
+
+.exercise-manage-btn.is-import:hover {
+  background: rgba(49, 130, 246, 0.16);
+}
+
+.memo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.memo-file-label {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.memo-textarea {
+  width: 100%;
+  min-height: 132px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.memo-textarea:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: var(--blue);
+}
+
+.memo-options {
+  display: flex;
+  align-items: center;
+}
+
+.memo-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.memo-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.memo-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.memo-stat-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.memo-stat-pill.is-blue {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+
+.memo-stat-pill.is-green {
+  background: var(--green-soft);
+  color: var(--green-text);
+}
+
+.memo-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.memo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+}
+
+.memo-row.is-conflict {
+  opacity: 0.62;
+}
+
+.memo-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.memo-row-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.memo-date-chip {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--blue-dark);
+  background: var(--blue-soft);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.memo-row-top strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.memo-row-sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.memo-row-sub b {
+  color: var(--text);
+  font-weight: 750;
+}
+
+.memo-skipped-box {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.memo-skipped-box summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.memo-skipped-box ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.memo-apply-summary {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--blue-dark);
+}
+
+.ov-import-banner {
+  margin: 0 !important;
+  background: var(--green-soft) !important;
+  color: var(--green-text) !important;
 }
