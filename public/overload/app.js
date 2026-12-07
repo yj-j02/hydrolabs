@@ -1,200 +1,745 @@
 import * as cloud from './account.js';
+
 const exercises = {
-  pull: ['턱걸이', 4], push: ['푸쉬업', 8], dip: ['딥스', 5],
-  squat: ['스쿼트', 12], weighted: ['중량 풀업', 4]
+  pull: ['턱걸이', 4],
+  push: ['푸쉬업', 8],
+  dip: ['딥스', 5],
+  squat: ['스쿼트', 12],
+  weighted: ['중량 풀업', 4],
 };
-const $ = id => document.getElementById(id);
+
+const $ = (id) => document.getElementById(id);
 const prefix = 'hydro.overload.v1.';
-const day = () => new Date().toLocaleDateString('sv-SE', cloud.name ? {timeZone:'Asia/Seoul'} : {});
-let id = localStorage.getItem(prefix+'selected');
-if (!Object.hasOwn(exercises,id)) id = 'pull';
+const day = () => new Date().toLocaleDateString('sv-SE', cloud.name ? { timeZone: 'Asia/Seoul' } : {});
+
+let id = localStorage.getItem(prefix + 'selected');
+if (!Object.hasOwn(exercises, id)) id = 'pull';
+
 let today;
 let target;
-const key = suffix => prefix + id + '.' + suffix;
 let records = {};
 let loaded = !cloud.name;
 let busy = false;
 let displayedBase;
-const draftKey = k => 'overload.draft.'+cloud.name+'.'+k;
+let showAllHistory = false;
+let editingLog = null;
+let confirmTimer = null;
+
+const key = (suffix) => prefix + id + '.' + suffix;
+const draftKey = (k) => 'overload.draft.' + cloud.name + '.' + k;
+const total = (reps) => reps.reduce((a, b) => a + (Number(b) || 0), 0);
+const settings = () => read(key('config')) || { base: exercises[id][1], count: 3, startKg: 2.5, stepKg: 2.5 };
+
 function read(k) {
   if (!cloud.name) return JSON.parse(localStorage.getItem(k) || 'null');
   if (k.includes('.draft.')) return JSON.parse(sessionStorage.getItem(draftKey(k)) || 'null');
   return records[k.slice(prefix.length)] ?? null;
 }
-function write(k,value) {
+
+function write(k, value) {
   try {
     if (cloud.name) sessionStorage.setItem(draftKey(k), JSON.stringify(value));
-    else localStorage.setItem(k,JSON.stringify(value));
+    else localStorage.setItem(k, JSON.stringify(value));
     return true;
-  } catch { $('notice').textContent = '브라우저 저장 공간을 확인해 주세요.'; return false; }
+  } catch {
+    showNotice('브라우저 저장 공간을 확인해 주세요.', true);
+    return false;
+  }
 }
+
 function removeDraft(k) {
   if (cloud.name) sessionStorage.removeItem(draftKey(k));
   else localStorage.removeItem(k);
 }
+
+function showNotice(text, isError = false, targetEl = $('notice')) {
+  targetEl.textContent = text;
+  targetEl.classList.toggle('is-error', isError && Boolean(text));
+}
+
 function lock(value) {
   busy = value;
   document.querySelector('main').inert = value || !loaded;
   $('account').disabled = value;
   for (const dialog of document.querySelectorAll('dialog')) dialog.inert = value;
 }
-function status(text) { $('syncInfo').textContent = text; $('accountStatus').textContent = text; }
+
+function status(text) {
+  $('syncInfo').textContent = text;
+  $('accountStatus').textContent = text;
+}
+
+function sessionsFor(exerciseId = id) {
+  const start = prefix + exerciseId + '.log.';
+  const keys = cloud.name ? Object.keys(records).map((k) => prefix + k) : Object.keys(localStorage);
+  return keys
+    .filter((k) => k.startsWith(start))
+    .sort()
+    .map((k) => read(k))
+    .filter(Boolean);
+}
+
+function syncEffortUI(hiddenId, groupId, value) {
+  $(hiddenId).value = value || '';
+  const group = $(groupId);
+  group.classList.remove('needs-attention');
+  for (const btn of group.querySelectorAll('.effort-btn')) {
+    btn.setAttribute('aria-pressed', btn.dataset.effort === value ? 'true' : 'false');
+  }
+}
+
+function clearDeleteConfirmations() {
+  clearTimeout(confirmTimer);
+  for (const btn of document.querySelectorAll('[data-confirm="1"]')) {
+    btn.dataset.confirm = '0';
+    btn.classList.remove('is-confirming');
+    if (btn.id === 'deleteToday') btn.textContent = '오늘 기록 삭제';
+    else if (btn.id === 'deleteEditLog') btn.textContent = '기록 삭제';
+    else btn.textContent = '삭제';
+  }
+}
+
+function armTwoStepConfirm(btn, defaultLabel, confirmLabel, onConfirm) {
+  if (btn.dataset.confirm === '1') {
+    clearDeleteConfirmations();
+    onConfirm();
+    return;
+  }
+  clearDeleteConfirmations();
+  btn.dataset.confirm = '1';
+  btn.classList.add('is-confirming');
+  btn.textContent = confirmLabel;
+  confirmTimer = setTimeout(() => {
+    btn.dataset.confirm = '0';
+    btn.classList.remove('is-confirming');
+    btn.textContent = defaultLabel;
+  }, 3500);
+}
+
 async function refresh() {
   if (!cloud.name || busy) return;
   lock(true);
   try {
     records = (await cloud.download()).records;
-    loaded = true; render(); status(cloud.name+' · 계정 기록 동기화됨');
-  } catch (e) { status(e.message); }
-  finally { lock(false); }
+    loaded = true;
+    render();
+    status(cloud.name + ' · 계정 기록 동기화됨');
+  } catch (e) {
+    status(e.message);
+  } finally {
+    lock(false);
+  }
 }
-async function persist(k,value,base) {
-  if (!cloud.name) return write(k,value);
+
+async function persist(k, value, base) {
+  if (!cloud.name) {
+    if (value === null) {
+      localStorage.removeItem(k);
+      return true;
+    }
+    return write(k, value);
+  }
   if (!loaded || busy) return false;
   lock(true);
   try {
-    records = (await cloud.merge({[k.slice(prefix.length)]:value},base)).records;
-    status(cloud.name+' · 계정에 저장됨');
+    records = (await cloud.merge({ [k.slice(prefix.length)]: value }, base)).records;
+    status(cloud.name + ' · 계정에 저장됨');
     return true;
   } catch (e) {
     if (e.conflict) {
-      try { records = (await cloud.download()).records; }
-      catch (retryError) { status(retryError.message); return false; }
-      const draft = read(key('draft.'+today));
-      if (draft && k.includes('.log.')) write(key('draft.'+today),{...draft,base:records[k.slice(prefix.length)] ?? null});
-      $('config').close(); render();
+      try {
+        records = (await cloud.download()).records;
+      } catch (retryError) {
+        status(retryError.message);
+        return false;
+      }
+      const draft = read(key('draft.' + today));
+      if (draft && k.includes('.log.')) {
+        write(key('draft.' + today), { ...draft, base: records[k.slice(prefix.length)] ?? null });
+      }
+      $('config').close();
+      if ($('editLogDialog').open) $('editLogDialog').close();
+      render();
     }
-    $('notice').textContent = e.message; status(e.message); return false;
-  } finally { lock(false); }
+    showNotice(e.message, true);
+    status(e.message);
+    return false;
+  } finally {
+    lock(false);
+  }
 }
-const settings = () => read(key('config')) || {base: exercises[id][1], count: 3, startKg: 2.5, stepKg: 2.5};
-const total = reps => reps.reduce((a,b) => a+b, 0);
-function sessions() {
-  const start = key('log.');
-  const keys = cloud.name ? Object.keys(records).map(k => prefix+k) : Object.keys(localStorage);
-  return keys.filter(k => k.startsWith(start)).sort().map(k => read(k));
-}
+
 function recommend(config, history) {
   const last = history.at(-1);
   const initial = Array(config.count).fill(config.base);
-  if (!last) return {reps: initial, kg: id === 'weighted' ? config.startKg : 0, reason: '첫 운동의 시작값이에요. 평소 가능한 횟수와 세트 수로 기준을 맞춰 주세요.'};
-  const kg = last.kg;
-  const reps = initial.map((n,i) => last.goal[i] ?? n);
-  const achieved = (record, goals) => goals.every((n,i) => record.reps[i] >= n);
-  if (!achieved(last,reps)) {
-    const prev = history.at(-2);
-    if (prev && prev.kg === kg && !achieved(prev,prev.goal)) {
-      return {reps: reps.map((n,i) => Math.max(1,Math.min(n,last.reps[i] ?? n))), kg, reason: '두 번 연속 목표를 채우지 못해 최근 완료한 횟수에 맞췄어요.'};
-    }
-    return {reps, kg, reason: '지난번에 남은 반복이 있어요. 같은 목표에 다시 도전해요.'};
+  if (!last) {
+    return {
+      reps: initial,
+      kg: id === 'weighted' ? config.startKg : 0,
+      reason: '첫 운동의 시작값이에요. 평소 가능한 횟수와 세트 수로 기준을 맞춰 주세요.',
+    };
   }
-  if (last.effort !== 'room') return {reps, kg, reason: '지난 운동은 마지막 세트가 빠듯했어요. 이번에도 같은 목표를 유지해요.'};
-  reps.forEach((n,i) => { reps[i] = Math.min(100,Math.max(n,last.reps[i])); });
-  if (id === 'weighted' && Math.min(...reps) >= Math.max(8,config.base) && kg + config.stepKg <= 300) {
-    return {reps: initial, kg: kg + config.stepKg, reason: '모든 세트에서 상단 목표를 여유 있게 달성해 설정한 단위만큼 증량했어요.'};
+  const kg = last.kg;
+  const reps = initial.map((n, i) => last.goal[i] ?? n);
+  const achieved = (record, goals) => goals.every((n, i) => record.reps[i] >= n);
+  if (!achieved(last, reps)) {
+    const prev = history.at(-2);
+    if (prev && prev.kg === kg && !achieved(prev, prev.goal)) {
+      return {
+        reps: reps.map((n, i) => Math.max(1, Math.min(n, last.reps[i] ?? n))),
+        kg,
+        reason: '두 번 연속 목표를 채우지 못해 최근 완료한 횟수에 맞췄어요.',
+      };
+    }
+    return { reps, kg, reason: '지난번에 남은 반복이 있어요. 같은 목표에 다시 도전해요.' };
+  }
+  if (last.effort !== 'room') {
+    return { reps, kg, reason: '지난 운동은 마지막 세트가 빠듯했어요. 이번에도 같은 목표를 유지해요.' };
+  }
+  reps.forEach((n, i) => {
+    reps[i] = Math.min(100, Math.max(n, last.reps[i]));
+  });
+  if (id === 'weighted' && Math.min(...reps) >= Math.max(8, config.base) && kg + config.stepKg <= 300) {
+    return {
+      reps: initial,
+      kg: kg + config.stepKg,
+      reason: '모든 세트에서 상단 목표를 여유 있게 달성해 설정한 단위만큼 증량했어요.',
+    };
   }
   const i = reps.indexOf(Math.min(...reps));
-  if (reps[i] >= 100) return {reps, kg, reason:'설정 가능한 반복 상한에 도달해 목표를 유지해요.'};
+  if (reps[i] >= 100) return { reps, kg, reason: '설정 가능한 반복 상한에 도달해 목표를 유지해요.' };
   reps[i]++;
-  return {reps, kg, reason: '지난 목표를 달성하고 2회 이상 여유가 있어 한 세트에 1회를 더했어요.'};
+  return { reps, kg, reason: '지난 목표를 달성하고 2회 이상 여유가 있어 한 세트에 1회를 더했어요.' };
 }
+
+function renderSetRows(container, goals, actualReps) {
+  container.innerHTML = goals
+    .map((goalCount, i) => {
+      const val = actualReps?.[i] ?? '';
+      const met = val !== '' && Number(val) >= goalCount;
+      return `
+        <div class="set-row${met ? ' is-met' : ''}">
+          <div class="set-meta">
+            <span class="set-num">${i + 1}세트</span>
+            <span class="set-goal-chip">목표 ${goalCount}회</span>
+          </div>
+          <div class="stepper">
+            <button type="button" class="step-btn" data-step="-1" aria-label="${i + 1}세트 1회 빼기">−</button>
+            <input aria-label="${i + 1}세트 실제 반복 수" type="number" min="0" max="999" required inputmode="numeric" placeholder="0" value="${val}">
+            <span class="unit">회</span>
+            <button type="button" class="step-btn" data-step="1" aria-label="${i + 1}세트 1회 더하기">＋</button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderWeightControl(container, inputId, value) {
+  if (id !== 'weighted') {
+    container.innerHTML = '';
+    return;
+  }
+  container.innerHTML = `
+    <div class="load-box">
+      <span class="load-label">실제 추가 중량</span>
+      <div class="stepper">
+        <button type="button" class="step-btn" data-step="-0.25" aria-label="추가 중량 0.25kg 줄이기">−</button>
+        <input id="${inputId}" required type="number" min="0" max="300" step="0.25" inputmode="decimal" value="${value ?? 0}">
+        <span class="unit">kg</span>
+        <button type="button" class="step-btn" data-step="0.25" aria-label="추가 중량 0.25kg 늘리기">＋</button>
+      </div>
+    </div>
+  `;
+}
+
+function updateSessionVolume() {
+  const inputs = [...document.querySelectorAll('#sets input')];
+  const currentTotal = inputs.reduce((sum, el) => sum + (Number(el.value) || 0), 0);
+  const targetTotal = total(target.reps);
+  $('sessionVolume').textContent = `현재 ${currentTotal}회 / 목표 ${targetTotal}회`;
+  inputs.forEach((el, idx) => {
+    const row = el.closest('.set-row');
+    const met = el.value !== '' && Number(el.value) >= target.reps[idx];
+    row.classList.toggle('is-met', met);
+  });
+}
+
+function attachStepperBehavior(container, onChange) {
+  container.onclick = (e) => {
+    const btn = e.target.closest('.step-btn');
+    if (!btn) return;
+    const step = Number(btn.dataset.step);
+    const input = btn.parentElement.querySelector('input');
+    const min = Number(input.min || 0);
+    const max = Number(input.max || 999);
+    const raw = input.value === '' ? 0 : Number(input.value);
+    const next = Math.min(max, Math.max(min, Math.round((raw + step) * 100) / 100));
+    input.value = String(next);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    onChange?.();
+  };
+}
+
 function drawProgress(logs) {
   if (!logs.length) {
     $('trend').innerHTML = '<p class="empty">첫 세션을 저장하면 총 반복 수의 변화가 여기에 보여요.</p>';
-    $('history').innerHTML = '<p class="empty">아직 저장한 운동이 없어요.</p>'; return;
+    $('historyCount').textContent = '아직 저장된 기록이 없어요';
+    $('toggleAllHistory').hidden = true;
+    $('history').innerHTML = '<p class="empty">아직 저장한 운동이 없어요.</p>';
+    return;
   }
-  const last = logs.at(-1), prev = logs.at(-2);
-  const comparable = logs.filter(r => r.kg === last.kg && r.reps.length === last.reps.length);
+
+  const last = logs.at(-1);
+  const prev = logs.at(-2);
+  const comparable = logs.filter((r) => r.kg === last.kg && r.reps.length === last.reps.length);
   const sample = comparable.slice(-7);
-  const peak = Math.max(1,...sample.map(r => total(r.reps)));
+  const peak = Math.max(1, ...sample.map((r) => total(r.reps)));
   const difference = total(last.reps) - (comparable.length > 1 ? total(comparable.at(-2).reps) : 0);
   const changed = prev && last.kg !== prev.kg;
-  const signed = n => (n > 0 ? '+' : '') + n;
-  const headline = changed ? '추가 중량 ' + signed(last.kg-prev.kg) + ' kg' : comparable.length < 2 ? '첫 비교 기준' : difference === 0 ? '반복 수 유지' : '총 반복 ' + signed(difference) + '회';
-  $('trend').innerHTML = '<div class="kpi">'+headline+'</div><small>'+last.reps.length+'세트 · '+(id === 'weighted' ? '추가 '+last.kg+' kg' : '맨몸')+'에서의 총 반복 수</small><div class="plot">'+sample.map(r => '<div class="bar">'+total(r.reps)+'<i style="height:'+Math.max(2,Math.round(62*total(r.reps)/peak))+'px"></i>'+r.date.slice(5).replace('-','/')+'</div>').join('')+'</div>';
-  $('history').innerHTML = logs.slice(-5).reverse().map(r => '<div class="historyRow"><div>'+r.date+'<small>'+(id === 'weighted' ? '+'+r.kg+' kg' : '맨몸')+' · '+r.reps.length+'세트</small></div><strong>'+r.reps.join(' · ')+'회<small>총 '+total(r.reps)+'회</small></strong></div>').join('');
+  const signed = (n) => (n > 0 ? '+' : '') + n;
+  const headline = changed
+    ? '추가 중량 ' + signed(last.kg - prev.kg) + ' kg'
+    : comparable.length < 2
+      ? '첫 비교 기준'
+      : difference === 0
+        ? '반복 수 유지'
+        : '총 반복 ' + signed(difference) + '회';
+
+  $('trend').innerHTML = `
+    <div class="kpi">${headline}</div>
+    <p class="kpi-sub">${last.reps.length}세트 · ${id === 'weighted' ? '추가 ' + last.kg + ' kg' : '맨몸'}에서의 총 반복 수</p>
+    <div class="plot">
+      ${sample
+        .map((r, idx) => {
+          const repsSum = total(r.reps);
+          const height = Math.max(6, Math.round((68 * repsSum) / peak));
+          const latestClass = idx === sample.length - 1 ? ' is-latest' : '';
+          return `
+            <div class="bar${latestClass}">
+              <span class="bar-val">${repsSum}</span>
+              <i class="bar-fill" style="height:${height}px"></i>
+              <span class="bar-date">${r.date.slice(5).replace('-', '/')}</span>
+            </div>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+
+  const ordered = [...logs].reverse();
+  const visible = showAllHistory ? ordered : ordered.slice(0, 5);
+  $('historyCount').textContent = `총 ${logs.length}개의 세션 기록`;
+  $('toggleAllHistory').hidden = logs.length <= 5;
+  $('toggleAllHistory').textContent = showAllHistory ? '최근 5개만' : `전체 보기 (${logs.length})`;
+
+  $('history').innerHTML = `
+    <div class="history-list">
+      ${visible
+        .map(
+          (r) => `
+          <div class="history-item">
+            <div class="history-top">
+              <div>
+                <div class="history-date-row">
+                  <span class="history-date">${r.date}</span>
+                  ${r.date === today ? '<span class="history-pill is-today">오늘</span>' : ''}
+                  <span class="history-pill ${r.effort === 'room' ? 'is-room' : 'is-hard'}">
+                    ${r.effort === 'room' ? '여유 2+' : '빠듯 0–1'}
+                  </span>
+                </div>
+                <p class="history-sub">${id === 'weighted' ? '+' + r.kg + ' kg' : '맨몸'} · ${r.reps.length}세트</p>
+              </div>
+              <div class="history-reps">
+                <strong>${r.reps.join(' · ')}회</strong>
+                <small>총 ${total(r.reps)}회</small>
+              </div>
+            </div>
+            <div class="history-actions">
+              <button type="button" class="mini-btn" data-action="edit" data-date="${r.date}">수정</button>
+              <button type="button" class="mini-btn is-danger" data-action="delete" data-date="${r.date}">삭제</button>
+            </div>
+          </div>
+        `,
+        )
+        .join('')}
+    </div>
+  `;
 }
+
+function renderExerciseTabs() {
+  for (const btn of $('exercises').children) {
+    const code = btn.dataset.id;
+    const active = code === id;
+    btn.setAttribute('aria-pressed', String(active));
+    const loggedToday = sessionsFor(code).some((r) => r.date === today);
+    let dot = btn.querySelector('.tab-dot');
+    if (loggedToday && !dot) {
+      dot = document.createElement('span');
+      dot.className = 'tab-dot';
+      dot.title = '오늘 기록 완료';
+      btn.append(dot);
+    } else if (!loggedToday && dot) {
+      dot.remove();
+    }
+  }
+}
+
 function render() {
   today = day();
-  const logs = sessions(), saved = logs.find(r => r.date === today);
-  const draft = read(key('draft.'+today));
-  target = saved ? {reps:saved.goal, kg:saved.targetKg, reason:'오늘 저장한 세션이에요. 실제 수행 기록을 수정할 수 있어요.'} : recommend(settings(),logs.filter(r => r.date < today));
-  if (draft?.goals?.length) target.reps = draft.goals;
-  displayedBase = draft && Object.hasOwn(draft,'base') ? draft.base : saved ?? null;
-  $('date').textContent = new Date().toLocaleDateString('ko-KR',{month:'long', day:'numeric',weekday:'long',...(cloud.name ? {timeZone:'Asia/Seoul'} : {})});
+  clearDeleteConfirmations();
+  const logs = sessionsFor();
+  const saved = logs.find((r) => r.date === today);
+  const draft = read(key('draft.' + today));
+
+  target = saved
+    ? { reps: [...saved.goal], kg: saved.targetKg, reason: '오늘 저장한 세션이에요. 아래에서 실제 수행 기록을 바로 수정하거나 삭제할 수 있어요.' }
+    : recommend(settings(), logs.filter((r) => r.date < today));
+
+  if (draft?.goals?.length) target.reps = [...draft.goals];
+  displayedBase = draft && Object.hasOwn(draft, 'base') ? draft.base : saved ?? null;
+
+  $('date').textContent =
+    new Date().toLocaleDateString('ko-KR', {
+      month: 'long',
+      day: 'numeric',
+      weekday: 'long',
+      ...(cloud.name ? { timeZone: 'Asia/Seoul' } : {}),
+    }) + ' · TODAY';
+  $('todayBadge').hidden = !saved;
   $('exercise').textContent = exercises[id][0];
-  $('goal').textContent = (id === 'weighted' ? '+'+target.kg+' kg · ' : '') + target.reps.join(' · ')+'회';
+  $('goal').textContent = (id === 'weighted' ? '+' + target.kg + ' kg · ' : '') + target.reps.join(' · ') + '회';
+  $('goalTotal').textContent = `목표 총 ${total(target.reps)}회`;
   $('reason').textContent = target.reason;
+
   if (saved) {
-    const next = recommend(settings(),logs.filter(r => r.date <= today));
-    $('reason').textContent = '다음 운동 목표 · '+(id === 'weighted' ? '+'+next.kg+' kg · ' : '')+next.reps.join(' · ')+'회. '+next.reason;
+    const next = recommend(settings(), logs.filter((r) => r.date <= today));
+    $('reason').textContent =
+      '다음 운동 목표 · ' + (id === 'weighted' ? '+' + next.kg + ' kg · ' : '') + next.reps.join(' · ') + '회. ' + next.reason;
   }
+
   const actual = draft || saved;
-  $('load').innerHTML = id === 'weighted' ? '<label>실제 추가 중량 <input id="kg" required type="number" min="0" max="300" step="0.25"> kg</label>' : '';
-  if ($('kg')) $('kg').value = actual?.kg ?? target.kg;
-  $('sets').innerHTML = target.reps.map((n,i) => '<div class="row"><b>'+(i+1)+'세트</b><span>목표 '+n+'회</span><label><input aria-label="'+(i+1)+'세트 실제 반복 수" type="number" min="0" max="999" required inputmode="numeric" placeholder="0"> 회</label></div>').join('');
-  document.querySelectorAll('#sets input').forEach((el,i) => el.value = actual?.reps[i] ?? '');
+  renderWeightControl($('load'), 'kg', actual?.kg ?? target.kg);
+  renderSetRows($('sets'), target.reps, actual?.reps);
+  updateSessionVolume();
+
   $('addSet').disabled = target.reps.length >= 100;
   $('removeSet').disabled = target.reps.length <= 1;
-  $('effort').required = true;
-  $('effort').value = actual?.effort || '';
+  syncEffortUI('effort', 'effortChoices', actual?.effort || '');
   $('save').textContent = saved ? '오늘 기록 수정' : '오늘 기록 저장';
-  $('notice').textContent = '';
-  for (const btn of $('exercises').children) btn.setAttribute('aria-pressed',btn.dataset.id === id);
+  $('deleteToday').hidden = !saved;
+  showNotice('');
+  renderExerciseTabs();
   drawProgress(logs);
 }
+
 function values() {
-  return {base:displayedBase, goals:[...target.reps], reps:[...document.querySelectorAll('#sets input')].map(el => el.value), kg:$('kg')?.value ?? 0, effort:$('effort').value};
+  return {
+    base: displayedBase,
+    goals: [...target.reps],
+    reps: [...document.querySelectorAll('#sets input')].map((el) => el.value),
+    kg: $('kg')?.value ?? 0,
+    effort: $('effort').value,
+  };
 }
-for (const [code,[name]] of Object.entries(exercises)) {
+
+function openEditModal(record) {
+  clearDeleteConfirmations();
+  editingLog = {
+    date: record.date,
+    goal: [...record.goal],
+    targetKg: record.targetKg,
+    reps: record.reps.map(String),
+    kg: record.kg,
+    effort: record.effort,
+    originalRecord: structuredClone(record),
+  };
+  $('editLogMeta').textContent = `${record.date} · ${exercises[id][0]}`;
+  renderWeightControl($('editLogLoad'), 'editKg', editingLog.kg);
+  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps);
+  $('editAddSet').disabled = editingLog.goal.length >= 100;
+  $('editRemoveSet').disabled = editingLog.goal.length <= 1;
+  syncEffortUI('editEffort', 'editEffortChoices', editingLog.effort);
+  showNotice('', false, $('editLogNotice'));
+  $('editLogDialog').showModal();
+}
+
+function captureEditModalState() {
+  if (!editingLog) return;
+  editingLog.reps = [...document.querySelectorAll('#editLogSets input')].map((el) => el.value);
+  if ($('editKg')) editingLog.kg = $('editKg').value;
+  editingLog.effort = $('editEffort').value;
+}
+
+async function deleteSessionRecord(record) {
+  if (!record) return;
+  const date = record.date;
+  if (!(await persist(key('log.' + date), null, record))) return;
+  if (date === today) removeDraft(key('draft.' + date));
+  if ($('editLogDialog').open) $('editLogDialog').close();
+  editingLog = null;
+  render();
+  showNotice(date + ' 운동 기록을 삭제했어요.');
+}
+
+// Build Exercise Tabs
+for (const [code, [name]] of Object.entries(exercises)) {
   const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'exercise-tab';
   button.textContent = name;
   button.dataset.id = code;
-  button.onclick = () => {id = code; localStorage.setItem(prefix+'selected',code); render();};
+  button.onclick = () => {
+    id = code;
+    localStorage.setItem(prefix + 'selected', code);
+    showAllHistory = false;
+    render();
+  };
   $('exercises').append(button);
 }
-$('session').oninput = () => write(key('draft.'+today),values());
+
+// Interactive Effort Segmented Controls
+for (const [hiddenId, groupId, onSelect] of [
+  ['effort', 'effortChoices', () => write(key('draft.' + today), values())],
+  ['editEffort', 'editEffortChoices', () => captureEditModalState()],
+]) {
+  $(groupId).onclick = (e) => {
+    const btn = e.target.closest('.effort-btn');
+    if (!btn) return;
+    syncEffortUI(hiddenId, groupId, btn.dataset.effort);
+    onSelect?.();
+  };
+}
+
+// Set Steppers + Input Autosave
+attachStepperBehavior($('sets'), () => {
+  updateSessionVolume();
+  write(key('draft.' + today), values());
+});
+attachStepperBehavior($('load'), () => write(key('draft.' + today), values()));
+attachStepperBehavior($('editLogSets'), () => {
+  captureEditModalState();
+  [...document.querySelectorAll('#editLogSets input')].forEach((el, idx) => {
+    const row = el.closest('.set-row');
+    row.classList.toggle('is-met', el.value !== '' && Number(el.value) >= editingLog.goal[idx]);
+  });
+});
+attachStepperBehavior($('editLogLoad'), captureEditModalState);
+
+$('session').oninput = () => {
+  updateSessionVolume();
+  write(key('draft.' + today), values());
+};
+
+$('fillGoal').onclick = () => {
+  const inputs = [...document.querySelectorAll('#sets input')];
+  inputs.forEach((el, idx) => {
+    el.value = String(target.reps[idx]);
+  });
+  updateSessionVolume();
+  write(key('draft.' + today), values());
+};
+
 function changeSets(add) {
   const draft = values();
-  if (add && draft.goals.length < 100) { draft.goals.push(draft.goals.at(-1)); draft.reps.push(''); }
-  if (!add && draft.goals.length > 1) { draft.goals.pop(); draft.reps.pop(); }
-  if (write(key('draft.'+today),draft)) { render(); document.querySelector('#sets .row:last-child input').focus(); }
+  if (add && draft.goals.length < 100) {
+    draft.goals.push(draft.goals.at(-1));
+    draft.reps.push('');
+  }
+  if (!add && draft.goals.length > 1) {
+    draft.goals.pop();
+    draft.reps.pop();
+  }
+  if (write(key('draft.' + today), draft)) {
+    render();
+    document.querySelector('#sets .set-row:last-child input')?.focus();
+  }
 }
+
 $('addSet').onclick = () => changeSets(true);
 $('removeSet').onclick = () => changeSets(false);
-$('session').onsubmit = async event => {
+
+$('session').onsubmit = async (event) => {
   event.preventDefault();
-  const result = values(), reps = result.reps.map(Number);
-  if (!total(reps)) { $('notice').textContent = '완료한 반복이 한 번 이상 있어야 저장할 수 있어요.'; return; }
+  const result = values();
+  const reps = result.reps.map(Number);
+  if (!total(reps)) {
+    showNotice('완료한 반복이 한 번 이상 있어야 저장할 수 있어요.', true);
+    return;
+  }
+  if (!['room', 'hard'].includes(result.effort)) {
+    $('effortChoices').classList.add('needs-attention');
+    showNotice('마지막 세트 여유도를 선택해 주세요.', true);
+    return;
+  }
   const date = today;
-  if (!await persist(key('log.'+date),{date, reps, kg:Number(result.kg), effort:result.effort, goal:target.reps, targetKg:target.kg},displayedBase)) return;
-  removeDraft(key('draft.'+date));
+  const payload = {
+    date,
+    reps,
+    kg: Number(result.kg),
+    effort: result.effort,
+    goal: [...target.reps],
+    targetKg: target.kg,
+  };
+  if (!(await persist(key('log.' + date), payload, displayedBase))) return;
+  removeDraft(key('draft.' + date));
   render();
-  $('notice').textContent = date+' 운동 기록을 저장했어요.';
+  showNotice(date + ' 운동 기록을 저장했어요.');
 };
+
+$('deleteToday').onclick = () => {
+  const saved = sessionsFor().find((r) => r.date === today);
+  if (!saved) return;
+  armTwoStepConfirm($('deleteToday'), '오늘 기록 삭제', '정말 삭제할까요?', () => {
+    deleteSessionRecord(saved);
+  });
+};
+
+// History Actions (Edit / Delete / Show All)
+$('toggleAllHistory').onclick = () => {
+  showAllHistory = !showAllHistory;
+  drawProgress(sessionsFor());
+};
+
+$('history').onclick = (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const date = btn.dataset.date;
+  const record = sessionsFor().find((r) => r.date === date);
+  if (!record) return;
+  if (btn.dataset.action === 'edit') {
+    openEditModal(record);
+    return;
+  }
+  if (btn.dataset.action === 'delete') {
+    armTwoStepConfirm(btn, '삭제', '삭제 확인', () => {
+      deleteSessionRecord(record);
+    });
+  }
+};
+
+// Edit Modal Events
+$('editAddSet').onclick = () => {
+  if (!editingLog || editingLog.goal.length >= 100) return;
+  captureEditModalState();
+  editingLog.goal.push(editingLog.goal.at(-1));
+  editingLog.reps.push('');
+  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps);
+  $('editAddSet').disabled = editingLog.goal.length >= 100;
+  $('editRemoveSet').disabled = editingLog.goal.length <= 1;
+  document.querySelector('#editLogSets .set-row:last-child input')?.focus();
+};
+
+$('editRemoveSet').onclick = () => {
+  if (!editingLog || editingLog.goal.length <= 1) return;
+  captureEditModalState();
+  editingLog.goal.pop();
+  editingLog.reps.pop();
+  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps);
+  $('editAddSet').disabled = editingLog.goal.length >= 100;
+  $('editRemoveSet').disabled = editingLog.goal.length <= 1;
+};
+
+$('editLogSets').oninput = () => {
+  captureEditModalState();
+  [...document.querySelectorAll('#editLogSets input')].forEach((el, idx) => {
+    const row = el.closest('.set-row');
+    row.classList.toggle('is-met', el.value !== '' && Number(el.value) >= editingLog.goal[idx]);
+  });
+};
+
+$('editLogForm').onsubmit = async (event) => {
+  event.preventDefault();
+  if (!editingLog) return;
+  captureEditModalState();
+  const reps = editingLog.reps.map(Number);
+  if (!total(reps)) {
+    showNotice('완료한 반복이 한 번 이상 있어야 저장할 수 있어요.', true, $('editLogNotice'));
+    return;
+  }
+  if (!['room', 'hard'].includes(editingLog.effort)) {
+    $('editEffortChoices').classList.add('needs-attention');
+    showNotice('마지막 세트 여유도를 선택해 주세요.', true, $('editLogNotice'));
+    return;
+  }
+  const updated = {
+    date: editingLog.date,
+    reps,
+    kg: id === 'weighted' ? Number(editingLog.kg) : 0,
+    effort: editingLog.effort,
+    goal: [...editingLog.goal],
+    targetKg: editingLog.targetKg,
+  };
+  if (!(await persist(key('log.' + editingLog.date), updated, editingLog.originalRecord))) return;
+  if (editingLog.date === today) removeDraft(key('draft.' + today));
+  const savedDate = editingLog.date;
+  $('editLogDialog').close();
+  editingLog = null;
+  render();
+  showNotice(savedDate + ' 운동 기록을 수정했어요.');
+};
+
+$('deleteEditLog').onclick = () => {
+  if (!editingLog) return;
+  armTwoStepConfirm($('deleteEditLog'), '기록 삭제', '정말 삭제할까요?', () => {
+    deleteSessionRecord(editingLog.originalRecord);
+  });
+};
+
+$('editLogDialog').oncancel = clearDeleteConfirmations;
+$('closeEditLog').onclick = () => {
+  clearDeleteConfirmations();
+  $('editLogDialog').close();
+};
+$('cancelEditLog').onclick = () => {
+  clearDeleteConfirmations();
+  $('editLogDialog').close();
+};
+
+// Settings Modal
 let editingConfig;
 $('settings').onclick = () => {
   editingConfig = read(key('config'));
   const c = settings();
-  for (const field of ['base','count','startKg','stepKg']) $(field).value = c[field];
+  for (const field of ['base', 'count', 'startKg', 'stepKg']) $(field).value = c[field];
   $('weightConfig').hidden = id !== 'weighted';
   $('config').showModal();
 };
 $('cancel').onclick = () => $('config').close();
-$('configForm').onsubmit = async event => {
+$('cancelFooter').onclick = () => $('config').close();
+$('configForm').onsubmit = async (event) => {
   event.preventDefault();
-  const config = Object.fromEntries(['base','count','startKg','stepKg'].map(k => [k,Number($(k).value)]));
-  if (await persist(key('config'),config,editingConfig)) { $('config').close(); render(); $('notice').textContent = '기준을 저장했어요. 이미 저장한 세션은 기존 목표를 유지해요.'; }
+  const config = Object.fromEntries(['base', 'count', 'startKg', 'stepKg'].map((k) => [k, Number($(k).value)]));
+  if (await persist(key('config'), config, editingConfig)) {
+    $('config').close();
+    render();
+    showNotice('기준을 저장했어요. 이미 저장한 세션은 기존 목표를 유지해요.');
+  }
 };
+
+// Account Modal & Sync
 $('account').onclick = () => $('accountDialog').showModal();
 $('closeAccount').onclick = () => $('accountDialog').close();
 $('guestPanel').hidden = !!cloud.name;
 $('memberPanel').hidden = !cloud.name;
-$('account').textContent = cloud.name ? '내 계정' : '로그인';
-if (cloud.name) $('accountTitle').textContent = cloud.name+' · 운동 계정';
-$('loginForm').onsubmit = async event => {
+$('account').classList.toggle('is-connected', !!cloud.name);
+$('account').replaceChildren();
+if (cloud.name) {
+  const dot = document.createElement('span');
+  dot.className = 'status-dot';
+  $('account').append(dot, document.createTextNode(cloud.name));
+} else {
+  $('account').textContent = '로그인';
+}
+if (cloud.name) $('accountTitle').textContent = cloud.name + ' · 운동 계정';
+
+$('loginForm').onsubmit = async (event) => {
   event.preventDefault();
-  try { await cloud.login($('username').value); } catch (e) { status(e.message); }
+  try {
+    await cloud.login($('username').value);
+  } catch (e) {
+    status(e.message);
+  }
 };
 $('logout').onclick = cloud.logout;
 $('refresh').onclick = refresh;
@@ -203,31 +748,64 @@ $('import').onclick = async () => {
   lock(true);
   try {
     const items = {};
-    for (const k of Object.keys(localStorage).filter(k => k.startsWith(prefix))) {
+    for (const k of Object.keys(localStorage).filter((k) => k.startsWith(prefix))) {
       const short = k.slice(prefix.length);
       if (!short.includes('.log.') && !short.endsWith('.config')) continue;
       const record = JSON.parse(localStorage.getItem(k));
-      if (cloud.validRecord(short,record)) items[short] = record;
+      if (cloud.validRecord(short, record)) items[short] = record;
     }
-    const result = await cloud.merge(items,null,true);
-    records = result.records; loaded = true; render(); status(result.count+'개 항목을 새로 가져왔어요.');
-  } catch (e) { status(e.message); }
-  finally { lock(false); }
+    const result = await cloud.merge(items, null, true);
+    records = result.records;
+    loaded = true;
+    render();
+    status(result.count + '개 항목을 새로 가져왔어요.');
+  } catch (e) {
+    status(e.message);
+  } finally {
+    lock(false);
+  }
 };
-window.addEventListener('focus',() => {if (cloud.name) refresh(); else if(day() !== today) render();});
+
+window.addEventListener('focus', () => {
+  if (cloud.name) refresh();
+  else if (day() !== today) render();
+});
+
 let polling = false;
 setInterval(async () => {
-  if (!cloud.name || !loaded || busy || polling || document.hidden || document.querySelector('dialog[open]') || document.activeElement?.matches('input,select')) return;
+  if (
+    !cloud.name ||
+    !loaded ||
+    busy ||
+    polling ||
+    document.hidden ||
+    document.querySelector('dialog[open]') ||
+    document.activeElement?.matches('input,select')
+  ) {
+    return;
+  }
   polling = true;
   const before = records;
   try {
     const latest = (await cloud.download()).records;
     if (!busy && before === records && (day() !== today || JSON.stringify(records) !== JSON.stringify(latest))) {
-      records = latest; render(); status(cloud.name+' · 계정 기록 동기화됨');
+      records = latest;
+      render();
+      status(cloud.name + ' · 계정 기록 동기화됨');
     }
-  } catch (e) { status(e.message); }
-  finally { polling = false; }
-},30000);
-window.addEventListener('storage',e => {if (!cloud.name && e.key?.startsWith(key('log.'))) render();});
+  } catch (e) {
+    status(e.message);
+  } finally {
+    polling = false;
+  }
+}, 30000);
+
+window.addEventListener('storage', (e) => {
+  if (!cloud.name && e.key?.startsWith(key('log.'))) render();
+});
+
 if (cloud.name) refresh();
-else { render(); status(cloud.loginMessage || '이 기기에 저장 중 · 로그인하면 다른 기기에서도 기록을 볼 수 있어요.'); }
+else {
+  render();
+  status(cloud.loginMessage || '이 기기에 저장 중 · 로그인하면 다른 기기에서도 기록을 볼 수 있어요.');
+}
