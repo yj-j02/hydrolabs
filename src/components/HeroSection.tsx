@@ -140,7 +140,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
           <div className="px-3 py-1 md:border-l md:border-[#E5E8EB]">
             <p className="text-[12px] font-semibold text-[#8B95A1] mb-1">핵심 빌드 영역</p>
             <p className="text-[18px] sm:text-[22px] font-extrabold tracking-tight text-[#191F28]">
-              게임 · 퀀트 · 웹앱
+              게임 · 퀀트 · 미디어
             </p>
           </div>
           <div className="px-3 py-1 md:border-l md:border-[#E5E8EB]">

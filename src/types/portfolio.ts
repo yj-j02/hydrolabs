@@ -1,4 +1,4 @@
-export type ProjectCategory = 'game' | 'fintech' | 'web' | 'ai';
+export type ProjectCategory = 'game' | 'fintech' | 'web' | 'media' | 'ai';
 
 export type ProjectStatus = 'LIVE' | 'IN PROGRESS' | 'BETA';
 
@@ -36,6 +36,7 @@ export const CATEGORY_LABELS: Record<ProjectCategory, string> = {
   game: '게임 · 시뮬레이션',
   fintech: '핀테크 · 자동매매',
   web: '웹 · 생산성',
+  media: '미디어 · 콘텐츠',
   ai: 'AI · 실험실',
 };
 

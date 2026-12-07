@@ -207,7 +207,7 @@ export function ProjectDetailModal({ project, onClose }: ProjectDetailModalProps
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-2xl bg-[#3182F6] px-5 py-3 text-[14px] font-semibold text-white shadow-[0_6px_18px_rgba(49,130,246,0.28)] transition-colors hover:bg-[#1B64DA]"
                 >
-                  <span>라이브 서비스 열기</span>
+                  <span>{project.category === 'media' ? '인스타그램 채널 열기' : '라이브 서비스 열기'}</span>
                   <ExternalLink className="h-4 w-4" />
                 </a>
               )}

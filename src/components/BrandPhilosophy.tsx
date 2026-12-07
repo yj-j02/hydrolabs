@@ -91,11 +91,16 @@ export function BrandPhilosophy() {
                 alt="hydro Quant"
                 className="h-12 w-12 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
               />
+              <img
+                src="./logos/nagiclips_app_icon.svg?v=20261207-nagi"
+                alt="나기 클립 (Nagi Clips)"
+                className="h-12 w-12 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
+              />
             </div>
             <div>
               <p className="text-[13px] font-bold text-[#60A5FA]">hydro BRAND FAMILY</p>
-              <p className="text-[15px] font-semibold text-white">원 · 별 · 캔들 · Two-Wave Identity</p>
-              <p className="text-[12px] text-white/60">hydro labs · THE GENERAL · hydro Quant</p>
+              <p className="text-[15px] font-semibold text-white">원 · 별 · 캔들 · 플레이 · Two-Wave Identity</p>
+              <p className="text-[12px] text-white/60">hydro labs · THE GENERAL · hydro Quant · Nagi Clips</p>
             </div>
           </div>
         </div>

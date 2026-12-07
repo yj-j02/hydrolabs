@@ -99,6 +99,17 @@ export function Footer() {
                 </li>
                 <li>
                   <a
+                    href="https://www.instagram.com/nagi.clips_kr/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 hover:text-[#E1306C] transition-colors"
+                  >
+                    <InstagramIcon className="h-3.5 w-3.5 text-[#E1306C]" />
+                    <span>나기 클립 (@nagi.clips_kr)</span>
+                  </a>
+                </li>
+                <li>
+                  <a
                     href="https://yj-j02.github.io/the-general/"
                     target="_blank"
                     rel="noopener noreferrer"

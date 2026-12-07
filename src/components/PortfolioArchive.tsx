@@ -7,6 +7,7 @@ import {
   TrendingUp,
   Globe,
   Cpu,
+  Film,
 } from 'lucide-react';
 import {
   CATEGORY_LABELS,
@@ -27,6 +28,7 @@ const FILTER_TABS: { id: 'all' | ProjectCategory; label: string }[] = [
   { id: 'game', label: '게임 · 시뮬레이션' },
   { id: 'fintech', label: '핀테크 · 자동매매' },
   { id: 'web', label: '웹 · 생산성' },
+  { id: 'media', label: '미디어 · 콘텐츠' },
 ];
 
 function CategoryIcon({ category }: { category: ProjectCategory }) {
@@ -35,6 +37,8 @@ function CategoryIcon({ category }: { category: ProjectCategory }) {
       return <Gamepad2 className="h-5 w-5" />;
     case 'fintech':
       return <TrendingUp className="h-5 w-5" />;
+    case 'media':
+      return <Film className="h-5 w-5" />;
     case 'ai':
       return <Cpu className="h-5 w-5" />;
     default:
@@ -122,15 +126,19 @@ export function PortfolioArchive({ projects, onSelectProject }: PortfolioArchive
 
         {/* Clean 2x2 Bento Grid */}
         <div className="grid gap-6 md:grid-cols-2">
-          {filtered.map((project) => {
+          {filtered.map((project, idx) => {
             const statusStyle = STATUS_CONFIG[project.status];
             const themeStyle = THEME_STYLES[project.theme] ?? THEME_STYLES.navy;
+            const spanFull =
+              filtered.length > 2 && filtered.length % 2 === 1 && idx === filtered.length - 1;
 
             return (
               <article
                 key={project.id}
                 onClick={() => onSelectProject(project)}
-                className="toss-card group flex flex-col overflow-hidden bg-white cursor-pointer"
+                className={`toss-card group flex flex-col overflow-hidden bg-white cursor-pointer ${
+                  spanFull ? 'md:col-span-2' : ''
+                }`}
               >
                 {/* Visual Top Header */}
                 {project.coverImage ? (
@@ -281,7 +289,7 @@ export function PortfolioArchive({ projects, onSelectProject }: PortfolioArchive
                         onClick={(e) => e.stopPropagation()}
                         className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#E8F3FF] px-3 py-1.5 text-[12px] font-bold text-[#1B64DA] transition-colors hover:bg-[#D4E6FF]"
                       >
-                        <span>실행</span>
+                        <span>{project.category === 'media' ? '방문' : '실행'}</span>
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                     )}
