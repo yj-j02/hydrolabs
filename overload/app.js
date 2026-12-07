@@ -65,8 +65,12 @@ let ovShareMode = 'sets'; // 'sets' | 'reps'
 const ovHiddenIds = new Set();
 const GEMINI_KEY_STORAGE = prefix + 'geminiApiKey';
 const BODY_PROFILE_KEY = prefix + 'bodyProfile';
+const TODAY_ROUTINE_KEY = prefix + 'todayRoutine';
 let geminiAdviceState = { loading: false, text: '', error: '', open: false };
 let convState = { kind: 'pull', reps: 8, addedKg: 0 };
+let routineDraftIds = [];
+let routineDraftPart = 'ALL';
+let lastAutoAdvanced = null;
 
 function getBodyProfile() {
   try {
@@ -1963,6 +1967,232 @@ function renderOverviewGroupedCards(series) {
   `;
 }
 
+/* ==================== TODAY WORKOUT ROUTINE ORDER ==================== */
+function readRoutineStore() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TODAY_ROUTINE_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      return {
+        date: typeof raw.date === 'string' ? raw.date : '',
+        ids: Array.isArray(raw.ids) ? raw.ids : [],
+        lastIds: Array.isArray(raw.lastIds) ? raw.lastIds : [],
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { date: '', ids: [], lastIds: [] };
+}
+
+function writeRoutineStore(store) {
+  try {
+    localStorage.setItem(TODAY_ROUTINE_KEY, JSON.stringify(store));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function filterValidUniqueIds(rawIds, list = getExercises()) {
+  const validSet = new Set(list.map((ex) => ex.id));
+  const out = [];
+  const seen = new Set();
+  for (const eid of rawIds || []) {
+    if (validSet.has(eid) && !seen.has(eid)) {
+      seen.add(eid);
+      out.push(eid);
+    }
+  }
+  return out;
+}
+
+function getTodayRoutineIds(list = getExercises()) {
+  const store = readRoutineStore();
+  if (store.date !== today) return [];
+  return filterValidUniqueIds(store.ids, list);
+}
+
+function getLastRoutinePresetIds(list = getExercises()) {
+  const store = readRoutineStore();
+  if (store.date && store.date !== today && store.ids.length) {
+    const prevDay = filterValidUniqueIds(store.ids, list);
+    if (prevDay.length) return prevDay;
+  }
+  return filterValidUniqueIds(store.lastIds, list);
+}
+
+function saveTodayRoutineIds(rawIds) {
+  const clean = filterValidUniqueIds(rawIds);
+  const prev = readRoutineStore();
+  writeRoutineStore({
+    date: today,
+    ids: clean,
+    lastIds: clean.length ? clean : prev.lastIds,
+  });
+  return clean;
+}
+
+function clearTodayRoutine() {
+  const prev = readRoutineStore();
+  const preserved = prev.ids.length ? filterValidUniqueIds(prev.ids) : prev.lastIds;
+  writeRoutineStore({
+    date: '',
+    ids: [],
+    lastIds: preserved,
+  });
+}
+
+function isExerciseDoneToday(exId, d = today) {
+  return sessionsFor(exId).some((r) => r.date === d);
+}
+
+function findNextRoutineId(fromId, rIds = getTodayRoutineIds()) {
+  if (!rIds.length) return null;
+  const idx = rIds.indexOf(fromId);
+  if (idx === -1) return rIds.find((eid) => !isExerciseDoneToday(eid)) || null;
+  for (let i = idx + 1; i < rIds.length; i++) {
+    if (!isExerciseDoneToday(rIds[i])) return rIds[i];
+  }
+  for (let i = 0; i < idx; i++) {
+    if (!isExerciseDoneToday(rIds[i])) return rIds[i];
+  }
+  return null;
+}
+
+function scrollToWorkoutTop() {
+  const topTarget = document.querySelector('#routineBar:not([hidden]), .hero-card');
+  if (!topTarget) return;
+  const y = Math.max(0, topTarget.getBoundingClientRect().top + window.scrollY - 76);
+  window.scrollTo({ top: y, behavior: 'smooth' });
+}
+
+function switchToExerciseId(targetId, { scroll = false } = {}) {
+  const list = getExercises();
+  const targetEx = list.find((ex) => ex.id === targetId);
+  if (!targetEx) return;
+  lastAutoAdvanced = null;
+  id = targetEx.id;
+  viewMode = 'exercise';
+  localStorage.setItem(prefix + 'selected', id);
+  localStorage.setItem(prefix + 'view', 'exercise');
+  if (activePart !== 'ALL' && targetEx.part !== activePart) {
+    activePart = 'ALL';
+    localStorage.setItem(prefix + 'part', 'ALL');
+  }
+  showAllHistory = false;
+  render();
+  syncPresenceAndBoard();
+  if (scroll) scrollToWorkoutTop();
+}
+
+function renderRoutineControls() {
+  const list = getExercises();
+  const byId = new Map(list.map((ex) => [ex.id, ex]));
+  const rIds = getTodayRoutineIds(list);
+  const openBtn = $('routineOpenBtn');
+  const bar = $('routineBar');
+  const footerNav = $('routineFooterNav');
+
+  if (openBtn) {
+    openBtn.hidden = viewMode === 'overview';
+    if (!rIds.length) {
+      openBtn.textContent = '🎯 오늘 순서 정하기';
+      openBtn.classList.remove('is-active');
+    } else {
+      const doneCount = rIds.filter((eid) => isExerciseDoneToday(eid)).length;
+      openBtn.textContent =
+        doneCount === rIds.length
+          ? `🎉 루틴 완료 (${doneCount}/${rIds.length})`
+          : `🎯 오늘 순서 ${doneCount}/${rIds.length}`;
+      openBtn.classList.add('is-active');
+    }
+  }
+
+  if (!bar || !footerNav) return;
+  if (!rIds.length || viewMode === 'overview') {
+    bar.hidden = true;
+    bar.replaceChildren();
+    footerNav.hidden = true;
+    footerNav.replaceChildren();
+    return;
+  }
+
+  const curIdx = rIds.indexOf(id);
+  const doneCount = rIds.filter((eid) => isExerciseDoneToday(eid)).length;
+  const prevId = curIdx > 0 ? rIds[curIdx - 1] : null;
+  const nextId = curIdx >= 0 && curIdx < rIds.length - 1 ? rIds[curIdx + 1] : null;
+  const nextTodoId = findNextRoutineId(id, rIds);
+  const allDone = doneCount === rIds.length;
+
+  const stepPillsHtml = rIds
+    .map((eid, idx) => {
+      const ex = byId.get(eid);
+      if (!ex) return '';
+      const done = isExerciseDoneToday(eid);
+      const active = eid === id;
+      const cls = `routine-step-pill${done ? ' is-done' : ''}${active ? ' is-active' : ''}`;
+      return `
+        <button type="button" class="${cls}" data-rt-jump="${escHtml(eid)}" title="${done ? '완료됨 · 눌러서 수정하기' : '눌러서 이동'}">
+          <span class="rt-step-num">${done ? '✓' : idx + 1}</span>
+          <span class="rt-step-name">${escHtml(ex.name)}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  const statusText =
+    allDone
+      ? `오늘 정한 ${rIds.length}개 운동 완료!`
+      : curIdx >= 0
+        ? `순서 ${curIdx + 1}/${rIds.length} · 완료 ${doneCount}/${rIds.length}`
+        : `루틴 밖 종목 보는 중 (${doneCount}/${rIds.length} 완료)`;
+
+  const backFixHtml =
+    lastAutoAdvanced && lastAutoAdvanced.toId === id && byId.has(lastAutoAdvanced.fromId)
+      ? `<div class="rt-undo-banner">
+          <span>✅ <b>${escHtml(lastAutoAdvanced.fromName)}</b> 저장 완료!</span>
+          <button type="button" class="rt-inline-link" data-rt-jump="${escHtml(lastAutoAdvanced.fromId)}">↩ ${escHtml(lastAutoAdvanced.fromName)} 수정하기</button>
+        </div>`
+      : '';
+
+  const offRoutineReturnHtml =
+    curIdx === -1
+      ? `<button type="button" class="routine-nav-btn is-accent" data-rt-jump="${escHtml(nextTodoId || rIds[0])}">루틴 복귀 ▶</button>`
+      : '';
+
+  bar.hidden = false;
+  bar.innerHTML = `
+    <div class="routine-bar-head">
+      <div class="routine-bar-meta">
+        <span class="routine-kicker">TODAY ORDER</span>
+        <strong class="routine-status">${escHtml(statusText)}</strong>
+      </div>
+      <div class="routine-bar-actions">
+        ${offRoutineReturnHtml}
+        <button type="button" class="routine-nav-btn" data-rt-jump="${escHtml(prevId || '')}" ${prevId ? '' : 'disabled'}>◀ 이전</button>
+        <button type="button" class="routine-nav-btn" data-rt-jump="${escHtml(nextId || '')}" ${nextId ? '' : 'disabled'}>다음 ▶</button>
+        <button type="button" class="routine-nav-btn" data-rt-edit="1">순서 편집</button>
+      </div>
+    </div>
+    <div class="routine-steps" role="list">${stepPillsHtml}</div>
+    ${backFixHtml}
+  `;
+
+  const prevEx = prevId ? byId.get(prevId) : null;
+  const nextEx = nextId ? byId.get(nextId) : null;
+  const fallbackTodoEx = !nextEx && nextTodoId && nextTodoId !== id ? byId.get(nextTodoId) : null;
+
+  footerNav.hidden = false;
+  footerNav.innerHTML = `
+    <button type="button" class="rt-foot-btn" data-rt-jump="${escHtml(prevId || '')}" ${prevEx ? '' : 'disabled'}>
+      ${prevEx ? `◀ 이전: ${escHtml(prevEx.name)}${isExerciseDoneToday(prevEx.id) ? ' (수정)' : ''}` : '◀ 첫 순서'}
+    </button>
+    <span class="rt-foot-pos">${curIdx >= 0 ? `${curIdx + 1} / ${rIds.length}` : '루틴 외'}</span>
+    <button type="button" class="rt-foot-btn${nextEx || fallbackTodoEx ? ' is-next' : ''}" data-rt-jump="${escHtml(nextEx ? nextEx.id : fallbackTodoEx ? fallbackTodoEx.id : '')}" ${nextEx || fallbackTodoEx ? '' : 'disabled'}>
+      ${nextEx ? `다음: ${escHtml(nextEx.name)} ▶` : fallbackTodoEx ? `미완료: ${escHtml(fallbackTodoEx.name)} ▶` : '마지막 순서 ✓'}
+    </button>
+  `;
+}
+
 function renderPartTabs() {
   const list = getExercises();
   const parts = allBodyParts(list);
@@ -2057,6 +2287,7 @@ function renderExerciseTabs() {
     }
 
     btn.onclick = () => {
+      lastAutoAdvanced = null;
       id = ex.id;
       viewMode = 'exercise';
       localStorage.setItem(prefix + 'selected', ex.id);
@@ -2182,6 +2413,7 @@ function render() {
   showNotice('');
   renderPartTabs();
   renderExerciseTabs();
+  renderRoutineControls();
   renderTimerControls();
   if (viewMode === 'overview') renderOverview();
   else drawProgress(logs);
@@ -2437,6 +2669,9 @@ $('session').onsubmit = async (event) => {
     return;
   }
   const date = today;
+  const wasSaved = Boolean(sessionsFor().find((r) => r.date === date));
+  const finishedId = id;
+  const finishedName = currentExercise().name;
   const payload = {
     date,
     reps,
@@ -2448,9 +2683,40 @@ $('session').onsubmit = async (event) => {
   if (!(await persist(key('log.' + date), payload, displayedBase))) return;
   removeDraft(key('draft.' + date));
   await flushTimerRecord(true);
+
+  const rIds = getTodayRoutineIds();
+  const nextId = !wasSaved && rIds.includes(finishedId) ? findNextRoutineId(finishedId, rIds) : null;
+  if (nextId && nextId !== finishedId) {
+    const nextEx = getExercises().find((e) => e.id === nextId);
+    lastAutoAdvanced = { fromId: finishedId, fromName: finishedName, toId: nextId };
+    id = nextId;
+    localStorage.setItem(prefix + 'selected', id);
+    if (activePart !== 'ALL' && nextEx && nextEx.part !== activePart) {
+      activePart = 'ALL';
+      localStorage.setItem(prefix + 'part', 'ALL');
+    }
+    showAllHistory = false;
+    render();
+    syncPresenceAndBoard({ forceScore: true });
+    showNotice(`'${finishedName}' 저장 완료! 다음 순서 '${nextEx?.name || ''}'(으)로 넘어왔어요.`);
+    scrollToWorkoutTop();
+    return;
+  }
+
+  lastAutoAdvanced = null;
   render();
   syncPresenceAndBoard({ forceScore: true });
-  showNotice(date + ' 운동 기록을 저장했어요.');
+  if (rIds.length && rIds.includes(finishedId) && rIds.every((eid) => isExerciseDoneToday(eid))) {
+    showNotice(
+      wasSaved
+        ? `'${finishedName}' 기록을 수정했어요! 오늘 정한 ${rIds.length}개 운동이 모두 완료 상태예요.`
+        : `'${finishedName}'까지 오늘 정한 ${rIds.length}개 운동을 모두 완료했어요! 🎉`,
+    );
+  } else if (wasSaved) {
+    showNotice(`'${finishedName}' 오늘 기록을 수정했어요.`);
+  } else {
+    showNotice(date + ' 운동 기록을 저장했어요.');
+  }
 };
 
 $('deleteToday').onclick = () => {
@@ -3622,6 +3888,175 @@ $('bodyProfileForm').onsubmit = (e) => {
   render();
   showNotice('신체 정보와 과학적 맞춤 강도 처방을 적용했어요.');
 };
+
+// ==================== TODAY ROUTINE ORDER MODAL & NAV ====================
+function handleRoutineJumpClick(e) {
+  const editBtn = e.target.closest('[data-rt-edit]');
+  if (editBtn) {
+    openRoutineModal();
+    return;
+  }
+  const jumpBtn = e.target.closest('[data-rt-jump]');
+  if (!jumpBtn || jumpBtn.disabled) return;
+  const jumpId = jumpBtn.dataset.rtJump;
+  if (jumpId) switchToExerciseId(jumpId, { scroll: true });
+}
+
+$('routineBar')?.addEventListener('click', handleRoutineJumpClick);
+$('routineFooterNav')?.addEventListener('click', handleRoutineJumpClick);
+
+function renderRoutineModal() {
+  const list = getExercises();
+  const byId = new Map(list.map((ex) => [ex.id, ex]));
+  routineDraftIds = filterValidUniqueIds(routineDraftIds, list);
+  const parts = ['ALL', ...allBodyParts(list)];
+  if (!parts.includes(routineDraftPart)) routineDraftPart = 'ALL';
+
+  $('rtSelectedTitle').textContent = `오늘 정한 순서 (${routineDraftIds.length}개)`;
+  const lastPreset = getLastRoutinePresetIds(list);
+  const loadLastBtn = $('rtLoadLastBtn');
+  if (loadLastBtn) {
+    const showLast = lastPreset.length > 0 && lastPreset.join(',') !== routineDraftIds.join(',');
+    loadLastBtn.hidden = !showLast;
+    if (showLast) loadLastBtn.textContent = `지난 순서 불러오기 (${lastPreset.length})`;
+  }
+  $('rtClearDraftBtn').disabled = routineDraftIds.length === 0;
+  $('rtDisableBtn').hidden = getTodayRoutineIds(list).length === 0;
+
+  const selList = $('rtSelectedList');
+  if (!routineDraftIds.length) {
+    selList.innerHTML = '<div class="rt-empty">아래에서 오늘 할 운동을 순서대로 눌러 담아주세요.</div>';
+  } else {
+    selList.innerHTML = routineDraftIds
+      .map((eid, idx) => {
+        const ex = byId.get(eid);
+        const done = isExerciseDoneToday(eid);
+        return `
+          <div class="rt-selected-item">
+            <span class="rt-seq-badge${done ? ' is-done' : ''}">${done ? '✓' : idx + 1}</span>
+            <div class="rt-seq-info">
+              <strong>${escHtml(ex.name)}</strong>
+              <small>${escHtml(ex.part)} · ${ex.weighted ? '중량' : '맨몸'}${done ? ' · 오늘 완료' : ''}</small>
+            </div>
+            <div class="rt-seq-btns">
+              <button type="button" class="manage-order-btn" data-rt-act="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} aria-label="순서 위로">↑</button>
+              <button type="button" class="manage-order-btn" data-rt-act="down" data-idx="${idx}" ${idx === routineDraftIds.length - 1 ? 'disabled' : ''} aria-label="순서 아래로">↓</button>
+              <button type="button" class="mini-btn is-danger" data-rt-act="remove" data-idx="${idx}" aria-label="순서에서 빼기">✕</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  $('rtPartFilter').innerHTML = parts
+    .map(
+      (p) =>
+        `<button type="button" class="rt-filter-chip" data-rt-part="${escHtml(p)}" aria-pressed="${String(routineDraftPart === p)}">${p === 'ALL' ? '전체' : escHtml(p)}</button>`,
+    )
+    .join('');
+
+  const filteredPool = routineDraftPart === 'ALL' ? list : list.filter((ex) => ex.part === routineDraftPart);
+  $('rtPoolGrid').innerHTML = filteredPool
+    .map((ex) => {
+      const pickIdx = routineDraftIds.indexOf(ex.id);
+      const picked = pickIdx >= 0;
+      const done = isExerciseDoneToday(ex.id);
+      return `
+        <button type="button" class="rt-pool-btn${picked ? ' is-picked' : ''}" data-rt-toggle="${escHtml(ex.id)}">
+          <span class="rt-pool-left">
+            <span class="rt-pick-num">${picked ? pickIdx + 1 : '+'}</span>
+            <span class="rt-pool-name">${escHtml(ex.name)}</span>
+          </span>
+          <span class="rt-pool-meta">${escHtml(ex.part)}${done ? ' · ✓' : ''}</span>
+        </button>
+      `;
+    })
+    .join('');
+}
+
+function openRoutineModal() {
+  clearDeleteConfirmations();
+  const current = getTodayRoutineIds();
+  routineDraftIds = [...current];
+  routineDraftPart = activePart !== 'ALL' ? activePart : 'ALL';
+  showNotice('', false, $('rtNotice'));
+  renderRoutineModal();
+  $('routineDialog').showModal();
+}
+
+$('routineOpenBtn')?.addEventListener('click', openRoutineModal);
+$('closeRoutine')?.addEventListener('click', () => $('routineDialog').close());
+$('cancelRoutine')?.addEventListener('click', () => $('routineDialog').close());
+
+$('rtPartFilter')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-rt-part]');
+  if (!btn) return;
+  routineDraftPart = btn.dataset.rtPart || 'ALL';
+  renderRoutineModal();
+});
+
+$('rtPoolGrid')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-rt-toggle]');
+  if (!btn) return;
+  const exId = btn.dataset.rtToggle;
+  const idx = routineDraftIds.indexOf(exId);
+  if (idx >= 0) routineDraftIds.splice(idx, 1);
+  else routineDraftIds.push(exId);
+  showNotice('', false, $('rtNotice'));
+  renderRoutineModal();
+});
+
+$('rtSelectedList')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-rt-act]');
+  if (!btn || btn.disabled) return;
+  const idx = Number(btn.dataset.idx);
+  const act = btn.dataset.rtAct;
+  if (act === 'up' && idx > 0) {
+    [routineDraftIds[idx - 1], routineDraftIds[idx]] = [routineDraftIds[idx], routineDraftIds[idx - 1]];
+  } else if (act === 'down' && idx < routineDraftIds.length - 1) {
+    [routineDraftIds[idx], routineDraftIds[idx + 1]] = [routineDraftIds[idx + 1], routineDraftIds[idx]];
+  } else if (act === 'remove') {
+    routineDraftIds.splice(idx, 1);
+  }
+  renderRoutineModal();
+});
+
+$('rtLoadLastBtn')?.addEventListener('click', () => {
+  const last = getLastRoutinePresetIds();
+  if (last.length) {
+    routineDraftIds = [...last];
+    showNotice('', false, $('rtNotice'));
+    renderRoutineModal();
+  }
+});
+
+$('rtClearDraftBtn')?.addEventListener('click', () => {
+  routineDraftIds = [];
+  renderRoutineModal();
+});
+
+$('rtDisableBtn')?.addEventListener('click', () => {
+  clearTodayRoutine();
+  lastAutoAdvanced = null;
+  $('routineDialog').close();
+  render();
+  showNotice('오늘 운동 순서 설정을 해제했어요.');
+});
+
+$('routineForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!routineDraftIds.length) {
+    showNotice('오늘 할 운동을 1개 이상 선택해 주세요.', true, $('rtNotice'));
+    return;
+  }
+  const savedIds = saveTodayRoutineIds(routineDraftIds);
+  const firstTodo = savedIds.find((eid) => !isExerciseDoneToday(eid)) || savedIds[0];
+  $('routineDialog').close();
+  switchToExerciseId(firstTodo, { scroll: true });
+  const firstEx = getExercises().find((ex) => ex.id === firstTodo);
+  showNotice(`오늘 운동 순서(${savedIds.length}종목)를 적용했어요! '${firstEx?.name || ''}'부터 시작해 보세요.`);
+});
 
 // Live 1s Clock & Realtime Presence Init
 liveBoard.onLiveBoardUpdate(() => renderCommunity());
