@@ -67,7 +67,7 @@ const GEMINI_KEY_STORAGE = prefix + 'geminiApiKey';
 const BODY_PROFILE_KEY = prefix + 'bodyProfile';
 const TODAY_ROUTINE_KEY = prefix + 'todayRoutine';
 let geminiAdviceState = { loading: false, text: '', error: '', open: false };
-let convState = { kind: 'pull', reps: 8, addedKg: 0 };
+let convState = { kind: 'pull', reps: 8, addedKg: 0, compareKg: 10 };
 let routineDraftIds = [];
 let routineDraftPart = 'ALL';
 let lastAutoAdvanced = null;
@@ -1442,16 +1442,21 @@ function renderLoadConverterHtml(profile) {
   const tml = Math.round((effBw + (Number(convState.addedKg) || 0)) * 10) / 10;
   const rawEst1RM = estimateCalisthenics1RM(tml, convState.reps);
   const est1RM = Math.round(rawEst1RM * 10) / 10;
-  const eqSteps = [0, 2.5, 5, 7.5, 10, 15];
-  const eqRows = eqSteps.map((addKg) => {
+  const cmpKg = Math.max(0, Number(convState.compareKg) || 0);
+  const makeRow = (addKg) => {
     const load = effBw + addKg;
-    const eqReps = estimateRepsForLoad(rawEst1RM, load);
-    return {
-      addKg,
-      load: Math.round(load * 10) / 10,
-      eqReps,
-    };
-  });
+    return { addKg, load: Math.round(load * 10) / 10, eqReps: estimateRepsForLoad(rawEst1RM, load) };
+  };
+  const bareRow = makeRow(0);
+  const loadedRow = makeRow(cmpKg);
+  const repsLabel = (r) => (r.eqReps > 0 ? `${r.eqReps}회` : '1RM 초과');
+  const diffReps = Math.round((bareRow.eqReps - loadedRow.eqReps) * 10) / 10;
+  const diffText =
+    cmpKg === 0
+      ? '비교할 추가 중량을 입력해 주세요.'
+      : loadedRow.eqReps <= 0
+        ? `+${cmpKg}kg는 추정 1RM(${est1RM}kg)을 넘는 중량이에요.`
+        : `+${cmpKg}kg를 달면 맨몸보다 약 ${diffReps}회 줄어들어요 (총 ${Math.round((loadedRow.load - bareRow.load) * 10) / 10}kg 증가).`;
 
   return `
     <section class="card ov-conv-card">
@@ -1473,6 +1478,7 @@ function renderLoadConverterHtml(profile) {
         </div>
         <div class="ov-conv-inputs">
           <label><span>기준 반복(회)</span><input id="convRepsInput" type="number" min="1" max="200" value="${convState.reps}" inputmode="numeric"></label>
+          <label class="ov-conv-cmp"><span>맨몸과 비교할 추가 중량(kg)</span><input id="convCmpInput" type="number" min="0" max="500" step="0.5" value="${convState.compareKg}" inputmode="decimal"></label>
           <label><span>기준 추가 중량(kg)</span><input id="convKgInput" type="number" min="0" max="500" step="0.5" value="${convState.addedKg}" inputmode="decimal"></label>
         </div>
       </div>
@@ -1480,19 +1486,19 @@ function renderLoadConverterHtml(profile) {
         <span>실제 이동 하중 <b>${tml} kg</b> (${effBw}kg + ${Number(convState.addedKg) || 0}kg)</span>
         <span>추정 1RM <b>${est1RM} kg</b></span>
       </div>
-      <div class="ov-conv-grid">
-        ${eqRows
-          .map(
-            (r) => `
-            <div class="ov-conv-cell${r.addKg === Number(convState.addedKg) ? ' is-cur' : ''}">
-              <span>${r.addKg === 0 ? '맨몸 (0kg)' : `+${r.addKg} kg`}</span>
-              <strong>${r.eqReps > 0 ? `${r.eqReps}회` : '1RM 초과'}</strong>
-              <small>총 ${r.load} kg</small>
-            </div>
-          `,
-          )
-          .join('')}
+      <div class="ov-conv-grid ov-conv-grid-two">
+        <div class="ov-conv-cell">
+          <span>맨몸 (0kg)</span>
+          <strong>${repsLabel(bareRow)}</strong>
+          <small>총 ${bareRow.load} kg</small>
+        </div>
+        <div class="ov-conv-cell is-cur">
+          <span>+${cmpKg} kg</span>
+          <strong>${repsLabel(loadedRow)}</strong>
+          <small>총 ${loadedRow.load} kg</small>
+        </div>
       </div>
+      <p class="ov-conv-diff">${diffText}</p>
       <p class="ov-chart-note">체중 합산 하중(TML = 체중 × 동작 계수 + 추가 중량)에 Epley·Brzycki 평균 추정식을 적용해 동등한 강도의 반복 수를 환산해요. 동작 계수: ${info.note}.</p>
     </section>
   `;
@@ -1897,6 +1903,7 @@ function renderOverview() {
   }
   const convRepsEl = $('convRepsInput');
   const convKgEl = $('convKgInput');
+  const convCmpEl = $('convCmpInput');
   const bindConvInput = (el, field, minVal, maxVal) => {
     if (!el) return;
     el.onchange = () => {
@@ -1906,6 +1913,7 @@ function renderOverview() {
   };
   bindConvInput(convRepsEl, 'reps', 1, 200);
   bindConvInput(convKgEl, 'addedKg', 0, 500);
+  bindConvInput(convCmpEl, 'compareKg', 0, 500);
   for (const pill of root.querySelectorAll('.ov-legend-pill')) {
     pill.onclick = () => {
       const targetId = pill.dataset.ovToggle;
