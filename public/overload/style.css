@@ -4954,3 +4954,93 @@ body.has-action-bar .rest-bar {
     font-size: 13.5px;
   }
 }
+
+/* ===== 휴식 시트: 우리 앱 색상(라이트 + hydro 블루)으로 통일 ===== */
+.rs-backdrop {
+  background: rgba(11, 31, 58, 0.38);
+}
+
+.rest-sheet {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 -12px 40px rgba(11, 31, 58, 0.2);
+}
+
+.rs-handle {
+  background: var(--border-strong, #d1d6db);
+}
+
+.rs-close {
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+
+.rs-chip {
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+
+.rs-chip.is-reco {
+  color: var(--blue-dark);
+}
+
+.rs-chip.is-active {
+  border-color: var(--blue);
+  color: var(--blue-dark);
+  background: var(--blue-soft);
+}
+
+.rs-input {
+  border: 1.5px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.rs-input:focus {
+  outline: 2px solid rgba(49, 130, 246, 0.5);
+}
+
+.rs-apply {
+  background: var(--blue);
+  color: #ffffff;
+}
+
+.rs-ring-bg {
+  stroke: var(--surface-subtle);
+}
+
+.rs-ring-fg {
+  stroke: var(--blue);
+}
+
+.rs-ring-fg.is-over {
+  stroke: var(--green);
+}
+
+.rs-ring-center span {
+  color: var(--text-muted);
+}
+
+.rs-adj button {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.rs-main {
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.rs-main.is-stop {
+  background: #ffeceb;
+  color: #d64545;
+}
+
+.rs-main.is-go {
+  background: var(--green);
+  color: #ffffff;
+}
+
+.rs-why {
+  color: var(--text-muted);
+}
