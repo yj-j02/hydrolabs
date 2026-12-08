@@ -74,43 +74,18 @@ export function BrandPhilosophy() {
             </h2>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-3xl border border-white/15 bg-white/6 p-4 backdrop-blur-md">
-            <div className="flex shrink-0 items-center -space-x-2">
-              <img
-                src="./logos/hydro_app_icon.svg?v=20261206-layered"
-                alt="hydro Labs"
-                className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
-              />
-              <img
-                src="./logos/thegeneral_app_icon.svg?v=20261207-star"
-                alt="THE GENERAL"
-                className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
-              />
-              <img
-                src="./logos/quant_app_icon.svg?v=20261206-layered"
-                alt="hydro Quant"
-                className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
-              />
-              <img
-                src="./logos/nagiclips_app_icon.svg?v=20261207-nagi"
-                alt="나기 클립 (Nagi Clips)"
-                className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
-              />
-              <img
-                src="./logos/overload_app_icon.svg"
-                alt="Overload"
-                className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
-              />
-              <img
-                src="./logos/flow_app_icon.svg?v=20261208-flow"
-                alt="flow"
-                className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-lg ring-2 ring-[#0B1F3A]"
-              />
-            </div>
+          <div className="flex items-center gap-4 rounded-3xl border border-white/15 bg-white/6 p-4 sm:pr-6 backdrop-blur-md">
+            <img
+              src="./logos/hydro_app_icon.svg?v=20261206-layered"
+              alt="hydro Two-Wave Identity"
+              className="h-14 w-14 shrink-0 rounded-2xl object-contain shadow-lg ring-1 ring-white/20"
+            />
             <div className="min-w-0">
-              <p className="text-[13px] font-bold text-[#60A5FA]">hydro BRAND FAMILY</p>
-              <p className="text-[15px] font-semibold text-white">Two-Wave Identity</p>
-              <p className="text-[12px] text-white/60">hydro labs · THE GENERAL · hydro Quant · Nagi Clips · Overload · flow</p>
+              <p className="text-[12px] font-bold tracking-wide text-[#60A5FA]">hydro BRAND FAMILY</p>
+              <p className="text-[15.5px] font-bold text-white">Two-Wave Identity</p>
+              <p className="mt-0.5 text-[12.5px] leading-snug text-white/65">
+                모든 hydro Labs 프로덕트를 하나의 흐름으로 잇는 두 줄기 물결 심볼
+              </p>
             </div>
           </div>
         </div>
