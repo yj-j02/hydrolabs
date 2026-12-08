@@ -1477,13 +1477,12 @@ function renderLoadConverterHtml(profile) {
             .join('')}
         </div>
         <div class="ov-conv-inputs">
-          <label><span>기준 반복(회)</span><input id="convRepsInput" type="number" min="1" max="200" value="${convState.reps}" inputmode="numeric"></label>
-          <label class="ov-conv-cmp"><span>맨몸과 비교할 추가 중량(kg)</span><input id="convCmpInput" type="number" min="0" max="500" step="0.5" value="${convState.compareKg}" inputmode="decimal"></label>
-          <label><span>기준 추가 중량(kg)</span><input id="convKgInput" type="number" min="0" max="500" step="0.5" value="${convState.addedKg}" inputmode="decimal"></label>
+          <label><span>맨몸 반복(회)</span><input id="convRepsInput" type="number" min="1" max="200" value="${convState.reps}" inputmode="numeric"></label>
+          <label><span>추가 중량(kg)</span><input id="convCmpInput" type="number" min="0" max="500" step="0.5" value="${convState.compareKg}" inputmode="decimal"></label>
         </div>
       </div>
       <div class="ov-conv-headline">
-        <span>실제 이동 하중 <b>${tml} kg</b> (${effBw}kg + ${Number(convState.addedKg) || 0}kg)</span>
+        <span>맨몸 이동 하중 <b>${tml} kg</b> (체중 ${bw}kg × ${Math.round(info.factor * 100)}%)</span>
         <span>추정 1RM <b>${est1RM} kg</b></span>
       </div>
       <div class="ov-conv-grid ov-conv-grid-two">
@@ -1902,7 +1901,6 @@ function renderOverview() {
     };
   }
   const convRepsEl = $('convRepsInput');
-  const convKgEl = $('convKgInput');
   const convCmpEl = $('convCmpInput');
   const bindConvInput = (el, field, minVal, maxVal) => {
     if (!el) return;
@@ -1912,7 +1910,6 @@ function renderOverview() {
     };
   };
   bindConvInput(convRepsEl, 'reps', 1, 200);
-  bindConvInput(convKgEl, 'addedKg', 0, 500);
   bindConvInput(convCmpEl, 'compareKg', 0, 500);
   for (const pill of root.querySelectorAll('.ov-legend-pill')) {
     pill.onclick = () => {
