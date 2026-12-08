@@ -102,6 +102,8 @@
           </div>
         </section>
 
+        <section class="card circuit-card" id="circuitCard" aria-label="서킷 기록"></section>
+
         <section class="card session-card">
           <div class="section-head">
             <div>
@@ -262,6 +264,31 @@
           <button type="button" id="cancelFooter" class="soft-btn">취소</button>
           <button type="submit" class="primary-btn">저장</button>
         </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="firstRunDialog" class="modal">
+    <form id="firstRunForm">
+      <div class="modal-head">
+        <div>
+          <p class="kicker">WELCOME</p>
+          <h2>내 운동을 직접 만들어 보세요</h2>
+        </div>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">기본 운동 없이 비어 있는 상태로 시작해요. 하는 운동 이름을 입력하고 추가해 주세요. 나중에 언제든 더 추가하거나 지울 수 있어요.</p>
+        <label class="field">
+          <span>운동 이름</span>
+          <input id="firstRunInput" type="text" maxlength="30" placeholder="예: 턱걸이 (Enter로 추가)" autocomplete="off">
+        </label>
+        <div id="firstRunSuggest" class="part-chips" role="group" aria-label="추천 운동"></div>
+        <div id="firstRunList" class="part-chips" role="list" aria-label="추가한 운동"></div>
+        <p role="status" class="notice" id="firstRunNotice"></p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="firstRunDefaults" class="soft-btn">기본 운동 4개로 시작</button>
+        <button type="submit" class="primary-btn" id="firstRunStart">시작하기</button>
       </div>
     </form>
   </dialog>
@@ -621,6 +648,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261208-memo1"></script>
+  <script type="module" src="app.js?v=20261208-circuit1"></script>
 </body>
 </html>

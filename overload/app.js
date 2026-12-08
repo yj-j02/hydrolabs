@@ -2583,6 +2583,7 @@ function renderExerciseTabs() {
 
 function render() {
   today = day();
+  maybeShowFirstRun();
   rollTimerIfNewDay();
   clearDeleteConfirmations();
   const ex = currentExercise();
@@ -2609,6 +2610,7 @@ function render() {
   $('todayBadge').hidden = viewMode === 'overview' || !saved;
   $('exerciseLayout').hidden = viewMode === 'overview';
   $('overviewSection').hidden = viewMode !== 'overview';
+  renderCircuit();
   $('heroPartBadge').textContent = ex.part;
   $('exercise').textContent = ex.name;
   $('deleteExHeroBtn').hidden = getExercises().length <= 1;
@@ -2906,6 +2908,305 @@ function changeSets(add) {
     document.querySelector('#sets .set-row:last-child input')?.focus();
   }
 }
+
+
+/* ==================== FIRST RUN (EMPTY START) ==================== */
+const FIRST_RUN_SUGGESTIONS = ['턱걸이', '푸쉬업', '딥스', '스쿼트', '벤치프레스', '데드리프트'];
+let firstRunNames = [];
+let firstRunDismissed = false;
+
+function hasAnyExerciseData() {
+  const shortKeys = cloud.name
+    ? Object.keys(records || {})
+    : Object.keys(localStorage)
+        .filter((k) => k.startsWith(prefix))
+        .map((k) => k.slice(prefix.length));
+  return shortKeys.some((k) => k === 'meta.exercises' || k.includes('.log.') || k.endsWith('.config') || k.startsWith('timer.'));
+}
+
+function renderFirstRun() {
+  $('firstRunSuggest').innerHTML = FIRST_RUN_SUGGESTIONS.filter((n) => !firstRunNames.includes(n))
+    .map((n) => `<button type="button" class="part-chip" data-fr-add="${escHtml(n)}">＋ ${escHtml(n)}</button>`)
+    .join('');
+  $('firstRunList').innerHTML = firstRunNames.length
+    ? firstRunNames
+        .map((n) => `<button type="button" class="part-chip" aria-pressed="true" data-fr-del="${escHtml(n)}" title="눌러서 빼기">${escHtml(n)} ✕</button>`)
+        .join('')
+    : '<span class="section-sub">아직 추가한 운동이 없어요.</span>';
+  $('firstRunStart').disabled = !firstRunNames.length;
+}
+
+function addFirstRunName(raw) {
+  const name = String(raw || '').trim().slice(0, 30);
+  if (!name) return;
+  if (firstRunNames.some((n) => n.toLowerCase() === name.toLowerCase())) {
+    showNotice('이미 추가한 운동이에요.', true, $('firstRunNotice'));
+    return;
+  }
+  if (firstRunNames.length >= 30) {
+    showNotice('운동은 최대 30개까지 만들 수 있어요.', true, $('firstRunNotice'));
+    return;
+  }
+  showNotice('', false, $('firstRunNotice'));
+  firstRunNames.push(name);
+  renderFirstRun();
+}
+
+function maybeShowFirstRun() {
+  const dlg = $('firstRunDialog');
+  if (!dlg || dlg.open || firstRunDismissed || !loaded) return;
+  if (hasAnyExerciseData()) return;
+  firstRunNames = [];
+  renderFirstRun();
+  dlg.showModal();
+  $('firstRunInput').focus();
+}
+
+$('firstRunDialog').oncancel = (event) => event.preventDefault();
+$('firstRunInput').onkeydown = (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    addFirstRunName($('firstRunInput').value);
+    $('firstRunInput').value = '';
+  }
+};
+$('firstRunDialog').addEventListener('click', (event) => {
+  const add = event.target.closest('[data-fr-add]');
+  const del = event.target.closest('[data-fr-del]');
+  if (add) addFirstRunName(add.dataset.frAdd);
+  else if (del) {
+    firstRunNames = firstRunNames.filter((n) => n !== del.dataset.frDel);
+    renderFirstRun();
+  }
+});
+$('firstRunDefaults').onclick = () => {
+  firstRunDismissed = true;
+  $('firstRunDialog').close();
+  render();
+};
+$('firstRunForm').onsubmit = async (event) => {
+  event.preventDefault();
+  const pending = $('firstRunInput').value.trim();
+  if (pending) {
+    addFirstRunName(pending);
+    $('firstRunInput').value = '';
+  }
+  if (!firstRunNames.length) {
+    showNotice('운동을 하나 이상 추가해 주세요.', true, $('firstRunNotice'));
+    return;
+  }
+  const items = [];
+  const configs = [];
+  for (const name of firstRunNames) {
+    const inferred = inferCustomExerciseProps(name);
+    const newId = 'ex_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + items.length;
+    items.push({ id: newId, name, part: inferred.part, base: 8, weighted: inferred.weighted });
+    configs.push({ fullKey: key('config', newId), value: { base: 8, count: 3, startKg: inferred.weighted ? 20 : 0, stepKg: 2.5 }, base: null });
+  }
+  const ok = await persistMany([{ fullKey: META_KEY, value: { items }, base: read(META_KEY) }, ...configs]);
+  if (!ok) {
+    showNotice('저장하지 못했어요. 잠시 후 다시 시도해 주세요.', true, $('firstRunNotice'));
+    return;
+  }
+  id = items[0].id;
+  localStorage.setItem(prefix + 'selected', id);
+  viewMode = 'exercise';
+  localStorage.setItem(prefix + 'view', 'exercise');
+  $('firstRunDialog').close();
+  render();
+  syncPresenceAndBoard();
+};
+
+/* ==================== CIRCUIT (BUNDLED SET) LOGGING ==================== */
+const circuitState = { members: null, touched: false, rounds: [[]], effort: '' };
+
+function circuitCandidates() {
+  return getExercises().filter((ex) => !ex.weighted);
+}
+
+function circuitMembers() {
+  const cands = circuitCandidates();
+  const ids = new Set(cands.map((ex) => ex.id));
+  if (!circuitState.members) {
+    const defaults = ['pull', 'push', 'dip', 'squat'].filter((i) => ids.has(i));
+    circuitState.members = defaults.length ? defaults : cands.slice(0, 4).map((ex) => ex.id);
+  }
+  circuitState.members = circuitState.members.filter((i) => ids.has(i));
+  if (!circuitState.members.length && !circuitState.touched) circuitState.members = cands.slice(0, 4).map((ex) => ex.id);
+  return cands.filter((ex) => circuitState.members.includes(ex.id));
+}
+
+function collectCircuitGroups(limit = 5) {
+  const groups = new Map();
+  for (const ex of getExercises()) {
+    for (const log of sessionsFor(ex.id)) {
+      if (!log?.circuit?.id) continue;
+      const g = groups.get(log.circuit.id) || { id: log.circuit.id, date: log.date, byEx: [] };
+      g.byEx.push({ ex, log });
+      groups.set(log.circuit.id, g);
+    }
+  }
+  return [...groups.values()].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, limit);
+}
+
+function renderCircuitHistory() {
+  const groups = collectCircuitGroups();
+  if (!groups.length) return '<p class="empty">아직 저장한 서킷 기록이 없어요.</p>';
+  return groups
+    .map((g) => {
+      const roundCount = Math.max(...g.byEx.map(({ log }) => Number(log.circuit.rounds) || 0));
+      const lines = [];
+      for (let i = 0; i < roundCount; i += 1) {
+        const parts = g.byEx.map(({ ex, log }) => `${escHtml(ex.name)} ${log.reps[(Number(log.circuit.start) || 0) + i] ?? 0}`);
+        lines.push(`<li><b>${i + 1}세트</b> ${parts.join(' · ')}</li>`);
+      }
+      return `
+        <div class="circuit-hist">
+          <strong>${escHtml(g.date.slice(5).replace('-', '/'))} · ${g.byEx.length}종목 × ${roundCount}세트</strong>
+          <ul>${lines.join('')}</ul>
+        </div>`;
+    })
+    .join('');
+}
+
+function renderCircuit() {
+  const root = $('circuitCard');
+  if (!root) return;
+  const cands = circuitCandidates();
+  const members = circuitMembers();
+  const rounds = circuitState.rounds;
+  root.innerHTML = `
+    <div class="section-head">
+      <div>
+        <h2>서킷 기록 · 묶음 세트</h2>
+        <p class="section-sub">종목을 묶어서 1세트로 입력해요. 저장하면 묶음 기록과 종목별 기록에 모두 들어가요.</p>
+      </div>
+    </div>
+    <div class="circuit-members" role="group" aria-label="묶을 종목">
+      ${cands
+        .map(
+          (ex) =>
+            `<button type="button" class="part-chip" data-cx-member="${escHtml(ex.id)}" aria-pressed="${circuitState.members.includes(ex.id)}">${escHtml(ex.name)}</button>`,
+        )
+        .join('')}
+    </div>
+    ${
+      members.length
+        ? `
+    <div class="circuit-grid" style="grid-template-columns: 56px repeat(${members.length}, minmax(0, 1fr));">
+      <span></span>${members.map((ex) => `<span class="circuit-head">${escHtml(ex.name)}</span>`).join('')}
+      ${rounds
+        .map(
+          (row, ri) =>
+            `<span class="circuit-rn">${ri + 1}세트</span>${members
+              .map(
+                (ex) =>
+                  `<input type="number" inputmode="numeric" min="0" max="999" data-cx-round="${ri}" data-cx-ex="${escHtml(ex.id)}" value="${row[ex.id] ?? ''}" aria-label="${ri + 1}세트 ${escHtml(ex.name)}">`,
+              )
+              .join('')}`,
+        )
+        .join('')}
+    </div>
+    <div class="set-tools">
+      <button type="button" class="soft-btn" data-cx-act="add">＋ 세트 추가</button>
+      <button type="button" class="soft-btn" data-cx-act="remove">− 마지막 세트 빼기</button>
+    </div>
+    <div class="effort-block">
+      <span class="effort-label">마지막 세트가 어땠나요?</span>
+      <div class="effort-choices" role="group" aria-label="서킷 마지막 세트 체감 난이도">
+        <button type="button" class="effort-btn" data-cx-effort="room" aria-pressed="${circuitState.effort === 'room'}"><strong>2회 이상 더 가능</strong><span>다음엔 반복 추가</span></button>
+        <button type="button" class="effort-btn" data-cx-effort="hard" aria-pressed="${circuitState.effort === 'hard'}"><strong>0–1회 더 가능</strong><span>현재 유지</span></button>
+      </div>
+    </div>
+    <div class="submit-row"><button type="button" class="primary-btn" data-cx-act="save">서킷 저장</button></div>`
+        : '<p class="empty">묶을 종목을 하나 이상 골라 주세요.</p>'
+    }
+    <p role="status" class="notice" id="circuitNotice"></p>
+    <div class="circuit-history"><h3>최근 서킷 기록</h3>${renderCircuitHistory()}</div>
+  `;
+}
+
+async function saveCircuit() {
+  const members = circuitMembers();
+  const noticeEl = $('circuitNotice');
+  const rows = circuitState.rounds.filter((row) => members.some((ex) => Number(row[ex.id]) > 0));
+  if (!members.length || !rows.length) {
+    showNotice('종목과 완료한 반복 수를 한 번 이상 입력해 주세요.', true, noticeEl);
+    return;
+  }
+  if (!['room', 'hard'].includes(circuitState.effort)) {
+    showNotice('마지막 세트 체감 난이도를 선택해 주세요.', true, noticeEl);
+    return;
+  }
+  const circuitId = 'c-' + today;
+  const entries = [];
+  for (const ex of members) {
+    const fullKey = key('log.' + today, ex.id);
+    const existing = read(fullKey);
+    const keepCount = existing?.circuit?.id === circuitId ? Number(existing.circuit.start) || 0 : existing?.reps?.length || 0;
+    const baseReps = (existing?.reps || []).slice(0, keepCount);
+    const baseGoal = (existing?.goal || []).slice(0, keepCount);
+    const newReps = rows.map((row) => Math.max(0, Math.min(999, Math.round(Number(row[ex.id]) || 0))));
+    if (baseReps.length + newReps.length > 100) {
+      showNotice('한 종목의 하루 세트는 최대 100개예요.', true, noticeEl);
+      return;
+    }
+    entries.push({
+      fullKey,
+      base: existing ?? null,
+      value: {
+        date: today,
+        reps: baseReps.concat(newReps),
+        kg: existing?.kg ?? 0,
+        effort: circuitState.effort,
+        goal: baseGoal.concat(newReps.map((n) => Math.max(1, n))),
+        targetKg: existing?.targetKg ?? 0,
+        circuit: { id: circuitId, members: members.map((m) => m.id), start: baseReps.length, rounds: rows.length },
+      },
+    });
+  }
+  if (!(await persistMany(entries))) return;
+  circuitState.rounds = [[]];
+  circuitState.effort = '';
+  render();
+  showNotice(`서킷 ${rows.length}세트를 저장했어요. 종목별 기록에도 반영됐어요.`, false, $('circuitNotice'));
+}
+
+$('circuitCard').addEventListener('click', (event) => {
+  const memberBtn = event.target.closest('[data-cx-member]');
+  const effortBtn = event.target.closest('[data-cx-effort]');
+  const actBtn = event.target.closest('[data-cx-act]');
+  if (memberBtn) {
+    const exId = memberBtn.dataset.cxMember;
+    const set = new Set(circuitState.members || []);
+    if (set.has(exId)) set.delete(exId);
+    else set.add(exId);
+    circuitState.members = [...set];
+    circuitState.touched = true;
+    renderCircuit();
+  } else if (effortBtn) {
+    circuitState.effort = effortBtn.dataset.cxEffort;
+    renderCircuit();
+  } else if (actBtn) {
+    const act = actBtn.dataset.cxAct;
+    if (act === 'add') {
+      circuitState.rounds.push({});
+      renderCircuit();
+    } else if (act === 'remove') {
+      if (circuitState.rounds.length > 1) circuitState.rounds.pop();
+      renderCircuit();
+    } else if (act === 'save') {
+      saveCircuit();
+    }
+  }
+});
+
+$('circuitCard').addEventListener('input', (event) => {
+  const input = event.target.closest('[data-cx-round]');
+  if (!input) return;
+  const row = circuitState.rounds[Number(input.dataset.cxRound)];
+  if (row) row[input.dataset.cxEx] = input.value;
+});
 
 $('addSet').onclick = () => changeSets(true);
 $('removeSet').onclick = () => changeSets(false);
