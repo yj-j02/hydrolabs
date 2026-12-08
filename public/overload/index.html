@@ -280,6 +280,21 @@
   </dialog>
 
   <div id="restBar" class="rest-bar" role="status" aria-live="polite" hidden></div>
+  <div id="restSheetBackdrop" class="rs-backdrop" hidden></div>
+  <section id="restSheet" class="rest-sheet" role="dialog" aria-label="휴식 타이머" hidden></section>
+  <div id="actionBar" class="action-bar" hidden>
+    <div class="ab-top">
+      <button type="button" id="abTimer" class="ab-timer" aria-label="운동 시간 · 일시정지/재개">
+        <span class="ab-dot"></span><strong id="abTime">00:00</strong><span id="abPause">▶</span>
+      </button>
+      <span class="ab-ex" id="abEx"></span>
+    </div>
+    <div class="ab-btns">
+      <button type="button" id="abRest" class="ab-rest">⏱ 휴식 타이머</button>
+      <button type="button" id="abDone" class="ab-done">세트 완료</button>
+    </div>
+  </div>
+
 
   <dialog id="firstRunDialog" class="modal">
     <form id="firstRunForm">
@@ -662,6 +677,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261208-ui8"></script>
+  <script type="module" src="app.js?v=20261208-ui9"></script>
 </body>
 </html>
