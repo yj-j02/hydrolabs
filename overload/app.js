@@ -2531,35 +2531,6 @@ function renderExerciseTabs() {
   const nav = $('exercises');
   nav.replaceChildren();
 
-  const ovBtn = document.createElement('button');
-  ovBtn.type = 'button';
-  ovBtn.id = 'overviewTabBtn';
-  ovBtn.className = 'exercise-tab is-overview';
-  ovBtn.setAttribute('aria-pressed', String(viewMode === 'overview'));
-  ovBtn.innerHTML =
-    '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="9" width="3" height="5.5" rx="1" fill="currentColor"/><rect x="6.5" y="5" width="3" height="9.5" rx="1" fill="currentColor"/><rect x="11.5" y="2" width="3" height="12.5" rx="1" fill="currentColor"/></svg>' +
-    '<span>내 전체 운동 기록</span>';
-  ovBtn.onclick = () => {
-    viewMode = 'overview';
-    localStorage.setItem(prefix + 'view', 'overview');
-    render();
-  };
-  nav.append(ovBtn);
-
-  const rankBtn = document.createElement('button');
-  rankBtn.type = 'button';
-  rankBtn.id = 'communityTabBtn';
-  rankBtn.className = 'exercise-tab is-overview';
-  rankBtn.setAttribute('aria-pressed', String(viewMode === 'community'));
-  rankBtn.innerHTML = '<span aria-hidden="true">🏆</span><span>실시간 · 랭킹</span>';
-  rankBtn.onclick = () => {
-    viewMode = 'community';
-    localStorage.setItem(prefix + 'view', 'community');
-    render();
-    liveBoard.fetchLeaderboard();
-  };
-  nav.append(rankBtn);
-
   for (const ex of visible) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -2651,6 +2622,9 @@ function render() {
   $('exerciseLayout').hidden = viewMode !== 'exercise';
   $('overviewSection').hidden = viewMode !== 'overview';
   $('communitySection').hidden = viewMode !== 'community';
+  syncTopNav();
+  $('partTabs').hidden = viewMode === 'community';
+  $('exercises').hidden = viewMode === 'community';
   renderCircuit();
   $('heroPartBadge').textContent = ex.part;
   $('exercise').textContent = ex.name;
@@ -2999,6 +2973,28 @@ function renderEmptyState() {
   $('pageTitle').textContent = '운동을 만들어 주세요';
   $('exercise').textContent = '';
   $('todayBadge').hidden = true;
+}
+
+function setViewMode(mode) {
+  if (mode === 'exercise' && shouldShowRoutineWelcome()) skipTodayRoutinePrompt();
+  viewMode = mode;
+  localStorage.setItem(prefix + 'view', mode);
+  render();
+  if (mode === 'community') liveBoard.fetchLeaderboard();
+}
+
+for (const btn of document.querySelectorAll('#topNav .topnav-btn')) {
+  btn.onclick = () => setViewMode(btn.dataset.view);
+}
+$('liveCountPill').onclick = (event) => {
+  event.preventDefault();
+  setViewMode('community');
+};
+
+function syncTopNav() {
+  for (const btn of document.querySelectorAll('#topNav .topnav-btn')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.view === viewMode));
+  }
 }
 
 /* ==================== FIRST RUN (EMPTY START) ==================== */
