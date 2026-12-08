@@ -3990,3 +3990,19 @@ dialog.modal::backdrop {
   flex-wrap: wrap;
   max-width: 100%;
 }
+
+.ov-conv-inputs label.ov-conv-cmp {
+  grid-column: 1 / -1;
+  order: 3;
+}
+
+.ov-conv-grid.ov-conv-grid-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ov-conv-diff {
+  margin: 10px 2px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--blue-dark);
+}
