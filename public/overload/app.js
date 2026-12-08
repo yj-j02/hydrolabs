@@ -493,6 +493,12 @@ async function flushTimerRecord(syncCloud = false) {
   const d = day();
   const sec = getTodayWorkoutSeconds();
   const payload = { date: d, seconds: sec };
+  // 흐르는 중에 저장하면 저장값(sec)에 이미 경과 시간이 포함돼 있으므로,
+  // 기준점을 지금으로 옮겨 두지 않으면 경과 시간이 한 번 더 더해져 시간이 계속 불어난다.
+  const liveRun = getTimerRun();
+  if (liveRun.running && liveRun.date === d) {
+    saveTimerRun({ ...liveRun, baseSeconds: sec, startedAt: Date.now() });
+  }
   if (!cloud.name) {
     write(timerKey(d), payload);
   } else if (syncCloud && loaded && !busy) {
