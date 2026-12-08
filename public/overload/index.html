@@ -48,6 +48,38 @@
 
     <section id="overviewSection" class="overview-section" hidden></section>
 
+    <section id="communitySection" class="community-section" hidden>
+        <section class="card community-card" id="community">
+          <div class="section-head">
+            <div>
+              <p class="kicker">LIVE &amp; RANKING</p>
+              <h2>실시간 운동 · 랭킹</h2>
+            </div>
+            <button type="button" id="editNicknameBtn" class="soft-btn">닉네임 설정</button>
+          </div>
+
+          <div class="live-block">
+            <div class="subhead-row">
+              <span class="subhead-label">지금 운동 중인 사람</span>
+              <span class="subhead-count" id="liveActiveBadge">0명</span>
+            </div>
+            <div id="liveUsersList" class="live-users-list"></div>
+          </div>
+
+          <div class="rank-block">
+            <div class="subhead-row">
+              <span class="subhead-label">운동시간 랭킹</span>
+              <div class="rank-mode-tabs" role="group" aria-label="랭킹 기준 선택">
+                <button type="button" class="rank-mode-btn" data-mode="total" aria-pressed="true">누적</button>
+                <button type="button" class="rank-mode-btn" data-mode="today" aria-pressed="false">오늘</button>
+              </div>
+            </div>
+            <div id="rankingList" class="ranking-list"></div>
+            <p class="rank-footnote" id="rankingStatusNote"></p>
+          </div>
+        </section>
+    </section>
+
     <div id="exerciseLayout" class="layout">
       <div class="primary-col">
         <section id="routineBar" class="card routine-bar" aria-label="오늘 운동 순서" hidden></section>
@@ -148,36 +180,6 @@
       </div>
 
       <aside class="side-col">
-        <section class="card community-card" id="community">
-          <div class="section-head">
-            <div>
-              <p class="kicker">LIVE &amp; RANKING</p>
-              <h2>실시간 운동 · 랭킹</h2>
-            </div>
-            <button type="button" id="editNicknameBtn" class="soft-btn">닉네임 설정</button>
-          </div>
-
-          <div class="live-block">
-            <div class="subhead-row">
-              <span class="subhead-label">지금 운동 중인 사람</span>
-              <span class="subhead-count" id="liveActiveBadge">0명</span>
-            </div>
-            <div id="liveUsersList" class="live-users-list"></div>
-          </div>
-
-          <div class="rank-block">
-            <div class="subhead-row">
-              <span class="subhead-label">운동시간 랭킹</span>
-              <div class="rank-mode-tabs" role="group" aria-label="랭킹 기준 선택">
-                <button type="button" class="rank-mode-btn" data-mode="total" aria-pressed="true">누적</button>
-                <button type="button" class="rank-mode-btn" data-mode="today" aria-pressed="false">오늘</button>
-              </div>
-            </div>
-            <div id="rankingList" class="ranking-list"></div>
-            <p class="rank-footnote" id="rankingStatusNote"></p>
-          </div>
-        </section>
-
         <section class="card trend-card">
           <div class="section-head">
             <div>
@@ -311,6 +313,7 @@
           <span>부위 묶음 (직접 입력 가능)</span>
           <input id="newExPart" type="text" maxlength="16" placeholder="예: 등, 가슴, 어깨, 하체, 팔">
           <div id="newPartChips" class="part-chips" role="group" aria-label="추천 부위 선택"></div>
+          <p class="notice" id="newExPartHint" role="status"></p>
         </div>
         <div class="effort-block">
           <span class="effort-label">기록 방식</span>
@@ -648,6 +651,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261208-del1"></script>
+  <script type="module" src="app.js?v=20261208-ui2"></script>
 </body>
 </html>

@@ -4071,3 +4071,30 @@ dialog.modal::backdrop {
   margin: 6px 0 0;
   padding-left: 16px;
 }
+
+.circuit-collapsed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.circuit-collapsed strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.circuit-collapsed .section-sub {
+  margin: 2px 0 0;
+}
+
+.circuit-card.is-collapsed {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.community-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}

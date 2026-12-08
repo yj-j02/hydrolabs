@@ -57,7 +57,8 @@ let showAllHistory = false;
 let editingLog = null;
 let confirmTimer = null;
 let rankMode = 'total'; // 'total' | 'today'
-let viewMode = localStorage.getItem(prefix + 'view') === 'overview' ? 'overview' : 'exercise';
+const savedView = localStorage.getItem(prefix + 'view');
+let viewMode = savedView === 'overview' || savedView === 'community' ? savedView : 'exercise';
 let activePart = localStorage.getItem(prefix + 'part') || 'ALL';
 let ovMetric = 'growth'; // 'growth' | 'reps' | 'bars'
 let ovGranularity = 'day'; // 'day' | 'month' | 'year'
@@ -2139,16 +2140,36 @@ function switchToExerciseId(targetId, { scroll = false } = {}) {
   if (scroll) scrollToWorkoutTop();
 }
 
+
+/* ==================== EXERCISE -> BODY PART CLASSIFIER ==================== */
+const PART_RULES = [
+  ['어깨', /(파이크|핸드스탠드|pike|handstand)/],
+  ['팔', /(다이아몬드|diamond|클로즈그립|closegrip|벤치딥|benchdip|오버헤드익스텐션|overheadextension|overheadtricep)/],
+  ['코어', /(레그레이즈|legraise|니레이즈|kneeraise|토투바|toestobar|toestobar|행잉|hanging|플랭크|plank|크런치|crunch|싯업|situp|윗몸|복근|코어|core|abwheel|abroller|에이비|롤아웃|rolloutt?|러시안트위스트|russiantwist|트위스트|데드버그|deadbug|버드독|birddog|할로우|hollow|브이업|vup|팔로프|pallof|우드찹|woodchop|바이시클|bicycle|마운틴클라이머|mountainclimber|드래곤플래그|dragonflag|엘싯|lsit|사이드플랭크|스티프업|dragonflag)/],
+  ['전신', /(버피|burpee|케틀벨스윙|kettlebellswing|kbswing|스윙|클린|clean|스내치|snatch|쓰러스터|thruster|저크|jerk|파머스|farmer|점핑잭|jumpingjack|로잉머신|rowingmachine|에르고|ergo|러닝|running|jogging|조깅|달리기|사이클|cycle|자전거|수영|swim|줄넘기|jumprope|박스점프|boxjump|슬램볼|slamball|배틀로프|battlerope|크로스핏|crossfit|머슬업|muscleup|터키쉬|turkish|베어크롤|bearcrawl|인치웜|inchworm|스키어그|skierg|스텝밀|트레드밀|treadmill|일립티컬|elliptical|걷기|walking|등산|hiking)/],
+  ['등', /(백익스텐션|backextension|하이퍼익스텐션|hyperextension|리버스하이퍼|reversehyper)/],
+  ['하체', /(레그프레스|legpress|레그컬|legcurl|레그익스텐션|legextension|스쿼트|squat|런지|lunge|스텝업|stepup|카프|calf|종아리|힙쓰러스트|hipthrust|글루트|glute|브릿지|bridge|굿모닝|goodmorning|루마니안|romanian|rdl|스티프레그|stiffleg|스티프|햄스트링|hamstring|대퇴|quad|어브덕션|어덕션|abduct|adduct|하체|레그|leg|노르딕|nordic|ghr|피스톨|pistol|불가리안|bulgarian|고블릿|goblet|힙힌지|hiphinge|시시|sissy|힙|hip|엉덩이|둔근)/],
+  ['팔', /(바이셉|이두|bicep|트라이셉|삼두|tricep|해머컬|프리처|preacher|컬|curl|푸시다운|푸쉬다운|pushdown|스컬크러셔|skullcrusher|skullcrush|라잉트라이|프렌치|french|킥백|kickback|리스트|wrist|전완|forearm|그립|grip)/],
+  ['어깨', /(숄더|shoulder|오버헤드|overhead|ohp|밀리터리|military|아놀드|arnold|레터럴|lateral|사레레|프론트레이즈|frontraise|리어델트|reardelt|후면|페이스풀|facepull|업라이트|upright|어깨|델트|delt|리버스플라이|reversefly|리버스펙덱|reversepec|랜드마인|landmine|푸시프레스|pushpress|y레이즈|yraise|월슬라이드|wallslide)/],
+  ['등', /(턱걸이|풀업|pullup|친업|chinup|치닝|랫풀|latpull|풀다운|pulldown|로우|barbellrow|dumbbellrow|cablerow|seatedrow|bentoverrow|pendlay|machinerow|tbarrow|invertedrow|singlearmrow|chestsupportedrow|row$|데드리프트|deadlift|데드|슈러그|shrug|승모|광배|티바|tbar|인버티드|inverted|스트레이트암|straightarm|랙풀|rackpull|슈퍼맨|superman|벤트오버|bentover|등)/],
+  ['가슴', /(벤치|bench|프레스|press|체스트|chest|푸쉬업|푸시업|pushup|팔굽|플라이|fly|펙덱|pecdeck|크로스오버|crossover|딥스|딥|dip|인클라인|incline|디클라인|decline|가슴|풀오버|pullover|스페토|svend|플로어프레스|floorpress)/],
+];
+
+function classifyExercisePart(rawName) {
+  const norm = String(rawName || '')
+    .toLowerCase()
+    .replace(/[\s\-_.·()\[\]/]+/g, '');
+  if (!norm) return null;
+  for (const [part, re] of PART_RULES) {
+    if (re.test(norm)) return part;
+  }
+  return null;
+}
+
 function inferCustomExerciseProps(rawName) {
   const s = String(rawName || '').trim();
   const compact = s.toLowerCase().replace(/\s+/g, '');
-  let part = '전신';
-  if (/(벤치|체스트|플라이|푸쉬업|푸시업|팔굽|딥스|딥\b|펙덱)/.test(compact)) part = '가슴';
-  else if (/(턱걸이|풀업|친업|로우|랫풀|풀다운|데드|백익스텐|슈러그|등)/.test(compact)) part = '등';
-  else if (/(스쿼트|레그|런지|카프|힙쓰러스트|스티프|햄스트링|대퇴|하체)/.test(compact)) part = '하체';
-  else if (/(밀리터리|오버헤드|숄더|레터럴|사레레|후면|페이스풀|어깨)/.test(compact)) part = '어깨';
-  else if (/(컬|트라이셉|푸시다운|이두|삼두|해머|전완|팔)/.test(compact)) part = '팔';
-  else if (/(크런치|레그레이즈|플랭크|행잉|복근|ab\b|코어)/.test(compact)) part = '코어';
+  const part = classifyExercisePart(s) || '전신';
 
   const isBodyPush = /(푸쉬업|푸시업|팔굽)/.test(compact) && !/(중량|원판|플레이트|조끼|벨트)/.test(compact);
   const weighted =
@@ -2347,7 +2368,7 @@ function renderRoutineControls() {
   }
 
   if (openBtn) {
-    openBtn.hidden = viewMode === 'overview' || showWelcome;
+    openBtn.hidden = viewMode !== 'exercise' || showWelcome;
     if (!rIds.length) {
       openBtn.textContent = '🎯 오늘 순서 정하기';
       openBtn.classList.remove('is-active');
@@ -2362,7 +2383,7 @@ function renderRoutineControls() {
   }
 
   if (!bar || !footerNav) return;
-  if (!rIds.length || viewMode === 'overview') {
+  if (!rIds.length || viewMode !== 'exercise') {
     bar.hidden = true;
     bar.replaceChildren();
     footerNav.hidden = true;
@@ -2525,6 +2546,20 @@ function renderExerciseTabs() {
   };
   nav.append(ovBtn);
 
+  const rankBtn = document.createElement('button');
+  rankBtn.type = 'button';
+  rankBtn.id = 'communityTabBtn';
+  rankBtn.className = 'exercise-tab is-overview';
+  rankBtn.setAttribute('aria-pressed', String(viewMode === 'community'));
+  rankBtn.innerHTML = '<span aria-hidden="true">🏆</span><span>실시간 · 랭킹</span>';
+  rankBtn.onclick = () => {
+    viewMode = 'community';
+    localStorage.setItem(prefix + 'view', 'community');
+    render();
+    liveBoard.fetchLeaderboard();
+  };
+  nav.append(rankBtn);
+
   for (const ex of visible) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -2609,11 +2644,13 @@ function render() {
       day: 'numeric',
       weekday: 'long',
       ...(cloud.name ? { timeZone: 'Asia/Seoul' } : {}),
-    }) + (viewMode === 'overview' ? ' · OVERVIEW' : ' · TODAY');
-  $('pageTitle').textContent = viewMode === 'overview' ? '내 전체 운동 기록' : '오늘의 트레이닝';
-  $('todayBadge').hidden = viewMode === 'overview' || !saved;
-  $('exerciseLayout').hidden = viewMode === 'overview';
+    }) + (viewMode === 'overview' ? ' · OVERVIEW' : viewMode === 'community' ? ' · LIVE' : ' · TODAY');
+  $('pageTitle').textContent =
+    viewMode === 'overview' ? '내 전체 운동 기록' : viewMode === 'community' ? '실시간 운동 · 랭킹' : '오늘의 트레이닝';
+  $('todayBadge').hidden = viewMode !== 'exercise' || !saved;
+  $('exerciseLayout').hidden = viewMode !== 'exercise';
   $('overviewSection').hidden = viewMode !== 'overview';
+  $('communitySection').hidden = viewMode !== 'community';
   renderCircuit();
   $('heroPartBadge').textContent = ex.part;
   $('exercise').textContent = ex.name;
@@ -2677,7 +2714,7 @@ function render() {
   renderRoutineControls();
   renderTimerControls();
   if (viewMode === 'overview') renderOverview();
-  else drawProgress(logs);
+  else if (viewMode === 'exercise') drawProgress(logs);
   renderCommunity();
 }
 
@@ -2752,10 +2789,41 @@ function openConfigModal(focusTarget = false) {
   }
 }
 
+let newExPartManual = false;
+
+function autoClassifyNewExercise() {
+  const name = $('newExName').value.trim();
+  const hint = $('newExPartHint');
+  if (!name) {
+    showNotice('', false, hint);
+    return;
+  }
+  const part = classifyExercisePart(name);
+  if (newExPartManual) return;
+  if (part) {
+    $('newExPart').value = part;
+    syncPartChips('newExPart', 'newPartChips');
+    showNotice(`'${name}'은(는) ${part}(으)로 자동 분류했어요. 다르면 아래에서 바꿔 주세요.`, false, hint);
+  } else {
+    showNotice('이름으로는 부위를 판단하기 어려워요. 아래에서 직접 골라 주세요.', false, hint);
+  }
+}
+
 function openAddExerciseModal() {
   clearDeleteConfirmations();
   $('newExName').value = '';
   setupPartPicker('newExPart', 'newPartChips', activePart !== 'ALL' ? activePart : '등');
+  newExPartManual = false;
+  showNotice('', false, $('newExPartHint'));
+  const partInput = $('newExPart');
+  const basePartInput = partInput.oninput;
+  partInput.oninput = () => {
+    newExPartManual = true;
+    basePartInput();
+  };
+  $('newPartChips').onclick = () => {
+    newExPartManual = true;
+  };
   syncWeightedTypeUI('newExWeighted', 'newExTypeChoices', 'newWeightConfig', false);
   $('newBase').value = '8';
   $('newCount').value = '3';
@@ -2919,7 +2987,7 @@ function setEmptyStateVisible(empty) {
   const tabs = $('partTabs');
   if (tabs) tabs.hidden = empty;
   if (empty) {
-    for (const el of ['exerciseLayout', 'overviewSection', 'routineBar']) {
+    for (const el of ['exerciseLayout', 'overviewSection', 'communitySection', 'routineBar']) {
       const node = $(el);
       if (node) node.hidden = true;
     }
@@ -3047,7 +3115,7 @@ $('firstRunForm').onsubmit = async (event) => {
 };
 
 /* ==================== CIRCUIT (BUNDLED SET) LOGGING ==================== */
-const circuitState = { members: null, touched: false, rounds: [[]], effort: '' };
+const circuitState = { open: false, members: null, touched: false, rounds: [[]], effort: '' };
 
 function circuitCandidates() {
   return getExercises().filter((ex) => !ex.weighted);
@@ -3101,6 +3169,19 @@ function renderCircuitHistory() {
 function renderCircuit() {
   const root = $('circuitCard');
   if (!root) return;
+  if (!circuitState.open) {
+    root.classList.add('is-collapsed');
+    root.innerHTML = `
+      <div class="circuit-collapsed">
+        <div>
+          <strong>묶음 세트(서킷)로 하시나요?</strong>
+          <p class="section-sub">여러 종목을 묶어서 1세트로 입력할 수 있어요. 기본은 아래 단일 세트 기록이에요.</p>
+        </div>
+        <button type="button" class="soft-btn" data-cx-act="open">묶음 세트로 기록</button>
+      </div>`;
+    return;
+  }
+  root.classList.remove('is-collapsed');
   const cands = circuitCandidates();
   const members = circuitMembers();
   const rounds = circuitState.rounds;
@@ -3110,6 +3191,7 @@ function renderCircuit() {
         <h2>서킷 기록 · 묶음 세트</h2>
         <p class="section-sub">종목을 묶어서 1세트로 입력해요. 저장하면 묶음 기록과 종목별 기록에 모두 들어가요.</p>
       </div>
+      <button type="button" class="soft-btn" data-cx-act="close">단일 세트로 돌아가기</button>
     </div>
     <div class="circuit-members" role="group" aria-label="묶을 종목">
       ${cands
@@ -3218,7 +3300,10 @@ $('circuitCard').addEventListener('click', (event) => {
     renderCircuit();
   } else if (actBtn) {
     const act = actBtn.dataset.cxAct;
-    if (act === 'add') {
+    if (act === 'open' || act === 'close') {
+      circuitState.open = act === 'open';
+      renderCircuit();
+    } else if (act === 'add') {
       circuitState.rounds.push({});
       renderCircuit();
     } else if (act === 'remove') {
@@ -3630,6 +3715,7 @@ $('deleteExercise').onclick = () => {
 
 // Add Custom Exercise Modal
 $('addExerciseDialog').oncancel = clearDeleteConfirmations;
+$('newExName').oninput = autoClassifyNewExercise;
 $('closeAddEx').onclick = () => $('addExerciseDialog').close();
 $('cancelAddEx').onclick = () => $('addExerciseDialog').close();
 
@@ -3902,26 +3988,7 @@ function findMatchingExercise(rawName, list) {
 }
 
 function guessBodyPart(name) {
-  const s = normalizeExKey(name);
-  if (/(벤치|푸쉬|푸시|체스트|딥스|플라이|인클라인|디클라인|팔굽|chest|bench|press)/.test(s) && !/(숄더|밀리|오버헤드|레그|shoulder|leg)/.test(s)) {
-    return '가슴';
-  }
-  if (/(풀업|턱걸이|로우|랫풀|데드|친업|티바|백익스|pullup|chinup|row|deadlift|lat)/.test(s)) {
-    return '등';
-  }
-  if (/(스쿼트|런지|레그|카프|햄스트링|힙|불가리안|스티프|squat|lunge|leg|calf)/.test(s)) {
-    return '하체';
-  }
-  if (/(밀리터리|밀프|오버헤드|숄더|레터럴|사레레|후면|페이스풀|어깨|shoulder|ohp|lateral)/.test(s)) {
-    return '어깨';
-  }
-  if (/(컬|이두|삼두|트라이셉|바이셉|해머|프렌치|푸시다운|푸쉬다운|팔|curl|tricep|bicep)/.test(s)) {
-    return '팔';
-  }
-  if (/(플랭크|크런치|레그레이즈|복근|코어|행잉|윗몸|ab|core|plank)/.test(s)) {
-    return '코어';
-  }
-  return '전신';
+  return classifyExercisePart(name) || '전신';
 }
 
 function parseSetsAndReps(payloadText) {
