@@ -3660,6 +3660,7 @@ function parseWorkoutMemo(rawText) {
   const existingList = getExercises();
   const lines = String(rawText || '').split(/\r?\n/);
   let currentDate = day();
+  let currentExercise = '';
   const rawEntries = [];
   const skipped = [];
 
@@ -3677,6 +3678,12 @@ function parseWorkoutMemo(rawText) {
       currentDate = parsedDate;
       line = rest;
       if (!line) continue; // Date-only header line
+    }
+
+    // Exercise-only header line (no digits): applies to the following date/rep lines
+    if (!parsedDate && !/\d/.test(line) && line.length <= 30) {
+      currentExercise = line.replace(/[:\-|]+$/, '').trim();
+      continue;
     }
 
     // Strip trailing comment after '#'
@@ -3709,6 +3716,14 @@ function parseWorkoutMemo(rawText) {
     if (/(?:맨몸|자중|\bbw\b)/i.test(line)) {
       hasWeightToken = hasWeightToken || false;
       line = line.replace(/(?:맨몸|자중|\bbw\b)/gi, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    // Allow [5,3,3,2] style brackets and commas
+    line = line.replace(/[\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+
+    // Reps-only line: borrow the exercise name from the last header
+    if (currentExercise && /^[\d\s,·/|x×*~\-:]+$/.test(line)) {
+      line = currentExercise + ' ' + line;
     }
 
     // Split exercise name from numeric rep/set payload (supports 세트/셋/set/sets/회/개/번/rep/reps + x/*)
