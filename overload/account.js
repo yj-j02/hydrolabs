@@ -49,6 +49,7 @@ export function validRecord(key, r) {
     integer(r.reps.length, 1, 100) &&
     r.reps.length === r.goal.length &&
     r.reps.every((n) => integer(n, 0, 999)) &&
+    (r.kgs === undefined || (Array.isArray(r.kgs) && r.kgs.length === r.reps.length && r.kgs.every((k) => weight(k)))) &&
     r.goal.every((n) => integer(n, 1, 100))
   );
 }
