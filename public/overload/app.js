@@ -110,24 +110,34 @@ function bwFactorForExercise(nameOrKind) {
   return 1.0; // Pull-ups, Dips, Squats = 100% BW
 }
 
+function oneRmMultiplier(reps) {
+  const r = Math.max(1, reps);
+  const epley = 1 + r / 30;
+  const brzycki = r < 36 ? 36 / (37 - r) : epley;
+  if (r <= 12) return (epley + brzycki) / 2;
+  const at12 = (1 + 12 / 30 + 36 / 25) / 2;
+  return at12 + (r - 12) / 34;
+}
+
 function estimateCalisthenics1RM(totalLoad, reps) {
   const r = Number(reps) || 0;
   if (totalLoad <= 0 || r <= 0) return 0;
   if (r === 1) return totalLoad;
-  const rCapped = Math.min(r, 25);
-  const epley = totalLoad * (1 + rCapped / 30);
-  const brzycki = rCapped < 36 ? totalLoad * (36 / (37 - rCapped)) : epley;
-  // Blend Epley & Brzycki per calisthenics prediction guidance; damp slightly past 12 reps
-  if (rCapped <= 12) return (epley + brzycki) / 2;
-  return totalLoad * (1 + rCapped / 34);
+  return totalLoad * oneRmMultiplier(Math.min(r, 25));
 }
 
 function estimateRepsForLoad(target1RM, targetLoad) {
   if (target1RM <= 0 || targetLoad <= 0) return 0;
   if (targetLoad >= target1RM) return targetLoad <= target1RM * 1.02 ? 1 : 0;
-  const rEpley = 30 * (target1RM / targetLoad - 1);
-  const rBrzycki = 37 - 36 * (targetLoad / target1RM);
-  return Math.max(1, Math.round(((rEpley + rBrzycki) / 2) * 10) / 10);
+  const ratio = target1RM / targetLoad;
+  let lo = 1;
+  let hi = 100;
+  for (let i = 0; i < 50; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (oneRmMultiplier(mid) < ratio) lo = mid;
+    else hi = mid;
+  }
+  return Math.max(1, Math.round(((lo + hi) / 2) * 10) / 10);
 }
 
 function findPairedExercise(ex, list = getExercises()) {
@@ -1421,11 +1431,12 @@ function renderLoadConverterHtml(profile) {
   const info = kindFactorMap[convState.kind] || kindFactorMap.pull;
   const effBw = Math.round(bw * info.factor * 10) / 10;
   const tml = Math.round((effBw + (Number(convState.addedKg) || 0)) * 10) / 10;
-  const est1RM = Math.round(estimateCalisthenics1RM(tml, convState.reps) * 10) / 10;
+  const rawEst1RM = estimateCalisthenics1RM(tml, convState.reps);
+  const est1RM = Math.round(rawEst1RM * 10) / 10;
   const eqSteps = [0, 2.5, 5, 7.5, 10, 15];
   const eqRows = eqSteps.map((addKg) => {
     const load = effBw + addKg;
-    const eqReps = estimateRepsForLoad(est1RM, load);
+    const eqReps = estimateRepsForLoad(rawEst1RM, load);
     return {
       addKg,
       load: Math.round(load * 10) / 10,
