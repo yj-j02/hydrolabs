@@ -32,6 +32,7 @@
     <nav class="topnav" id="topNav" aria-label="화면 전환">
       <button type="button" class="topnav-btn" data-view="exercise">오늘 운동</button>
       <button type="button" class="topnav-btn" data-view="overview">내 전체 운동 기록</button>
+      <button type="button" id="topImportBtn" class="topnav-mini" title="이전 운동 기록 가져오기" aria-label="이전 운동 기록 가져오기">📋 가져오기</button>
       <button type="button" class="topnav-btn" data-view="community">🏆 실시간 · 랭킹</button>
     </nav>
   </header>
@@ -566,7 +567,7 @@
         </div>
         <label class="field">
           <span>운동 메모 붙여넣기</span>
-          <textarea id="memoInput" class="memo-textarea" rows="6" placeholder="예시:&#10;12/1&#10;턱걸이 5 5 4 4 여유&#10;벤치프레스 60kg 8x3&#10;&#10;2026.12.03&#10;중량 풀업 +10kg 5 5 5&#10;스쿼트 15 15 12 빠듯"></textarea>
+          <textarea id="memoInput" class="memo-textarea" rows="6" placeholder="예시:&#10;12/1&#10;턱걸이&#10;3 3 3 3 *4&#10;휴식시간 1분씩&#10;벤치프레스 60kg 8 8 70kg 6 6 여유&#10;&#10;어제&#10;푸쉬업 20 15 10, 딥스 8x3 휴식 90초"></textarea>
         </label>
         <div class="memo-options">
           <label class="memo-check">
@@ -720,6 +721,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261208-ui19"></script>
+  <script type="module" src="app.js?v=20261208-ui20"></script>
 </body>
 </html>

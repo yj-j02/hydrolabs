@@ -1078,7 +1078,7 @@ function drawProgress(logs) {
                     ${r.effort === 'room' ? '여유 2+' : '빠듯 0–1'}
                   </span>
                 </div>
-                <p class="history-sub">${weighted ? fmtKgs(r) : '맨몸'} · ${r.reps.length}세트</p>
+                <p class="history-sub">${weighted ? fmtKgs(r) : '맨몸'} · ${r.reps.length}세트${r.restSec ? ' · 휴식 ' + fmtRest(r.restSec) : ''}</p>
               </div>
               <div class="history-reps">
                 <strong>${r.reps.join(' · ')}회</strong>
@@ -3204,6 +3204,7 @@ $('wpReorder').addEventListener('click', openRoutineModal);
 $('wpAdd').addEventListener('click', openAddExerciseModal);
 $('wpManage').addEventListener('click', openManageExercisesModal);
 $('wpImport').addEventListener('click', openImportMemoModal);
+$('topImportBtn').addEventListener('click', openImportMemoModal);
 $('wpCircuit').addEventListener('click', () => {
   if (!circuitState.open) $('circuitCard').querySelector('[data-cx-act="open"]')?.click();
   $('circuitCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4810,6 +4811,29 @@ const EXERCISE_ALIASES = {
   스쿼: ['스쿼트'],
   맨몸스쿼트: ['스쿼트'],
   squat: ['스쿼트'],
+  턱걸: ['턱걸이'],
+  pullups: ['턱걸이'],
+  풀업스: ['턱걸이'],
+  푸시업스: ['푸쉬업'],
+  푸쉬업스: ['푸쉬업'],
+  pushups: ['푸쉬업'],
+  벤치: ['벤치프레스'],
+  벤프: ['벤치프레스'],
+  bench: ['벤치프레스'],
+  benchpress: ['벤치프레스'],
+  바벨벤치프레스: ['벤치프레스'],
+  데드: ['데드리프트'],
+  데드리프: ['데드리프트'],
+  deadlift: ['데드리프트'],
+  오버헤드프레스: ['숄더프레스'],
+  ohp: ['숄더프레스', '오버헤드프레스'],
+  밀프: ['숄더프레스', '밀리터리프레스'],
+  랫풀: ['랫풀다운'],
+  lat풀다운: ['랫풀다운'],
+  latpulldown: ['랫풀다운'],
+  바벨로우: ['바벨 로우'],
+  백스쿼트: ['스쿼트'],
+  레그프: ['레그프레스'],
   중량턱걸이: ['중량 풀업'],
   웨이티드풀업: ['중량 풀업'],
   weightedpullup: ['중량 풀업'],
@@ -4829,6 +4853,14 @@ function findMatchingExercise(rawName, list) {
       if (hit) return hit;
     }
   }
+  // 이름 일부만 적은 경우: 기존 종목 중 딱 하나만 포함 관계일 때 연결 ("벤치" ↔ "벤치프레스")
+  if (norm.length >= 2) {
+    const hits = list.filter((ex) => {
+      const k = normalizeExKey(ex.name);
+      return k.includes(norm) || (k.length >= 2 && norm.includes(k));
+    });
+    if (hits.length === 1) return hits[0];
+  }
   return null;
 }
 
@@ -4836,176 +4868,428 @@ function guessBodyPart(name) {
   return classifyExercisePart(name) || '전신';
 }
 
+/* ---------- 메모 파서: 숫자(세트·횟수) 해석 ----------
+   지원: 3 3 3 3 / 3,3,3 / 3-3-3 / 8x3 / 3x12 / 8회 3세트 / 3세트 8회 / 5회씩 4세트 / 1세트 8 2세트 7 /
+         3 3 3 3 *4 (뒤에 붙은 곱) / 5+3 (휴식-일시정지 세트 합산) / 8~10 (범위는 평균) */
 function parseSetsAndReps(payloadText) {
-  let s = payloadText.trim();
-  if (!s) return [];
+  let s = String(payloadText || '').toLowerCase();
+  let note = '';
+  s = s.replace(/[(){}\[\]]/g, ' ').replace(/(?:씩|각각|각|정도|쯤|약|총)/g, ' ');
+  s = s.replace(/\d+(?:\s*\+\s*\d+)+/g, (m) => String(m.split('+').reduce((a, b) => a + (Number(b) || 0), 0)));
+  s = s.replace(/(\d+)\s*(?:회|개|번)?\s*[~～]\s*(\d+)/g, (_, a, b) => String(Math.round((Number(a) + Number(b)) / 2)));
+  s = s.replace(/^[\s@x×*:,\-]+/, '').replace(/\s+/g, ' ').trim();
+  if (!s) return { reps: [], note };
 
-  // Strip labeled set prefixes like "1세트 8 2세트 7" or "1set: 10"
-  s = s.replace(/\d+\s*(?:세트|셋|set)\s*[:\-]?\s*(?=\d)/gi, ' ');
+  const numsOf = (txt) => (txt.match(/\d+/g) || []).map(Number);
+  const clampSet = (n) => Math.max(1, Math.min(30, n));
+  const clampRep = (n) => Math.max(1, Math.min(999, n));
 
-  // Expand explicit reps x sets: "8회 x 3세트", "12회 3세트", "12개 3셋", "10 x 4set"
-  s = s.replace(/(\d+)\s*(?:회|개|reps?)\s*[x×*]?\s*(\d+)\s*(?:세트|셋|sets?)/gi, (_, r, sets) => {
-    const repVal = Math.max(1, Math.min(999, Number(r)));
-    const setCnt = Math.max(1, Math.min(30, Number(sets)));
-    return Array(setCnt).fill(repVal).join(' ') + ' ';
-  });
-  s = s.replace(/(\d+)\s*[x×*]\s*(\d+)\s*(?:세트|셋|sets?)/gi, (_, r, sets) => {
-    const repVal = Math.max(1, Math.min(999, Number(r)));
-    const setCnt = Math.max(1, Math.min(30, Number(sets)));
-    return Array(setCnt).fill(repVal).join(' ') + ' ';
-  });
+  // 1) 목록 + 뒤에 붙은 곱: "3 3 3 3 *4", "10 8 6 x2", "5 5 5 3세트"
+  const listPart = '((?:\\d+\\s*(?:회|개|번|reps?)?[\\s,·/|\\-]+)+\\d+\\s*(?:회|개|번|reps?)?)';
+  const mult = new RegExp('^' + listPart + '\\s*[x×*]\\s*(\\d+)\\s*(?:세트|셋|sets?|set|번|라운드)?$', 'i').exec(s) ||
+    new RegExp('^' + listPart + '\\s+(\\d+)\\s*(?:세트|셋|sets?|set|라운드)$', 'i').exec(s);
+  if (mult) {
+    const list = numsOf(mult[1]).filter((n) => n > 0);
+    const n = Number(mult[2]);
+    const k = list.length;
+    const allEq = list.every((v) => v === list[0]);
+    if (n === k) {
+      note = `끝의 '${n}'은 세트 수 확인으로 보고 ${k}세트로 읽었어요`;
+      return { reps: list.slice(0, 100), note };
+    }
+    if (allEq && n > k) {
+      note = `끝의 '${n}'을 총 세트 수로 보고 ${list[0]}회 × ${n}세트로 읽었어요`;
+      return { reps: Array(clampSet(n)).fill(list[0]), note };
+    }
+    const rounds = Math.max(1, Math.min(10, n));
+    note = `끝의 '${n}'을 ${rounds}라운드 반복으로 읽었어요`;
+    const out = [];
+    for (let i = 0; i < rounds; i++) out.push(...list);
+    return { reps: out.slice(0, 100), note };
+  }
 
-  // Expand explicit sets x reps: "3세트 12회", "4set x 10"
-  s = s.replace(/(\d+)\s*(?:세트|셋|set|sets)\s*[x×*]?\s*(\d+)\s*(?:회|개|rep|reps)?/gi, (_, sets, r) => {
-    const setCnt = Math.max(1, Math.min(30, Number(sets)));
-    const repVal = Math.max(1, Math.min(999, Number(r)));
-    return Array(setCnt).fill(repVal).join(' ') + ' ';
-  });
+  // 2) "1세트 8 2세트 7" 같은 번호표는 떼어 낸다
+  const labelRe = /(\d+)\s*(?:세트|셋|sets?)\s*[:.\-)]?\s*(?=\d)/gi;
+  const labels = [...s.matchAll(labelRe)];
+  if (labels.length >= 2 && labels.every((m, i) => Number(m[1]) === i + 1)) {
+    s = s.replace(labelRe, ' ');
+  } else if (labels.length === 1 && labels[0].index === 0) {
+    // "4세트 5 5 5 5" (목록) vs "4세트 12회" (4세트 × 12회)
+    const tail = s.slice(labels[0][0].length);
+    const tailNums = numsOf(tail);
+    if (tailNums.length === 1 && !/[x×*]/.test(tail)) {
+      return { reps: Array(clampSet(Number(labels[0][1]))).fill(clampRep(tailNums[0])), note };
+    }
+    s = tail;
+  }
 
-  // Expand generic AxB: e.g. "8x3" -> [8,8,8], "3x12" -> [12,12,12]
+  // 3) 종류별 곱 표기 전개
+  const rep = (r, sets) => ' ' + Array(clampSet(Number(sets))).fill(clampRep(Number(r))).join(' ') + ' ';
+  s = s.replace(/(\d+)\s*(?:회|개|reps?)\s*[x×*]?\s*(\d+)\s*(?:세트|셋|sets?)/gi, (_, r, n) => rep(r, n));
+  s = s.replace(/(\d+)\s*[x×*]\s*(\d+)\s*(?:세트|셋|sets?)/gi, (_, r, n) => rep(r, n));
+  s = s.replace(/(\d+)\s*(?:세트|셋|sets?)\s*[x×*]?\s*(\d+)\s*(?:회|개|rep|reps)?/gi, (_, n, r) => rep(r, n));
+  s = s.replace(/^(\d+)\s+(\d+)\s*(?:세트|셋|sets?)$/i, (_, r, n) => rep(r, n));
   s = s.replace(/(\d+)\s*[x×*]\s*(\d+)/gi, (_, aStr, bStr) => {
     const a = Number(aStr);
     const b = Number(bStr);
     if (!a || !b) return ' ';
     let repVal = a;
     let setCnt = b;
-    if (a <= 6 && b >= 7 && b <= 60) {
-      setCnt = a;
-      repVal = b;
-    } else if (b > 20 && a <= 15) {
+    if ((a <= 6 && b >= 7 && b <= 60) || (b > 20 && a <= 15)) {
       setCnt = a;
       repVal = b;
     }
-    setCnt = Math.min(30, setCnt);
-    repVal = Math.min(999, repVal);
-    return Array(setCnt).fill(repVal).join(' ') + ' ';
+    return rep(repVal, setCnt);
   });
 
-  // Remove Korean unit suffixes
-  s = s.replace(/(?:회|개|reps?|번)/gi, ' ');
-
+  s = s.replace(/(?:회|개|reps?|번|세트|셋|sets?)/gi, ' ');
   const nums = s
-    .split(/[\s,·/|~\-]+/)
-    .map((tok) => tok.trim())
-    .filter((tok) => /^\d{1,3}$/.test(tok))
-    .map((tok) => Math.max(0, Math.min(999, Number(tok))));
-
-  return nums.filter((n) => n > 0).slice(0, 100);
+    .split(/[\s,·/|~\-@x×*:]+/)
+    .map((t) => t.trim())
+    .filter((t) => /^\d{1,3}$/.test(t))
+    .map((t) => Math.max(0, Math.min(999, Number(t))));
+  return { reps: nums.filter((n) => n > 0).slice(0, 100), note };
 }
+
+/* ---------- 휴식 시간 해석 ----------
+   "휴식시간 1분씩", "쉬는 시간 90초", "세트간 1:30", "1분 휴식", "rest 60s", "텀 2~3분", "휴식 60" */
+const REST_KW_SRC = '(?:세트\\s*(?:간|사이)\\s*)?(?:휴식(?:\\s*시간)?|쉬는\\s*시간|텀(?![가-힣])|인터벌|쉬(?:고|면서|었|엇|는)|쉼|\\brest(?:ing)?\\b|\\binterval\\b)';
+
+function findRestTime(text) {
+  let m;
+  const mk = (sec, mm) => {
+    let end = mm.index + mm[0].length;
+    const tail = /^\s*(?:씩|정도|쯤|마다|간격)*/.exec(text.slice(end));
+    end += tail ? tail[0].length : 0;
+    return { sec: Math.max(5, Math.min(1800, Math.round(sec))), index: mm.index, end };
+  };
+  if ((m = /(\d{1,2}):(\d{2})/.exec(text))) return mk(Number(m[1]) * 60 + Number(m[2]), m);
+  if ((m = /(\d+(?:\.\d+)?)\s*[~～\-]\s*(\d+(?:\.\d+)?)\s*(분|min|m(?![a-z])|초|sec|s(?![a-z가-힣]))/i.exec(text))) {
+    const mid = (Number(m[1]) + Number(m[2])) / 2;
+    return mk(/분|min|^m$/i.test(m[3]) ? mid * 60 : mid, m);
+  }
+  if ((m = /(\d+(?:\.\d+)?)\s*(?:분|min(?:ute)?s?|m(?![a-z]))\s*(?:(\d+)\s*(?:초|sec|s(?![a-z가-힣]))|(반))?/i.exec(text))) {
+    return mk(Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0) + (m[3] ? 30 : 0), m);
+  }
+  if ((m = /(\d+)\s*(?:초|sec(?:onds?)?|s(?![a-z가-힣]))/i.exec(text))) return mk(Number(m[1]), m);
+  if ((m = new RegExp(REST_KW_SRC + '\\s*[:：]?\\s*(\\d+)(?!\\d|\\s*[회개번세x×*])', 'i').exec(text))) {
+    const v = Number(m[1]);
+    return mk(v <= 10 ? v * 60 : v, { index: m.index + m[0].length - m[1].length, 0: m[1] });
+  }
+  return null;
+}
+
+function extractRest(line) {
+  const kwRe = new RegExp(REST_KW_SRC, 'gi');
+  if (!new RegExp(REST_KW_SRC, 'i').test(line)) return { line, sec: null, hadKw: false };
+  const t = findRestTime(line);
+  let out = line;
+  if (t) out = (out.slice(0, t.index) + ' ' + out.slice(t.end)).replace(/약\s*$/, ' ');
+  out = out
+    .replace(kwRe, ' ')
+    .replace(/(^|\s)(?:씩|정도|쯤|마다|으로|로|동안|두고|약|대략|간격으로|간격)(?=\s|$)/g, ' ')
+    .replace(/[:：]+\s*$/, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { line: out, sec: t ? t.sec : null, hadKw: true };
+}
+
+const KG_TOKEN_RE = /(?<![\d.])([+-]?\d+(?:\.\d+)?)\s*(kg|킬로그램|킬로|키로|lbs?|파운드|k(?![a-z가-힣]))/gi;
+const BW_TOKEN_RE = /(맨몸|자중|\bbw\b)/gi;
+const NUM_TOKEN_RE = /^[\d.,·/|x×*~:+\-()@]+(?:세트|셋|sets?|set|회|개|번|reps?|라운드)?$/i;
+const UNIT_TOKEN_RE = /^(?:세트|셋|sets?|set|회|개|번|reps?|라운드|x|×|\*|@)$/i;
+const isPayloadToken = (t) => NUM_TOKEN_RE.test(t) || UNIT_TOKEN_RE.test(t);
+const startsPayload = (t) => /^\(?\d/.test(t) || /^[x×*@]\d/i.test(t);
+
+function toKg(num, unit) {
+  let v = Number(num);
+  if (/lb|파운드/i.test(unit)) v *= 0.45359237;
+  return Math.max(0, Math.min(300, Math.round(Math.abs(v) * 100) / 100));
+}
+
+function splitNamePayload(text) {
+  const tokens = text.split(/\s+/).filter(Boolean);
+  // "턱걸이5 5 5" 처럼 이름 뒤에 숫자가 붙어 있으면 떼어 낸다
+  const glue = tokens[0] && !startsPayload(tokens[0]) ? /^(.*?[가-힣A-Za-z)])(\d+(?:[x×*]\d+)?)$/.exec(tokens[0]) : null;
+  if (glue && tokens.length >= 1 && glue[1].length >= 2) tokens.splice(0, 1, glue[1], glue[2]);
+  if (tokens.length && startsPayload(tokens[0])) return { name: '', payload: tokens.filter(isPayloadToken), rest: [] };
+  let i = tokens.findIndex((t, idx) => idx >= 1 && startsPayload(t));
+  if (i === -1) {
+    const glued = /^(.*?[^\d\s.,x×*:\-@])(\d.*)$/.exec(text);
+    if (glued && glued[1].trim().length >= 2) return splitNamePayload(glued[1].trim() + ' ' + glued[2]);
+    return { name: text.trim(), payload: [], rest: [] };
+  }
+  const name = tokens.slice(0, i).join(' ');
+  const payload = [];
+  while (i < tokens.length && isPayloadToken(tokens[i])) payload.push(tokens[i++]);
+  return { name, payload, rest: tokens.slice(i) };
+}
+
+const payloadFromText = (txt) => txt.split(/\s+/).filter((t) => t && isPayloadToken(t)).join(' ');
+
+/* 한 줄에서 (이름, [{kg, reps}...]) 를 뽑는다. 중량이 여러 개면 세트별 중량으로 나눈다. */
+function parseExerciseLine(line, defaultKg, fixedName) {
+  const notes = [];
+  line = line.replace(/(\d\s*(?:회|개|번)?)\s*씩/g, '$1 ').replace(/(^|\s)각(?:각)?\s*(?=\d)/g, '$1').replace(/\s+/g, ' ').trim();
+  // 단위 없는 "60x8x3" = 60kg × 8회 × 3세트
+  line = line.replace(/(?<![\d.])(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+)\s*[x×*]\s*(\d+)(?![\d])/g, (m, a, b, c) =>
+    Number(a) >= 20 || /\./.test(a) ? `${a}kg ${b}x${c}` : m,
+  );
+  const kgMatches = [...line.matchAll(KG_TOKEN_RE)].map((m) => ({ index: m.index, end: m.index + m[0].length, kg: toKg(m[1], m[2]) }));
+  const bwMatches = kgMatches.length ? [...line.matchAll(BW_TOKEN_RE)].map((m) => ({ index: m.index, end: m.index + m[0].length, kg: 0 })) : [];
+  const toks = [...kgMatches, ...bwMatches].sort((a, b) => a.index - b.index);
+
+  if (toks.length >= 2) {
+    const head = line.slice(0, toks[0].index).trim();
+    const sp = fixedName ? { name: '', payload: head ? [payloadFromText(head)].filter(Boolean) : [] } : splitNamePayload(head);
+    const repsFirst = sp.payload.length > 0;
+    const name = fixedName || sp.name;
+    const groups = [];
+    toks.forEach((tk, i) => {
+      let txt;
+      if (repsFirst) txt = i === 0 ? sp.payload.join(' ') : line.slice(toks[i - 1].end, tk.index);
+      else txt = line.slice(tk.end, i + 1 < toks.length ? toks[i + 1].index : line.length);
+      const parsed = parseSetsAndReps(payloadFromText(txt));
+      if (parsed.note) notes.push(parsed.note);
+      if (parsed.reps.length) groups.push({ kg: tk.kg, reps: parsed.reps });
+    });
+    if (groups.length > 1) notes.push('중량이 여러 개라 세트마다 다른 중량으로 읽었어요');
+    return { name, groups, notes, explicitKg: true };
+  }
+
+  let kg = defaultKg;
+  let work = line;
+  if (toks.length === 1) {
+    kg = toks[0].kg;
+    work = (line.slice(0, toks[0].index) + ' ' + line.slice(toks[0].end)).replace(/\s*@\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  work = work.replace(BW_TOKEN_RE, ' ').replace(/\s+/g, ' ').trim();
+  let name;
+  let payloadTokens;
+  if (fixedName) {
+    name = fixedName;
+    payloadTokens = work.split(/\s+/).filter(Boolean);
+    const firstBad = payloadTokens.findIndex((t) => !isPayloadToken(t));
+    if (firstBad !== -1) payloadTokens = payloadTokens.slice(0, firstBad);
+  } else {
+    const sp = splitNamePayload(work);
+    name = sp.name;
+    payloadTokens = sp.payload;
+  }
+  const parsed = parseSetsAndReps(payloadTokens.join(' '));
+  if (parsed.note) notes.push(parsed.note);
+  return { name, groups: parsed.reps.length ? [{ kg, reps: parsed.reps }] : [], notes, explicitKg: toks.length === 1 };
+}
+
+/* 요일/상대 날짜: 월요일, 지난주 화요일, N일 전, 엊그제 */
+function weekdayDate(wdChar, lastWeek) {
+  const idx = '일월화수목금토'.indexOf(wdChar);
+  if (idx < 0) return null;
+  const [y, m, d] = day().split('-').map(Number);
+  const now = new Date(y, m - 1, d);
+  let back = (now.getDay() - idx + 7) % 7;
+  if (lastWeek) {
+    const sinceMon = (now.getDay() + 6) % 7; // 이번 주 월요일부터 며칠 지났나
+    back = sinceMon + 7 - ((idx + 6) % 7); // 지난주 같은 요일
+  }
+  return offsetDateDays(day(), -back);
+}
+
+function extractDateTokenPlus(line) {
+  let m = /^(\d+)\s*일\s*전[\s:,\-]*(.*)$/.exec(line);
+  if (m) return { date: offsetDateDays(day(), -Number(m[1])), rest: m[2].trim() };
+  m = /^엊그제[\s:,\-]*(.*)$/.exec(line);
+  if (m) return { date: offsetDateDays(day(), -2), rest: m[1].trim() };
+  m = /^(지난\s*주\s*)?([월화수목금토일])요일[\s:,\-]*(.*)$/.exec(line);
+  if (m) {
+    const date = weekdayDate(m[2], Boolean(m[1]));
+    if (date) return { date, rest: m[3].trim() };
+  }
+  return extractDateToken(line);
+}
+
+const MEMO_NOISE_RE = /(?:운동\s*시간|소요|칼로리|kcal|체중|몸무게|컨디션|수면|총\s*운동|오늘\s*운동\s*(?:끝|완료)|수고|완료!?$)/i;
 
 function parseWorkoutMemo(rawText) {
   const existingList = getExercises();
   const lines = String(rawText || '').split(/\r?\n/);
   let currentDate = day();
   let currentExercise = '';
+  let currentKg = 0;
+  let pendingRest = null; // 종목 이름 줄 바로 아래에 적힌 휴식
+  let restAll = null; // "전체 휴식 1분"
+  let block = []; // 지금 종목의 기록들
   const rawEntries = [];
   const skipped = [];
 
+  const applyEffort = (list, eff) => list.forEach((e) => (e.effort = eff));
+  const applyRest = (list, sec) => list.forEach((e) => (e.rest = sec));
+  const lastOf = () => block.at(-1) || rawEntries.at(-1) || null;
+
   for (let i = 0; i < lines.length; i++) {
-    let line = lines[i].trim();
-    if (!line) continue;
+    let full = lines[i].trim();
+    if (!full) continue;
 
-    // Strip common bullet prefixes
-    line = line.replace(/^(?:[-*•✔✅▪▸]|\d+\.)\s+/, '').trim();
-    if (!line) continue;
+    // 마크다운/이모지/글머리표 정리
+    full = full
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
+      .replace(/^(?:>+\s*)?#{1,6}\s*/, '')
+      .replace(/\*\*|__|`/g, '')
+      .replace(/^(?:[-*•·▪▸☑✔✓▶►→□☐]|\d+[.)\]])\s+/, '')
+      .replace(/^\s*\[[^\]\d]{1,6}\]\s*/, '')
+      .trim();
+    if (!full || /^(?:#|\/\/)/.test(full)) continue;
 
-    // Try extracting date
-    const { date: parsedDate, rest } = extractDateToken(line);
+    // 날짜
+    const { date: parsedDate, rest: afterDate } = extractDateTokenPlus(full);
+    let text = full;
     if (parsedDate) {
       currentDate = parsedDate;
-      line = rest;
-      if (!line) continue; // Date-only header line
+      currentExercise = '';
+      currentKg = 0;
+      pendingRest = null;
+      block = [];
+      text = afterDate;
+      if (!text) continue;
     }
 
-    // Exercise-only header line (no digits): applies to the following date/rep lines
-    if (!parsedDate && !/\d/.test(line) && line.length <= 30) {
-      currentExercise = line.replace(/[:\-|]+$/, '').trim();
-      continue;
-    }
-
-    // Strip trailing comment after '#'
-    line = line.replace(/#.*$/, '').trim();
-    if (!line) continue;
-
-    // Detect & remove effort keywords (default to 'hard' = 0–1 RIR when unwritten)
-    let effort = 'hard';
-    if (/(?:여유|가벼움|가벼|쉬움|할만|\broom\b|2\+?\s*(?:이상\s*)?(?:더\s*)?가능|rir\s*[2-9])/i.test(line)) {
-      effort = 'room';
-    }
-    if (/(?:빠듯|빡셈|빡샘|힘듦|힘듬|겨우|실패|한계|무겁|무거움|0\s*[-~]\s*1|rir\s*[01]|\bhard\b)/i.test(line)) {
-      effort = 'hard';
-    }
-    line = line
-      .replace(/\(?\b(?:rir\s*[0-9]+|room|hard)\b\)?/gi, ' ')
-      .replace(/\(?(?:여유(?:\s*2\+?)?|가벼움|쉬움|할만함|할만|빠듯(?:\s*0\s*[-~]\s*1)?|빡셈|빡샘|힘듦|힘듬|겨우|실패|한계|무겁|무거움|2\+?\s*(?:이상\s*)?(?:더\s*)?가능|0\s*[-~]\s*1\s*(?:회\s*)?(?:더\s*)?가능)\)?/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    // Detect weight token e.g. +10kg, 60kg, 12.5킬로, 5k
-    let kg = 0;
-    let hasWeightToken = false;
-    const wMatch = /([+-]?\d+(?:\.\d+)?)\s*(?:kg|킬로그램|킬로|키로|k(?![a-z가-힣]))/i.exec(line);
-    if (wMatch) {
-      kg = Math.max(0, Math.min(300, Math.round(Number(wMatch[1]) * 100) / 100));
-      hasWeightToken = kg > 0;
-      line = (line.slice(0, wMatch.index) + ' ' + line.slice(wMatch.index + wMatch[0].length)).replace(/\s+/g, ' ').trim();
-    }
-    if (/(?:맨몸|자중|\bbw\b)/i.test(line)) {
-      hasWeightToken = hasWeightToken || false;
-      line = line.replace(/(?:맨몸|자중|\bbw\b)/gi, ' ').replace(/\s+/g, ' ').trim();
-    }
-
-    // Allow [5,3,3,2] style brackets and commas
-    line = line.replace(/[\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
-
-    // Reps-only line: borrow the exercise name from the last header
-    if (currentExercise && /^[\d\s,·/|x×*~\-:]+$/.test(line)) {
-      line = currentExercise + ' ' + line;
-    }
-
-    // Split exercise name from numeric rep/set payload (supports 세트/셋/set/sets/회/개/번/rep/reps + x/*)
-    const splitMatch = /^(.+?)\s+((?:\d+\s*(?:세트|셋|sets?|회|개|번|reps?)?(?:[\s,·/|x×*~\-:]+|$))+)$/i.exec(line);
-    if (!splitMatch) {
+    text = text.replace(/(?:#|\/\/).*$/, '').trim();
+    if (!text) continue;
+    if (MEMO_NOISE_RE.test(text) && !/\d+\s*(?:kg|회|세트)/i.test(text)) {
       skipped.push({ lineNo: i + 1, text: lines[i].trim() });
       continue;
     }
 
-    const rawName = splitMatch[1].replace(/[:\-|]+$/, '').trim();
-    const numericTail = splitMatch[2].trim();
-    const reps = parseSetsAndReps(numericTail);
+    // 한 줄에 종목이 여러 개: "턱걸이 5 5 4, 푸쉬업 20 15 10" / "...; ..."
+    const segments = text
+      .split(/\s*[;|]\s*|\s*[,/·]\s*(?=[가-힣A-Za-z][^\d,/·;|]*\d)/)
+      .map((t) => t.trim())
+      .filter(Boolean);
 
-    if (!rawName || !reps.length || rawName.length > 30) {
-      skipped.push({ lineNo: i + 1, text: lines[i].trim() });
-      continue;
-    }
+    for (let seg of segments) {
+      // 1) 휴식
+      const rs = extractRest(seg);
+      seg = rs.line;
+      const restSec = rs.sec;
+      const SCOPE_RE = /(?:(?:전체|모든|전부|전\s*종목|공통)\s*(?:운동|종목|세트)?|전\s*운동)/g;
+      const scopeAll = /(?:전체|모든|전부|전\s*종목|전\s*운동|공통)/.test(seg);
+      if (rs.hadKw && restSec == null && !seg) {
+        skipped.push({ lineNo: i + 1, text: lines[i].trim() });
+        continue;
+      }
+      if (scopeAll) seg = seg.replace(SCOPE_RE, ' ').replace(/\s+/g, ' ').trim();
 
-    const matched = findMatchingExercise(rawName, existingList);
-    const targetName = matched ? matched.name : rawName;
-    const normKey = matched ? `id:${matched.id}` : `new:${normalizeExKey(rawName)}`;
+      // 2) 강도
+      let effort = null;
+      const rpe = /\brpe\s*(\d+(?:\.\d+)?)/i.exec(seg);
+      if (rpe) effort = Number(rpe[1]) >= 9 ? 'hard' : 'room';
+      if (/(?:여유|가벼움|가벼|쉬움|할만|\broom\b|2\+?\s*(?:이상\s*)?(?:더\s*)?가능|rir\s*[2-9])/i.test(seg)) effort = 'room';
+      if (/(?:빠듯|빡셈|빡샘|힘듦|힘듬|겨우|실패|한계|무겁|무거움|0\s*[-~]\s*1|rir\s*[01]|\bhard\b|\bfail(?:ure)?\b)/i.test(seg)) effort = 'hard';
+      seg = seg
+        .replace(/\brpe\s*\d+(?:\.\d+)?/gi, ' ')
+        .replace(/\(?\b(?:rir\s*[0-9]+|room|hard|fail(?:ure)?)\b\)?/gi, ' ')
+        .replace(/\(?(?:여유(?:\s*2\+?)?|가벼움|쉬움|할만함|할만|빠듯(?:\s*0\s*[-~]\s*1)?|빡셈|빡샘|힘듦|힘듬|겨우|실패|한계|무겁|무거움|2\+?\s*(?:이상\s*)?(?:더\s*)?가능|0\s*[-~]\s*1\s*(?:회\s*)?(?:더\s*)?가능)\)?/g, ' ')
+        .replace(/\((?:[^()\d]*)\)/g, ' ')
+        .replace(/[\[\]]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
 
-    // Check if same day & exercise & weight already pushed -> merge sets smoothly!
-    const existingSame = rawEntries.find((e) => e.date === currentDate && e.normKey === normKey && e.kg === kg);
-    if (existingSame) {
-      existingSame.reps = [...existingSame.reps, ...reps].slice(0, 100);
-      existingSame.effort = effort;
-    } else {
-      rawEntries.push({
-        id: 'row_' + rawEntries.length,
-        checked: true,
-        date: currentDate,
-        normKey,
-        rawName,
-        matchedEx: matched,
-        name: targetName,
-        part: matched ? matched.part : guessBodyPart(rawName),
-        weighted: matched ? Boolean(matched.weighted || hasWeightToken) : hasWeightToken,
-        kg,
-        reps,
-        effort,
-      });
+      // 3) 이름도 숫자도 없이 휴식/강도만 적힌 줄 → 직전 종목에 붙인다
+      if (!seg) {
+        const targets = scopeAll ? rawEntries : block.length ? block : lastOf() ? [lastOf()] : [];
+        if (restSec != null) {
+          if (scopeAll) restAll = restSec;
+          if (targets.length) applyRest(targets, restSec);
+          else pendingRest = restSec;
+        }
+        if (effort) applyEffort(scopeAll ? rawEntries : [lastOf()].filter(Boolean), effort);
+        continue;
+      }
+
+      // 4) 종목 이름 + 중량 만 있는 줄(머리말): "중량 풀업 +10kg", "턱걸이"
+      const segNoKg = seg.replace(KG_TOKEN_RE, ' ').replace(BW_TOKEN_RE, ' ').replace(/\s+/g, ' ').trim();
+      const payloadOnly = Boolean(segNoKg) && segNoKg.split(' ').every(isPayloadToken);
+      const probe = parseExerciseLine(seg, 0, currentExercise && payloadOnly ? currentExercise : '');
+      if (currentExercise && payloadOnly && !probe.explicitKg) probe.groups.forEach((g) => (g.kg = currentKg));
+      const hasDigit = /\d/.test(segNoKg);
+      if (!hasDigit) {
+        currentExercise = seg.replace(KG_TOKEN_RE, ' ').replace(BW_TOKEN_RE, ' ').replace(/[:\-|]+$/, '').replace(/\s+/g, ' ').trim();
+        const kgOnly = [...seg.matchAll(KG_TOKEN_RE)].at(-1);
+        currentKg = kgOnly ? toKg(kgOnly[1], kgOnly[2]) : 0;
+        block = [];
+        pendingRest = restSec ?? null;
+        if (currentExercise.length > 30 || !currentExercise) {
+          skipped.push({ lineNo: i + 1, text: lines[i].trim() });
+          currentExercise = '';
+        }
+        continue;
+      }
+
+      // 5) 기록 줄
+      const reps_only = Boolean(currentExercise) && payloadOnly;
+      const parsedLine = probe;
+      if (!probe.name) {
+        skipped.push({ lineNo: i + 1, text: lines[i].trim() });
+        continue;
+      }
+      const rawName = parsedLine.name.replace(/[:\-|@]+$/, '').trim();
+      if (!rawName || rawName.length > 30 || !parsedLine.groups.length) {
+        skipped.push({ lineNo: i + 1, text: lines[i].trim() });
+        continue;
+      }
+      if (!reps_only) {
+        currentExercise = rawName;
+        block = [];
+        pendingRest = null;
+      }
+      const lineKgs = parsedLine.groups.flatMap((g) => g.reps.map(() => g.kg));
+      const lineReps = parsedLine.groups.flatMap((g) => g.reps);
+      currentKg = parsedLine.groups.at(-1).kg;
+      const hasWeightToken = lineKgs.some((k) => k > 0);
+
+      const matched = findMatchingExercise(rawName, existingList);
+      const targetName = matched ? matched.name : rawName;
+      const normKey = matched ? `id:${matched.id}` : `new:${normalizeExKey(rawName)}`;
+
+      let entry = rawEntries.find((e) => e.date === currentDate && e.normKey === normKey);
+      if (entry) {
+        entry.reps = [...entry.reps, ...lineReps].slice(0, 100);
+        entry.kgs = [...entry.kgs, ...lineKgs].slice(0, 100);
+        entry.weighted = entry.weighted || hasWeightToken;
+        if (effort) entry.effort = effort;
+        entry.notes.push(...parsedLine.notes);
+      } else {
+        entry = {
+          id: 'row_' + rawEntries.length,
+          checked: true,
+          date: currentDate,
+          normKey,
+          rawName,
+          matchedEx: matched,
+          name: targetName,
+          part: matched ? matched.part : guessBodyPart(rawName),
+          weighted: matched ? Boolean(matched.weighted || hasWeightToken) : hasWeightToken,
+          reps: lineReps.slice(0, 100),
+          kgs: lineKgs.slice(0, 100),
+          effort: effort || 'hard',
+          rest: null,
+          notes: [...parsedLine.notes],
+        };
+        rawEntries.push(entry);
+      }
+      entry.kg = Math.max(0, ...entry.kgs);
+      if (restSec != null) entry.rest = restSec;
+      else if (pendingRest != null && entry.rest == null) entry.rest = pendingRest;
+      if (scopeAll && restSec != null) restAll = restSec;
+      if (!block.includes(entry)) block.push(entry);
     }
   }
 
+  if (restAll != null) rawEntries.forEach((e) => (e.rest = restAll));
+  rawEntries.forEach((e) => {
+    e.notes = [...new Set(e.notes)];
+    if (!e.weighted) e.kgs = e.kgs.map(() => 0);
+  });
   return { entries: rawEntries, skipped };
 }
 
@@ -5073,9 +5357,10 @@ function renderMemoPreview() {
                   ${hasExistingOnDate ? `<span class="history-pill ${overwrite ? 'is-room' : 'is-hard'}">${overwrite ? '덮어쓰기' : '기존 기록 유지됨'}</span>` : ''}
                 </div>
                 <div class="memo-row-sub">
-                  <span>${row.weighted || row.kg > 0 ? `+${row.kg} kg` : '맨몸'} · ${row.reps.length}세트</span>
+                  <span>${row.weighted || row.kg > 0 ? fmtKgs({ kg: row.kg, kgs: row.kgs, reps: row.reps }) : '맨몸'} · ${row.reps.length}세트${row.rest ? ` · 휴식 ${fmtRest(row.rest)}` : ''}</span>
                   <b>${escHtml(repsText)}</b>
                 </div>
+                ${row.notes?.length ? `<div class="memo-row-note">${row.notes.map((n) => 'ⓘ ' + escHtml(n)).join('<br>')}</div>` : ''}
               </div>
               <button type="button" class="mini-btn memo-effort-btn" data-memo-effort="${idx}">
                 ${row.effort === 'room' ? '여유 2+' : '빠듯 0–1'}
@@ -5131,17 +5416,16 @@ $('memoClearBtn').onclick = () => {
 $('memoSampleBtn').onclick = () => {
   const todayIso = day();
   const d1 = offsetDateDays(todayIso, -4);
-  const d2 = offsetDateDays(todayIso, -2);
   $('memoInput').value = [
     `${d1}`,
-    `턱걸이 5 5 4 4 여유`,
-    `푸쉬업 10 10 10`,
-    `벤치프레스 60kg 8x3 여유`,
+    `턱걸이`,
+    `3 3 3 3 *4`,
+    `휴식시간 1분씩`,
+    `푸쉬업 20 15 10 빠듯`,
+    `벤치프레스 60kg 8 8 70kg 6 6 여유`,
     ``,
-    `${d2}`,
-    `중량 풀업 +10kg 5 5 5 여유`,
-    `딥스 8 8 6 빠듯`,
-    `스쿼트 15x3`,
+    `어제`,
+    `중량 풀업 +10kg 5x3, 딥스 8x3 휴식 90초`,
   ].join('\n');
   renderMemoPreview();
 };
@@ -5224,13 +5508,18 @@ $('importMemoForm').onsubmit = async (e) => {
 
     const cleanReps = row.reps.map((n) => Math.max(1, Math.min(999, Math.round(n)))).slice(0, 100);
     const cleanGoal = cleanReps.map((n) => Math.max(1, Math.min(100, n)));
+    const isW = Boolean(row.weighted || row.kg > 0);
+    const cleanKgs = cleanReps.map((_, i) => Math.max(0, Math.min(300, Number(row.kgs?.[i] ?? row.kg) || 0)));
+    const topKg = isW ? Math.max(0, ...cleanKgs) : 0;
     const recordObj = {
       date: row.date,
-      kg: row.weighted || row.kg > 0 ? Math.max(0, Math.min(300, Number(row.kg))) : 0,
-      targetKg: row.weighted || row.kg > 0 ? Math.max(0, Math.min(300, Number(row.kg))) : 0,
+      kg: topKg,
+      ...(isW ? { kgs: cleanKgs } : {}),
+      targetKg: topKg,
       effort: row.effort === 'hard' ? 'hard' : 'room',
       reps: cleanReps,
       goal: cleanGoal,
+      ...(row.rest ? { restSec: Math.max(5, Math.min(1800, Math.round(row.rest))) } : {}),
     };
 
     importedIds.add(targetId);
