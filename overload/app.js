@@ -58,7 +58,11 @@ let editingLog = null;
 let confirmTimer = null;
 let rankMode = 'total'; // 'total' | 'today'
 const savedView = localStorage.getItem(prefix + 'view');
-let viewMode = savedView === 'overview' || savedView === 'community' ? savedView : 'exercise';
+let viewMode = savedView === 'overview' || savedView === 'community' || savedView === 'calendar' ? savedView : 'exercise';
+let calYear = null;
+let calMonth = null; // 0-11
+let calSelected = null; // YYYY-MM-DD
+let calRestoreId = null;
 let activePart = localStorage.getItem(prefix + 'part') || 'ALL';
 let ovMetric = 'growth'; // 'growth' | 'reps' | 'bars'
 let ovGranularity = 'day'; // 'day' | 'month' | 'year'
@@ -2695,12 +2699,13 @@ function render() {
       day: 'numeric',
       weekday: 'long',
       ...(cloud.name ? { timeZone: 'Asia/Seoul' } : {}),
-    }) + (viewMode === 'overview' ? ' · OVERVIEW' : viewMode === 'community' ? ' · LIVE' : ' · TODAY');
+    }) + (viewMode === 'overview' ? ' · OVERVIEW' : viewMode === 'calendar' ? ' · CALENDAR' : viewMode === 'community' ? ' · LIVE' : ' · TODAY');
   $('pageTitle').textContent =
-    viewMode === 'overview' ? '내 전체 운동 기록' : viewMode === 'community' ? '실시간 운동 · 랭킹' : '오늘의 트레이닝';
+    viewMode === 'overview' ? '내 전체 운동 기록' : viewMode === 'calendar' ? '운동 달력' : viewMode === 'community' ? '실시간 운동 · 랭킹' : '오늘의 트레이닝';
   $('todayBadge').hidden = viewMode !== 'exercise' || !saved;
   $('exerciseLayout').hidden = viewMode !== 'exercise';
-  $('topImportBtn').hidden = viewMode !== 'overview';
+  $('topImportBtn').hidden = viewMode !== 'overview' && viewMode !== 'calendar';
+  $('calendarSection').hidden = viewMode !== 'calendar';
   $('overviewSection').hidden = viewMode !== 'overview';
   $('communitySection').hidden = viewMode !== 'community';
   syncTopNav();
@@ -2777,6 +2782,7 @@ function render() {
   renderRoutineControls();
   renderTimerControls();
   if (viewMode === 'overview') renderOverview();
+  if (viewMode === 'calendar') renderCalendar();
   if (viewMode !== 'community') drawProgress(logs);
   renderCommunity();
 }
@@ -3352,7 +3358,7 @@ function setEmptyStateVisible(empty) {
   const tabs = $('partTabs');
   if (tabs) tabs.hidden = empty;
   if (empty) {
-    for (const el of ['exerciseLayout', 'overviewSection', 'overviewExtra', 'communitySection', 'routineBar']) {
+    for (const el of ['exerciseLayout', 'overviewSection', 'overviewExtra', 'calendarSection', 'communitySection', 'routineBar']) {
       const node = $(el);
       if (node) node.hidden = true;
     }
@@ -3365,6 +3371,164 @@ function renderEmptyState() {
   $('exercise').textContent = '';
   $('todayBadge').hidden = true;
 }
+
+
+/* ==================== 달력 (내 운동 기록 보기 · 수정) ==================== */
+const partColor = (p) => partColorFor(p, 0);
+
+function collectDayRecords() {
+  const map = new Map();
+  for (const ex of getExercises()) {
+    for (const rec of sessionsFor(ex.id)) {
+      if (!map.has(rec.date)) map.set(rec.date, []);
+      map.get(rec.date).push({ ex, rec });
+    }
+  }
+  return map;
+}
+
+function renderCalendar() {
+  const root = $('calendarSection');
+  if (!root) return;
+  const [ty, tm] = today.split('-').map(Number);
+  if (calYear == null) {
+    calYear = ty;
+    calMonth = tm - 1;
+  }
+  if (!calSelected) calSelected = today;
+  const byDate = collectDayRecords();
+  const first = new Date(calYear, calMonth, 1);
+  const lead = first.getDay(); // 일요일 시작
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const mk = (dd) => `${calYear}-${pad2(calMonth + 1)}-${pad2(dd)}`;
+
+  let monthDays = 0;
+  let monthSets = 0;
+  for (let dd = 1; dd <= daysInMonth; dd++) {
+    const list = byDate.get(mk(dd));
+    if (list?.length) {
+      monthDays++;
+      monthSets += list.reduce((a, it) => a + it.rec.reps.length, 0);
+    }
+  }
+
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<span class="cal-cell is-empty"></span>');
+  for (let dd = 1; dd <= daysInMonth; dd++) {
+    const date = mk(dd);
+    const list = byDate.get(date) || [];
+    const parts = [...new Set(list.map((it) => it.ex.part))].slice(0, 3);
+    const dow = (lead + dd - 1) % 7;
+    cells.push(`
+      <button type="button" class="cal-cell${list.length ? ' has-log' : ''}${date === today ? ' is-today' : ''}${date === calSelected ? ' is-selected' : ''}${dow === 0 ? ' is-sun' : ''}${dow === 6 ? ' is-sat' : ''}" data-cal-date="${date}" aria-label="${calMonth + 1}월 ${dd}일${list.length ? ` 운동 ${list.length}종목` : ''}">
+        <span class="cal-num">${dd}</span>
+        <span class="cal-dots">${parts.map((p) => `<i style="background:${partColor(p)}"></i>`).join('')}</span>
+      </button>`);
+  }
+
+  const sel = byDate.get(calSelected) || [];
+  const [sy, sm, sd] = calSelected.split('-').map(Number);
+  const selLabel = new Date(sy, sm - 1, sd).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+  const detail = sel.length
+    ? sel
+        .map(({ ex, rec }) => {
+          const ks = kgsFor(rec);
+          return `
+        <div class="cal-rec">
+          <div class="cal-rec-main">
+            <span class="cal-rec-dot" style="background:${partColor(ex.part)}"></span>
+            <div>
+              <strong>${escHtml(ex.name)}</strong>
+              <small>${escHtml(ex.part)} · ${ex.weighted ? fmtKgs(rec) + ' · ' : ''}${rec.reps.length}세트${rec.restSec ? ' · 휴식 ' + fmtRest(rec.restSec) : ''}</small>
+              <b>${rec.reps.join(' · ')}회 <em>(총 ${total(rec.reps)})</em></b>
+            </div>
+          </div>
+          <div class="cal-rec-side">
+            <span class="history-pill ${rec.effort === 'room' ? 'is-room' : 'is-hard'}">${rec.effort === 'room' ? '여유 2+' : '빠듯 0–1'}</span>
+            <button type="button" class="mini-btn" data-cal-edit="${escHtml(ex.id)}" data-cal-edit-date="${rec.date}">수정</button>
+          </div>
+        </div>`;
+        })
+        .join('')
+    : '<p class="empty">이 날은 운동 기록이 없어요.</p>';
+
+  root.innerHTML = `
+    <div class="card cal-card">
+      <div class="cal-head">
+        <button type="button" class="icon-close" data-cal-nav="-1" aria-label="이전 달">‹</button>
+        <div class="cal-title">
+          <strong>${calYear}년 ${calMonth + 1}월</strong>
+          <small>운동한 날 ${monthDays}일 · 총 ${monthSets}세트</small>
+        </div>
+        <button type="button" class="icon-close" data-cal-nav="1" aria-label="다음 달">›</button>
+        <button type="button" class="soft-btn cal-today-btn" data-cal-today="1">오늘</button>
+      </div>
+      <div class="cal-grid cal-dow"><span class="is-sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="is-sat">토</span></div>
+      <div class="cal-grid">${cells.join('')}</div>
+    </div>
+    <div class="card cal-detail">
+      <div class="cal-detail-head">
+        <h3>${selLabel}</h3>
+        <button type="button" class="soft-btn" data-cal-add="${calSelected}">＋ 이 날 기록 추가</button>
+      </div>
+      ${detail}
+    </div>`;
+}
+
+$('calendarSection').addEventListener('click', (event) => {
+  const nav = event.target.closest('[data-cal-nav]');
+  if (nav) {
+    const next = new Date(calYear, calMonth + Number(nav.dataset.calNav), 1);
+    calYear = next.getFullYear();
+    calMonth = next.getMonth();
+    renderCalendar();
+    return;
+  }
+  if (event.target.closest('[data-cal-today]')) {
+    const [y, m] = today.split('-').map(Number);
+    calYear = y;
+    calMonth = m - 1;
+    calSelected = today;
+    renderCalendar();
+    return;
+  }
+  const dayBtn = event.target.closest('[data-cal-date]');
+  if (dayBtn) {
+    calSelected = dayBtn.dataset.calDate;
+    renderCalendar();
+    return;
+  }
+  const add = event.target.closest('[data-cal-add]');
+  if (add) {
+    $('memoInput').value = `${add.dataset.calAdd}\n`;
+    openImportMemoModal();
+    const ta = $('memoInput');
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    return;
+  }
+  const edit = event.target.closest('[data-cal-edit]');
+  if (edit) {
+    const ex = getExercises().find((e) => e.id === edit.dataset.calEdit);
+    if (!ex) return;
+    calRestoreId = id;
+    id = ex.id; // 수정 창은 현재 종목 기준이라 잠깐 바꿨다가 닫히면 되돌린다
+    const rec = sessionsFor(ex.id).find((r) => r.date === edit.dataset.calEditDate);
+    if (!rec) {
+      id = calRestoreId;
+      calRestoreId = null;
+      return;
+    }
+    openEditModal(rec);
+  }
+});
+
+$('editLogDialog').addEventListener('close', () => {
+  if (calRestoreId == null) return;
+  id = calRestoreId;
+  calRestoreId = null;
+  render();
+});
 
 function setViewMode(mode) {
   if (mode === 'exercise' && shouldShowRoutineWelcome()) skipTodayRoutinePrompt();
@@ -5684,12 +5848,15 @@ $('importMemoForm').onsubmit = async (e) => {
 
   if (await persistMany(batch)) {
     const addedCount = nextList.length - newExercisesCountStart;
+    const fromCalendar = viewMode === 'calendar';
     $('importMemoDialog').close();
     if (activePart !== 'ALL') {
       activePart = 'ALL';
       localStorage.setItem(prefix + 'part', 'ALL');
     }
-    if (importedIds.size === 1) {
+    if (fromCalendar) {
+      // 달력에서 가져왔으면 달력에 머문다
+    } else if (importedIds.size === 1) {
       id = [...importedIds][0];
       viewMode = 'exercise';
       localStorage.setItem(prefix + 'selected', id);
