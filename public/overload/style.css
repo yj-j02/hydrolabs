@@ -5637,3 +5637,267 @@ body.has-action-bar .rest-bar {
 .wp-rows .current-panel .hero-reason {
   font-size: 12.5px;
 }
+
+/* ===== 상단 운동 타이머: 오늘의 목표 카드와 같은 hydro 웨이브 그라데이션 ===== */
+.workout-top {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 20px;
+  border: 0;
+  border-radius: 24px;
+  color: #ffffff;
+  background: linear-gradient(45deg, #0b1f3a 0%, #1c457a 56%, #5f86b4 100%);
+  box-shadow: var(--shadow-hero);
+}
+
+.workout-top .timer-row {
+  align-items: center;
+}
+
+.workout-top .timer-info {
+  gap: 8px;
+}
+
+.workout-top .timer-state-pill {
+  padding: 5px 11px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.workout-top .timer-state-pill.is-running {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.workout-top .timer-state-pill.is-running::before {
+  background: #5be08f;
+}
+
+.workout-top .timer-state-pill.is-done {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.workout-top .timer-total-sub {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.workout-top .timer-clock {
+  color: #ffffff;
+  font-size: 40px;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  text-shadow: none;
+}
+
+.workout-top .timer-clock-caption {
+  display: inline;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.workout-top .timer-start-btn {
+  background: #ffffff;
+  color: var(--navy);
+  box-shadow: none;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.workout-top .timer-start-btn:hover {
+  background: #eaf2ff;
+}
+
+.workout-top .timer-start-btn.is-running {
+  background: rgba(11, 31, 58, 0.34);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: none;
+}
+
+.workout-top .timer-finish-btn {
+  background: rgba(11, 31, 58, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.workout-top .timer-finish-btn:hover {
+  background: rgba(11, 31, 58, 0.52);
+}
+
+@media (max-width: 520px) {
+  .workout-top .timer-clock {
+    font-size: 34px;
+  }
+
+  .workout-top .timer-clock-caption {
+    display: none;
+  }
+
+  .workout-top .timer-row .timer-controls {
+    width: auto;
+  }
+}
+
+/* ===== 휴식 타이머 물 병: 숫자는 흰색, 그림자 없이 (병 속은 남색, 물은 밝은 파랑) ===== */
+.rs-vessel {
+  fill: #0f2a4d;
+}
+
+.rs-vessel-rim {
+  stroke: #0b1f3a;
+}
+
+.rs-wave path {
+  fill: url(#rsWaterGrad);
+}
+
+.rs-water-wrap .rs-ring-center strong {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+.rs-water-wrap .rs-ring-center span {
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: none;
+}
+
+/* ===== 휴식 중 / 휴식 끝 미니 팝업: 파스텔 + 물결 ===== */
+.rest-bar {
+  position: fixed;
+  overflow: hidden;
+  background: linear-gradient(120deg, #dbeafe 0%, #e6efff 55%, #ece6ff 100%);
+  color: var(--navy);
+  border: 1px solid rgba(120, 160, 220, 0.35);
+  box-shadow: 0 10px 26px rgba(60, 100, 170, 0.18);
+}
+
+.rest-bar.is-over {
+  background: linear-gradient(120deg, #d6f5e6 0%, #e4f8ee 55%, #e3f4ff 100%);
+  border-color: rgba(70, 180, 130, 0.35);
+  box-shadow: 0 10px 26px rgba(50, 150, 110, 0.18);
+}
+
+.rb-waves {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  height: 70%;
+  pointer-events: none;
+}
+
+.rb-wave {
+  animation: rb-wave-move 7s linear infinite;
+}
+
+.rb-wave-b {
+  animation-duration: 11s;
+  animation-direction: reverse;
+}
+
+@keyframes rb-wave-move {
+  from { transform: translateX(0); }
+  to { transform: translateX(-400px); }
+}
+
+.rb-w1 {
+  fill: rgba(130, 175, 240, 0.38);
+}
+
+.rb-w2 {
+  fill: rgba(170, 150, 240, 0.26);
+}
+
+.rest-bar.is-over .rb-w1 {
+  fill: rgba(90, 200, 150, 0.35);
+}
+
+.rest-bar.is-over .rb-w2 {
+  fill: rgba(120, 190, 240, 0.28);
+}
+
+.rest-bar .rest-bar-main,
+.rest-bar .rest-bar-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.rest-bar .rest-bar-label {
+  color: #3f5675;
+  font-weight: 750;
+}
+
+.rest-bar.is-over .rest-bar-label {
+  color: #1f6b4c;
+}
+
+.rest-bar .rest-bar-time {
+  color: var(--navy);
+  text-shadow: none;
+}
+
+.rb-skip {
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--navy);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 850;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.rest-bar.is-over .rb-skip {
+  color: #1f6b4c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-wave {
+    animation: none;
+  }
+}
+
+/* 상단 타이머 줄바꿈 방지 */
+.workout-top .timer-state-pill,
+.workout-top .timer-total-sub {
+  white-space: nowrap;
+}
+
+.workout-top .timer-top-row {
+  gap: 8px;
+}
+
+/* 좁은 화면: 상단 타이머 버튼이 잘리지 않게 아래로 내림 */
+@media (max-width: 430px) {
+  .workout-top .timer-row {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  .workout-top .timer-controls {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+  }
+  .workout-top .timer-controls button {
+    flex: 1 1 0;
+    justify-content: center;
+    white-space: nowrap;
+  }
+}
