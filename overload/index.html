@@ -85,8 +85,13 @@
         </section>
     </section>
 
-    <div id="exerciseLayout" class="layout">
+    <div id="exerciseLayout" class="layout today-layout">
       <div class="primary-col">
+        <div id="legacyHolders" hidden>
+          <div id="routineBar" class="routine-bar" aria-label="오늘 운동 순서" hidden></div>
+          <p id="nowSolo" class="now-solo" hidden></p>
+        </div>
+
         <section id="routineWelcomeCard" class="card hero-card routine-welcome-card" aria-label="오늘 운동 순서 정하기" hidden>
           <svg aria-hidden="true" class="hero-waves" viewBox="0 0 600 180" preserveAspectRatio="none">
             <path d="M0,78 C120,48 220,108 360,72 C470,44 540,68 600,56 L600,180 L0,180 Z" fill="rgba(255,255,255,0.08)"/>
@@ -94,6 +99,49 @@
           </svg>
           <div class="hero-content" id="routineWelcomeBody"></div>
         </section>
+
+        <section class="card workout-top" id="workoutTop" aria-label="운동 타이머">
+            <div class="timer-row" aria-label="운동 타이머">
+              <div class="timer-info">
+                <div class="timer-top-row">
+                  <span id="timerStatePill" class="timer-state-pill">대기 중</span>
+                  <span class="timer-total-sub" id="timerTotalSub">총 누적 0분</span>
+                </div>
+                <div class="timer-clock-row">
+                  <strong id="timerDisplay" class="timer-clock">00:00</strong>
+                  <span class="timer-clock-caption">오늘 운동 시간</span>
+                </div>
+              </div>
+              <div class="timer-controls">
+                <button type="button" id="timerToggle" class="timer-start-btn">▶ 운동 시작</button>
+                <button type="button" id="timerFinish" class="timer-finish-btn" hidden>✓ 운동 끝내기</button>
+              </div>
+            </div>
+        </section>
+
+        <section class="card workout-plan" id="workoutPlan" aria-label="오늘 운동 목록">
+          <div class="wp-head">
+            <div class="wp-count-wrap">
+              <strong id="wpCount">총 0개</strong>
+              <span id="wpDone" class="wp-done"></span>
+            </div>
+            <div class="wp-tools">
+              <button type="button" id="wpReorder" class="wp-tool-btn">↕ 순서 변경</button>
+              <button type="button" id="wpCircuit" class="wp-tool-btn">🔗 묶음세트</button>
+            </div>
+          </div>
+        <section class="card circuit-card wp-circuit" id="circuitCard" aria-label="서킷 기록"></section>
+          <div id="wpRows" class="wp-rows"></div>
+          <div class="wp-foot">
+            <button type="button" id="wpAdd" class="wp-add-btn">＋ 운동 추가하기</button>
+            <div class="wp-foot-links">
+              <button type="button" id="wpManage" class="wp-link-btn">종목 관리</button>
+              <button type="button" id="wpImport" class="wp-link-btn">📋 이전 기록 가져오기</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="currentPanel" class="current-panel">
         <section id="heroTargetCard" class="card hero-card">
           <svg aria-hidden="true" class="hero-waves" viewBox="0 0 600 180" preserveAspectRatio="none">
             <path d="M0,78 C120,48 220,108 360,72 C470,44 540,68 600,56 L600,180 L0,180 Z" fill="rgba(255,255,255,0.08)"/>
@@ -121,29 +169,7 @@
           </div>
         </section>
 
-        <section class="card circuit-card" id="circuitCard" aria-label="서킷 기록"></section>
-
         <section class="card session-card">
-          <div class="now-panel" aria-label="지금 운동 · 타이머">
-            <div id="routineBar" class="routine-bar" aria-label="오늘 운동 순서" hidden></div>
-            <p id="nowSolo" class="now-solo" hidden></p>
-            <div class="timer-row" aria-label="운동 타이머">
-              <div class="timer-info">
-                <div class="timer-top-row">
-                  <span id="timerStatePill" class="timer-state-pill">대기 중</span>
-                  <span class="timer-total-sub" id="timerTotalSub">총 누적 0분</span>
-                </div>
-                <div class="timer-clock-row">
-                  <strong id="timerDisplay" class="timer-clock">00:00</strong>
-                  <span class="timer-clock-caption">오늘 운동 시간</span>
-                </div>
-              </div>
-              <div class="timer-controls">
-                <button type="button" id="timerToggle" class="timer-start-btn">▶ 운동 시작</button>
-                <button type="button" id="timerFinish" class="timer-finish-btn" hidden>✓ 운동 끝내기</button>
-              </div>
-            </div>
-          </div>
           <div class="section-head">
             <div>
               <h2>세트 기록</h2>
@@ -186,16 +212,27 @@
           </form>
           <p role="status" class="notice" id="notice"></p>
         </section>
+        </div>
       </div>
+    </div>
 
-      <aside class="side-col">
+    <section id="overviewExtra" class="overview-extra" hidden>
+      <div class="card ov-ex-picker">
+        <div>
+          <p class="kicker">PROGRESS</p>
+          <h2>종목별 성장 추이 · 운동 기록</h2>
+        </div>
+        <label class="ov-ex-select-wrap">
+          <span>종목 선택</span>
+          <select id="ovExSelect" class="ov-ex-select"></select>
+        </label>
+      </div>
         <section class="card trend-card">
           <div class="section-head">
             <div>
               <p class="kicker">PROGRESS</p>
               <h2>성장 추이</h2>
             </div>
-            <button type="button" id="openOverviewBtn" class="soft-btn">내 전체 운동 기록 ↗</button>
           </div>
           <div id="trend"></div>
         </section>
@@ -210,8 +247,7 @@
           </div>
           <div id="history"></div>
         </section>
-      </aside>
-    </div>
+    </section>
 
     <footer id="syncInfo" role="status"></footer>
   </main>
@@ -678,6 +714,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261208-ui13"></script>
+  <script type="module" src="app.js?v=20261208-ui15"></script>
 </body>
 </html>
