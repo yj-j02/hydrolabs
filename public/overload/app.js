@@ -226,21 +226,22 @@ function computeScientificPrescription(p) {
     intensityPct = '70–85% 1RM';
     repRange = '6–10회';
     rirTarget = '1–3 RIR';
-    restTime = '2–3분';
+    restTime = '1.5–2.5분';
     notes.push('Helms·Schoenfeld 감량기 가이드: 회복 에너지가 제한되므로 주간 세트 수를 1/3가량 줄이되 중량 강도(70–85%)를 유지해야 근손실을 막습니다.');
   } else if (phase === 'bulk') {
     weeklySets = p.experience === 'advanced' ? '14–20세트' : '12–16세트';
     intensityPct = '65–85% 1RM';
     repRange = '6–12회';
     rirTarget = '0–2 RIR';
-    restTime = '2–3분 (고중량 3–4분)';
+    restTime = '1.5–2.5분';
     notes.push('Schoenfeld 근비대 가이드: 잉여 칼로리로 회복력이 높아 부위별 주 12–20세트의 다세트 볼륨과 적극적인 점진적 과부하가 유리합니다.');
+    notes.push('세트 간 휴식: 메타분석(Singer 2024)에서 근비대는 60초 초과 시 소폭 유리했고 90초를 넘기면 차이가 거의 없었어요. 복합운동·고중량 세트만 2–3분까지 늘리세요.');
   } else {
     weeklySets = '10–15세트';
     intensityPct = '65–82% 1RM';
     repRange = '6–12회';
     rirTarget = '1–2 RIR';
-    restTime = '2–3분';
+    restTime = '1.5–2.5분';
     notes.push('ACSM 중·상급 재구성 기준: 부위별 주 2회 빈도로 총 10–15세트를 1–2 RIR 강도로 수행하세요.');
   }
 
