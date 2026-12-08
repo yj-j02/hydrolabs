@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B1F3A">
+  <title>flow · hydro labs</title>
+  <link rel="icon" href="../logos/flow_app_icon.svg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="style.css?v=20261208-f1">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./">
+        <img src="../logos/flow_app_icon.svg" alt="">
+        <span class="brand-title">flow</span>
+        <span class="brand-sub">by hydro labs</span>
+      </a>
+      <div class="clock-line" id="clockLine"></div>
+      <div class="top-actions">
+        <button type="button" class="chip" id="googleBtn"><i class="dot"></i><span>Google 연결</span></button>
+        <button type="button" class="chip" id="notifyBtn">🔔<span class="hide-sm"> 알림</span></button>
+        <button type="button" class="chip" id="settingsBtn" aria-label="설정">⚙</button>
+        <button type="button" class="chip is-dark" id="pasteBtn">📋<span class="hide-sm"> 붙여넣기</span></button>
+        <button type="button" class="chip is-blue" id="addBtn">＋ 추가</button>
+      </div>
+    </div>
+    <nav class="filters" id="filters" aria-label="카테고리"></nav>
+  </header>
+
+  <div id="warpBadge" class="warp-badge" hidden></div>
+  <div id="sampleBanner" class="sample-banner" hidden>
+    <span>지금 보이는 건 <b>예시 데이터</b>예요. 둘러본 뒤 지우고 내 일정을 넣어 보세요.</span>
+    <button type="button" id="clearSample">예시 지우기</button>
+  </div>
+
+  <main class="page" id="page">
+    <section class="welcome card" id="welcome" hidden>
+      <img src="../logos/flow_app_icon.svg" alt="" class="welcome-icon">
+      <h1>마감이 물처럼 빠져나가는 게 보이는 대시보드</h1>
+      <p>학교 과제·시험, 취업 전형, 근로, 여행, 개인 프로젝트까지 한곳에 모아요. 마감이 가까울수록 물이 줄고 색이 파랑 → 노랑 → 빨강으로 바뀌어요.</p>
+      <div class="welcome-actions">
+        <button type="button" class="btn primary" id="startSample">예시 데이터로 둘러보기</button>
+        <button type="button" class="btn" id="startEmpty">빈 상태로 시작</button>
+      </div>
+    </section>
+
+    <div class="layout" id="dash">
+      <div class="col-main">
+        <section id="hero" class="hero" data-o="1"></section>
+
+        <section class="card" data-o="3">
+          <div class="card-head">
+            <div><p class="kicker">DEADLINES</p><h2>마감 물통 <small>남은 시간만큼 물이 남아 있어요</small></h2></div>
+            <button type="button" class="ghost" id="toggleDone">완료한 것 보기</button>
+          </div>
+          <div class="vessels" id="vessels"></div>
+          <div class="legend">
+            <div class="legend-bar"></div>
+            <div class="legend-ticks"><span>7일+</span><span>3~7일</span><span>1~3일</span><span>24시간</span><span>3시간 · 깜빡</span><span>지남</span></div>
+          </div>
+        </section>
+
+        <section class="card" data-o="4">
+          <div class="card-head">
+            <div><p class="kicker">THIS WEEK</p><h2>이번 주 수위 <small>수업·근로·일정·마감이 쌓인 만큼 물이 차요</small></h2></div>
+          </div>
+          <div class="week" id="week"></div>
+        </section>
+
+        <section class="card" data-o="5">
+          <div class="card-head">
+            <div><p class="kicker">TIME RIVER</p><h2>앞으로 14일 <small>마감이 물방울처럼 '지금' 쪽으로 흘러와요</small></h2></div>
+          </div>
+          <div class="river-wrap" id="river"></div>
+        </section>
+      </div>
+
+      <aside class="col-side">
+        <section class="card" data-o="2">
+          <div class="card-head">
+            <div><p class="kicker">TODAY</p><h2>오늘</h2></div>
+            <div class="today-stats" id="todayStats"></div>
+          </div>
+          <div id="today"></div>
+        </section>
+
+        <section class="card" data-o="6">
+          <div class="card-head"><div><p class="kicker">ROUTINE</p><h2>매일 루틴</h2></div></div>
+          <div id="routines"></div>
+        </section>
+
+        <section class="card" id="inboxCard" data-o="7" hidden>
+          <div class="card-head">
+            <div><p class="kicker">INBOX → FLOW</p><h2>메일·캘린더에서 찾은 일정</h2></div>
+            <button type="button" class="ghost" id="syncBtn">↻ 다시 찾기</button>
+          </div>
+          <div id="inbox"></div>
+        </section>
+
+        <section class="card" id="pipelineCard" data-o="8">
+          <div class="card-head"><div><p class="kicker">JOB PIPELINE</p><h2>취활 흐름</h2></div></div>
+          <div id="pipeline"></div>
+        </section>
+
+        <section class="card" data-o="9">
+          <div class="card-head"><div><p class="kicker">PROJECTS</p><h2>프로젝트 <small>손 안 댄 날이 길수록 물이 말라요</small></h2></div></div>
+          <div id="projects"></div>
+        </section>
+      </aside>
+    </div>
+    <p class="foot">flow · hydro labs — 데이터는 이 브라우저에만 저장돼요. 설정에서 백업할 수 있어요.</p>
+  </main>
+
+  <!-- 항목 추가·수정 -->
+  <dialog id="itemDialog" class="modal">
+    <form method="dialog" id="itemForm">
+      <div class="modal-head">
+        <h3 id="itemDialogTitle">항목 추가</h3>
+        <button type="button" class="x" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field"><span>제목</span><input name="title" required maxlength="80" placeholder="예: 통계학 과제 3 제출"></label>
+        <div class="seg" id="kindSeg">
+          <button type="button" data-kind="deadline">⏳ 마감</button>
+          <button type="button" data-kind="event">📅 일정</button>
+          <button type="button" data-kind="routine">🔁 매일 루틴</button>
+          <button type="button" data-kind="project">🛠 프로젝트</button>
+        </div>
+        <label class="field"><span>카테고리</span><select name="cat" id="catSelect"></select></label>
+        <div class="row2" data-show="deadline">
+          <label class="field"><span>마감 일시</span><input type="datetime-local" name="due"></label>
+          <label class="field"><span>예상 소요(분)</span><input type="number" name="est" min="0" max="1440" step="5" placeholder="30"></label>
+        </div>
+        <div class="row2" data-show="event">
+          <label class="field"><span>시작</span><input type="datetime-local" name="start"></label>
+          <label class="field"><span>끝</span><input type="datetime-local" name="end"></label>
+        </div>
+        <div class="field" data-show="event">
+          <span>매주 반복 (수업·근로처럼)</span>
+          <div class="days" id="repeatDays"></div>
+        </div>
+        <div class="row2" data-show-cat="job">
+          <label class="field"><span>회사</span><input name="company" maxlength="40" placeholder="회사 이름"></label>
+          <label class="field"><span>전형 단계</span><select name="stage">
+            <option value="">-</option>
+            <option value="info">설명회</option>
+            <option value="es">ES·서류</option>
+            <option value="test">적성검사</option>
+            <option value="interview">면접</option>
+            <option value="final">최종</option>
+            <option value="offer">내정</option>
+          </select></label>
+        </div>
+        <label class="field"><span>링크</span><input name="link" type="url" placeholder="https://"></label>
+        <label class="field"><span>메모</span><textarea name="note" rows="2" maxlength="400"></textarea></label>
+        <label class="field" data-show="deadline"><span>상태</span><select name="status">
+          <option value="open">진행 중</option>
+          <option value="done">완료</option>
+          <option value="skip">진행 안 함</option>
+          <option value="wait">결과 대기</option>
+        </select></label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn danger" id="deleteItem">삭제</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>취소</button>
+        <button type="submit" class="btn primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 붙여넣기 -->
+  <dialog id="pasteDialog" class="modal wide">
+    <div class="modal-head">
+      <h3>공지·메일·공고 붙여넣기</h3>
+      <button type="button" class="x" data-close>✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint">LMS 공지, 에브리타임, 취업 사이트 메일, 카톡 공지 등을 그대로 붙여넣으면 날짜와 시간을 찾아 일정으로 바꿔요. 한국어·일본어 둘 다 돼요.</p>
+      <textarea id="pasteInput" rows="7" placeholder="예:&#10;【青葉商事】エントリーシート提出締切：2026/12/10(水) 23:59&#10;[통계학] 과제 3 제출기한: 12월 11일 오후 11시 59분까지&#10;Kumo Tech 会社説明会 12月13日（土）14:00〜15:30"></textarea>
+      <div id="pastePreview" class="paste-preview"></div>
+    </div>
+    <div class="modal-foot">
+      <span class="hint" id="pasteCount"></span>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>취소</button>
+      <button type="button" class="btn primary" id="pasteApply" disabled>선택한 것 추가</button>
+    </div>
+  </dialog>
+
+  <!-- 설정 -->
+  <dialog id="settingsDialog" class="modal">
+    <div class="modal-head">
+      <h3>설정</h3>
+      <button type="button" class="x" data-close>✕</button>
+    </div>
+    <div class="modal-body">
+      <h4>Google 연동</h4>
+      <p class="hint">구글 캘린더 일정을 읽어 와 오늘·이번 주·14일 화면에 겹쳐 보여주고, Gmail에서 마감이 적힌 메일을 찾아 후보로 보여줘요. 찾은 건 체크해야 추가돼요.
+        처음 한 번 Google Cloud에서 OAuth 클라이언트 ID(웹 애플리케이션)를 만들어 아래에 넣어야 해요.</p>
+      <label class="field"><span>OAuth 클라이언트 ID</span><input id="clientIdInput" placeholder="xxxxxxxx.apps.googleusercontent.com"></label>
+      <details class="howto">
+        <summary>클라이언트 ID 만드는 법</summary>
+        <ol>
+          <li>console.cloud.google.com → 새 프로젝트 만들기</li>
+          <li>API 및 서비스 → 라이브러리에서 <b>Google Calendar API</b>, <b>Gmail API</b> 사용 설정</li>
+          <li>OAuth 동의 화면 → 외부 · 테스트 모드로 만들고, 테스트 사용자에 내 Gmail 주소 추가</li>
+          <li>사용자 인증 정보 → OAuth 클라이언트 ID → 웹 애플리케이션 → 승인된 자바스크립트 원본에 <code id="originHint"></code> 추가</li>
+          <li>만들어진 클라이언트 ID를 위 칸에 붙여넣기</li>
+        </ol>
+        <p class="hint">테스트 모드에서는 로그인할 때 "확인되지 않은 앱" 경고가 뜰 수 있어요. 내가 만든 앱이면 계속 진행하면 돼요. 접근 권한은 읽기 전용(캘린더·Gmail)만 요청해요.</p>
+      </details>
+      <label class="check-row"><input type="checkbox" id="useGmail" checked> Gmail에서 마감 메일 찾기</label>
+      <label class="field"><span>Gmail 검색어 (고급)</span><input id="gmailQuery"></label>
+
+      <h4>알림</h4>
+      <p class="hint">이 탭이 열려 있는 동안 마감 24시간 전·3시간 전에 브라우저 알림을 보내요.</p>
+
+      <h4>백업</h4>
+      <div class="btn-row">
+        <button type="button" class="btn" id="exportBtn">JSON으로 내보내기</button>
+        <label class="btn">JSON 불러오기<input type="file" id="importFile" accept="application/json" hidden></label>
+      </div>
+
+      <h4>시간 빨리 감기 (디버그)</h4>
+      <p class="hint">색이 바뀌는 걸 미리 보려고 앱 안의 '지금'을 앞으로 옮겨요. 실제 데이터는 안 바뀌어요.</p>
+      <div class="warp-row"><input type="range" id="warpRange" min="0" max="336" step="1" value="0"><b id="warpLabel">0시간</b></div>
+
+      <h4>초기화</h4>
+      <div class="btn-row">
+        <button type="button" class="btn" id="loadSampleBtn">예시 데이터 다시 넣기</button>
+        <button type="button" class="btn danger" id="wipeBtn">모든 데이터 지우기</button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="spacer"></span>
+      <button type="button" class="btn primary" id="saveSettings">저장</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="app.js?v=20261208-f1"></script>
+</body>
+</html>
