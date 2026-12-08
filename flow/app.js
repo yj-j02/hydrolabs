@@ -402,7 +402,7 @@ function renderWeek() {
         .slice(0, 5)
         .map((x) => `<i style="background:${STAGES[stageOf(leftMs(x) / HOUR)].c1}" title="${esc(x.title)}"></i>`)
         .join('');
-      const wave = (yy) => `M-30 ${yy} q8 -4 16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 V${H} H-30Z`;
+      const wave = (yy) => `M-40 ${yy} q10 -3.5 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V${H} H-40Z`;
       return `<div class="wcol${i === 0 ? ' is-today' : ''}${over ? ' is-over' : ''}" title="고정 일정 ${fmtMin(Math.round(d.fixed))} · 마감 작업 ${fmtMin(d.work)}">
         <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
           <defs><clipPath id="${id}"><rect x="10" y="14" width="${W - 20}" height="${H - 22}" rx="16"/></clipPath></defs>
