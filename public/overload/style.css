@@ -5044,3 +5044,53 @@ body.has-action-bar .rest-bar {
 .rs-why {
   color: var(--text-muted);
 }
+
+/* 마지막 세트 난이도 시트 */
+.es-sub {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.es-sub b {
+  color: var(--blue-dark);
+}
+
+.es-choices {
+  display: grid;
+  gap: 10px;
+}
+
+.es-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 16px 18px;
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.es-btn:hover,
+.es-btn:active {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.es-btn strong {
+  font-size: 16px;
+  font-weight: 850;
+}
+
+.es-btn span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}

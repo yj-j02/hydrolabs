@@ -2103,6 +2103,23 @@ function isExerciseDoneToday(exId, d = today) {
   return sessionsFor(exId).some((r) => r.date === d);
 }
 
+/* 운동 하나를 저장한 뒤 바로 넘어갈 다음 종목: 오늘 순서가 있으면 순서대로, 없으면 아직 안 한 다음 종목 */
+function nextExerciseIdAfter(finishedId) {
+  const rIds = getTodayRoutineIds();
+  if (rIds.includes(finishedId)) {
+    const n = findNextRoutineId(finishedId, rIds);
+    return n && n !== finishedId ? n : null;
+  }
+  if (rIds.length) return null;
+  const list = getExercises();
+  const i = list.findIndex((e) => e.id === finishedId);
+  for (let k = 1; k < list.length; k++) {
+    const e = list[(i + k) % list.length];
+    if (e.id !== finishedId && !isExerciseDoneToday(e.id)) return e.id;
+  }
+  return null;
+}
+
 function findNextRoutineId(fromId, rIds = getTodayRoutineIds()) {
   if (!rIds.length) return null;
   const idx = rIds.indexOf(fromId);
@@ -3297,9 +3314,7 @@ function renderActionBar() {
   const doneCount = [...done].filter((k) => k < rows.length).length;
   const idx = firstTodoSetIdx();
   const exName = currentExercise()?.name || '';
-  const rIds = getTodayRoutineIds();
-  const nextRoutineId = rIds.length ? findNextRoutineId(id, rIds) : null;
-  const nextName = nextRoutineId && nextRoutineId !== id ? getExercises().find((e) => e.id === nextRoutineId)?.name : '';
+  const nextName = getExercises().find((e) => e.id === nextExerciseIdAfter(id))?.name || '';
   $('abEx').innerHTML = `<b>${escHtml(exName)}</b> · ${doneCount}/${rows.length}세트${nextName ? ` <span class="ab-next">→ 다음 ${escHtml(nextName)}</span>` : ''}`;
   const doneBtn = $('abDone');
   doneBtn.textContent = idx === -1 ? '✓ 기록 저장하기' : `${idx + 1}세트 완료`;
@@ -3327,8 +3342,7 @@ function completeSet(i) {
     setGuide.rest = null;
     renderRestBar();
     closeRestSheet();
-    showNotice('마지막 세트까지 완료! 체감 난이도를 고르고 저장해 주세요.', false);
-    $('effortChoices')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    openEffortSheet();
   } else {
     startRest(next); // 세트 끝나면 바로 휴식 타이머 시작
     openRestSheet();
@@ -3341,13 +3355,48 @@ function onActionDone() {
     completeSet(idx);
     return;
   }
-  if (!$('effort').value) {
-    showNotice('마지막 세트가 어땠는지 먼저 골라 주세요.', true);
-    $('effortChoices')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (!['room', 'hard'].includes($('effort').value)) {
+    openEffortSheet();
     return;
   }
   $('session').requestSubmit();
 }
+
+/* ---------- 마지막 세트 후: 난이도 고르면 저장 + 바로 다음 운동 ---------- */
+function openEffortSheet() {
+  const nextId = nextExerciseIdAfter(id);
+  const nextName = getExercises().find((e) => e.id === nextId)?.name;
+  const sheet = $('effortSheet');
+  sheet.innerHTML = `
+    <div class="rs-handle" data-es="close"></div>
+    <div class="rs-head">
+      <strong>${escHtml(currentExercise()?.name || '')} 끝! 마지막 세트는 어땠나요?</strong>
+      <button type="button" class="rs-close" data-es="close">나중에</button>
+    </div>
+    <p class="es-sub">${nextName ? `고르면 저장하고 바로 <b>${escHtml(nextName)}</b>(으)로 넘어가요.` : '고르면 오늘 기록을 저장해요.'}</p>
+    <div class="es-choices">
+      <button type="button" class="es-btn" data-es-effort="room"><strong>2회 이상 더 가능</strong><span>다음 세션 증량 · 반복 추가</span></button>
+      <button type="button" class="es-btn" data-es-effort="hard"><strong>0–1회 더 가능</strong><span>현재 목표 유지</span></button>
+    </div>`;
+  sheet.hidden = false;
+  $('restSheetBackdrop').hidden = false;
+}
+
+function closeEffortSheet() {
+  $('effortSheet').hidden = true;
+  if (!setGuide.sheetOpen) $('restSheetBackdrop').hidden = true;
+}
+
+$('effortSheet').addEventListener('click', (event) => {
+  const eff = event.target.closest('[data-es-effort]');
+  if (eff) {
+    document.querySelector(`#effortChoices [data-effort="${eff.dataset.esEffort}"]`)?.click();
+    closeEffortSheet();
+    $('session').requestSubmit();
+    return;
+  }
+  if (event.target.closest('[data-es="close"]')) closeEffortSheet();
+});
 
 /* ---------- 알림 ---------- */
 function playRestDone() {
@@ -3632,9 +3681,15 @@ $('restSheet').addEventListener('keydown', (event) => {
   }
 });
 
-$('restSheetBackdrop').addEventListener('click', closeRestSheet);
+$('restSheetBackdrop').addEventListener('click', () => {
+  closeRestSheet();
+  closeEffortSheet();
+});
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && setGuide.sheetOpen) closeRestSheet();
+  if (event.key === 'Escape') {
+    if (setGuide.sheetOpen) closeRestSheet();
+    if (!$('effortSheet').hidden) closeEffortSheet();
+  }
 });
 
 /* 이벤트 위임: 세트 행 / 설정 요약 / 미니 바 / 액션바 */
@@ -3913,7 +3968,7 @@ $('session').onsubmit = async (event) => {
   await flushTimerRecord(true);
 
   const rIds = getTodayRoutineIds();
-  const nextId = !wasSaved && rIds.includes(finishedId) ? findNextRoutineId(finishedId, rIds) : null;
+  const nextId = !wasSaved ? nextExerciseIdAfter(finishedId) : null;
   if (nextId && nextId !== finishedId) {
     const nextEx = getExercises().find((e) => e.id === nextId);
     lastAutoAdvanced = { fromId: finishedId, fromName: finishedName, toId: nextId };
