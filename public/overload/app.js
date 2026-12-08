@@ -2140,7 +2140,7 @@ function findNextRoutineId(fromId, rIds = getTodayRoutineIds()) {
 }
 
 function scrollToWorkoutTop() {
-  const topTarget = document.querySelector('#routineBar:not([hidden]), .hero-card');
+  const topTarget = document.querySelector('#workoutPlan:not([hidden])') || document.querySelector('.hero-card');
   if (!topTarget) return;
   const y = Math.max(0, topTarget.getBoundingClientRect().top + window.scrollY - 76);
   window.scrollTo({ top: y, behavior: 'smooth' });
@@ -2376,6 +2376,7 @@ function renderRoutineWelcomeBody(list = getExercises()) {
 }
 
 function renderRoutineControls() {
+  renderWorkoutPlan();
   const list = getExercises();
   const byId = new Map(list.map((ex) => [ex.id, ex]));
   const rIds = getTodayRoutineIds(list);
@@ -2671,8 +2672,10 @@ function render() {
   $('overviewSection').hidden = viewMode !== 'overview';
   $('communitySection').hidden = viewMode !== 'community';
   syncTopNav();
-  $('partTabs').hidden = viewMode === 'community';
-  $('exercises').hidden = viewMode !== 'exercise';
+  $('partTabs').hidden = viewMode !== 'overview';
+  $('exercises').hidden = true;
+  $('overviewExtra').hidden = viewMode !== 'overview';
+  if (viewMode === 'overview') renderOverviewExerciseSelect();
   renderCircuit();
   $('heroPartBadge').textContent = ex.part;
   $('exercise').textContent = ex.name;
@@ -2738,7 +2741,7 @@ function render() {
   renderRoutineControls();
   renderTimerControls();
   if (viewMode === 'overview') renderOverview();
-  else if (viewMode === 'exercise') drawProgress(logs);
+  else if (viewMode !== 'community') drawProgress(logs);
   renderCommunity();
 }
 
@@ -3014,11 +3017,140 @@ function changeSets(add) {
 
 
 
+/* ==================== TODAY WORKOUT PLAN (한 장짜리 오늘 운동 목록) ==================== */
+const planState = { panelOpen: true };
+const currentPanelEl = $('currentPanel');
+
+function fmtPlanSets(reps, kg, weighted) {
+  const arr = (reps || []).filter((n) => Number.isFinite(Number(n)));
+  if (!arr.length) return '';
+  const same = arr.every((n) => n === arr[0]);
+  const body = same ? `${arr.length}세트 X ${arr[0]}회` : `${arr.length}세트 · ${arr.join('/')}회`;
+  return weighted && Number(kg) > 0 ? `+${kg}kg · ${body}` : body;
+}
+
+function planSummaryFor(ex) {
+  try {
+    const logs = sessionsFor(ex.id);
+    const todayLog = logs.find((r) => r.date === today);
+    if (todayLog) {
+      return `${todayLog.reps.length}세트 · 총 ${total(todayLog.reps.map(Number))}회 완료`;
+    }
+    if (ex.id === id && target) return fmtPlanSets(target.reps, target.kg, Boolean(ex.weighted));
+    const rec = recommend(settings(ex.id), logs.filter((r) => r.date < today), Boolean(ex.weighted), ex);
+    return fmtPlanSets(rec.reps, rec.kg, Boolean(ex.weighted));
+  } catch {
+    return '';
+  }
+}
+
+function renderOverviewExerciseSelect() {
+  const sel = $('ovExSelect');
+  if (!sel) return;
+  const list = getExercises();
+  sel.innerHTML = list.map((e) => `<option value="${escHtml(e.id)}"${e.id === id ? ' selected' : ''}>${escHtml(e.name)}</option>`).join('');
+}
+
+$('ovExSelect')?.addEventListener('change', (event) => {
+  const next = event.target.value;
+  if (!next || next === id) return;
+  id = next;
+  localStorage.setItem(prefix + 'selected', id);
+  showAllHistory = false;
+  render();
+});
+
+function renderWorkoutPlan() {
+  const planEl = $('workoutPlan');
+  if (!planEl) return;
+  const list = getExercises();
+  const showWelcome = shouldShowRoutineWelcome(list);
+  $('workoutTop').hidden = showWelcome;
+  planEl.hidden = showWelcome;
+  currentPanelEl.hidden = showWelcome;
+  if (showWelcome) {
+    renderActionBar();
+    return;
+  }
+
+  const rIds = getTodayRoutineIds(list);
+  const byId = new Map(list.map((e) => [e.id, e]));
+  const ids = rIds.length ? rIds : list.map((e) => e.id);
+  const outside = !ids.includes(id) && byId.has(id);
+  const doneCount = ids.filter((eid) => isExerciseDoneToday(eid)).length;
+  $('wpCount').textContent = `총 ${ids.length}개`;
+  $('wpDone').textContent = doneCount ? `· 완료 ${doneCount}` : '';
+  $('wpAdd').hidden = list.length >= 30;
+
+  const rows = $('wpRows');
+  const nodes = [];
+  const makeRow = (ex, idx, extra = false) => {
+    const done = isExerciseDoneToday(ex.id);
+    const active = ex.id === id;
+    const el = document.createElement('div');
+    el.className = `wp-row${active ? ' is-active' : ''}${done ? ' is-done' : ''}`;
+    el.dataset.wpId = ex.id;
+    const sub = planSummaryFor(ex);
+    el.innerHTML = `
+      <button type="button" class="wp-row-btn" data-wp-pick="${escHtml(ex.id)}" aria-expanded="${active ? String(planState.panelOpen) : 'false'}">
+        <span class="wp-badge">${done ? '✓' : extra ? '＋' : idx + 1}</span>
+        <span class="wp-main">
+          <strong class="wp-name">${escHtml(ex.name)}</strong>
+          <span class="wp-sub">${extra ? '오늘 순서 밖 · ' : ''}${escHtml(sub)}</span>
+        </span>
+        <span class="wp-chev" aria-hidden="true">${active ? (planState.panelOpen ? '⌃' : '⌄') : '›'}</span>
+      </button>
+      ${extra && rIds.length ? `<button type="button" class="wp-addroutine" data-wp-addroutine="${escHtml(ex.id)}">오늘 순서에 넣기</button>` : ''}`;
+    return el;
+  };
+  ids.forEach((eid, idx) => {
+    const ex = byId.get(eid);
+    if (ex) nodes.push(makeRow(ex, idx));
+  });
+  if (outside) nodes.push(makeRow(byId.get(id), ids.length, true));
+  rows.replaceChildren(...nodes);
+
+  const activeRow = rows.querySelector('.wp-row.is-active');
+  if (activeRow) activeRow.after(currentPanelEl);
+  else rows.append(currentPanelEl);
+  currentPanelEl.hidden = !planState.panelOpen;
+  renderActionBar();
+}
+
+$('wpRows').addEventListener('click', (event) => {
+  const add = event.target.closest('[data-wp-addroutine]');
+  if (add) {
+    saveTodayRoutineIds([...getTodayRoutineIds(), add.dataset.wpAddroutine]);
+    render();
+    return;
+  }
+  const pick = event.target.closest('[data-wp-pick]');
+  if (!pick) return;
+  const pickId = pick.dataset.wpPick;
+  if (pickId === id) {
+    planState.panelOpen = !planState.panelOpen;
+    renderWorkoutPlan();
+    return;
+  }
+  planState.panelOpen = true;
+  switchToExerciseId(pickId);
+  document.querySelector('.wp-row.is-active')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+$('wpReorder').addEventListener('click', openRoutineModal);
+$('wpAdd').addEventListener('click', openAddExerciseModal);
+$('wpManage').addEventListener('click', openManageExercisesModal);
+$('wpImport').addEventListener('click', openImportMemoModal);
+$('wpCircuit').addEventListener('click', () => {
+  if (!circuitState.open) $('circuitCard').querySelector('[data-cx-act="open"]')?.click();
+  $('circuitCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
 function setEmptyStateVisible(empty) {
   const tabs = $('partTabs');
   if (tabs) tabs.hidden = empty;
   if (empty) {
-    for (const el of ['exerciseLayout', 'overviewSection', 'communitySection', 'routineBar']) {
+    for (const el of ['exerciseLayout', 'overviewSection', 'overviewExtra', 'communitySection', 'routineBar']) {
       const node = $(el);
       if (node) node.hidden = true;
     }
@@ -3312,7 +3444,8 @@ function renderActionBar() {
   const bar = $('actionBar');
   if (!bar) return;
   const rows = document.querySelectorAll('#sets .set-row');
-  const show = viewMode === 'exercise' && rows.length > 0 && getExercises().length > 0;
+  const show =
+    viewMode === 'exercise' && rows.length > 0 && getExercises().length > 0 && !$('currentPanel').hidden && !$('workoutPlan').hidden;
   bar.hidden = !show;
   document.body.classList.toggle('has-action-bar', show);
   if (!show) return;
