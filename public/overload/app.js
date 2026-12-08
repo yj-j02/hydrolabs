@@ -3531,10 +3531,27 @@ function buildRestSheet() {
       <input id="restSecInput" class="rs-input" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 90 또는 1:30" aria-label="휴식 시간 직접 입력">
       <button type="button" class="rs-apply" data-rs="apply">적용</button>
     </div>
-    <div class="rs-ring-wrap">
-      <svg class="rs-ring" viewBox="0 0 200 200" aria-hidden="true">
-        <circle class="rs-ring-bg" cx="100" cy="100" r="88"></circle>
-        <circle class="rs-ring-fg" id="rsRing" cx="100" cy="100" r="88" stroke-dasharray="${RING_LEN.toFixed(1)}" stroke-dashoffset="0" transform="rotate(-90 100 100)"></circle>
+    <div class="rs-ring-wrap rs-water-wrap">
+      <svg class="rs-water" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <clipPath id="rsClip"><circle cx="100" cy="100" r="92"></circle></clipPath>
+          <linearGradient id="rsWaterGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#7fb0ee"></stop>
+            <stop offset="0.5" stop-color="#3f78bd"></stop>
+            <stop offset="1" stop-color="#1c457a"></stop>
+          </linearGradient>
+        </defs>
+        <circle class="rs-vessel" cx="100" cy="100" r="92"></circle>
+        <g clip-path="url(#rsClip)">
+          <g id="rsLevel" class="rs-level">
+            <g class="rs-wave rs-wave-back"><path d="M0 0 Q25 -9 50 0 T100 0 T150 0 T200 0 T250 0 T300 0 T350 0 T400 0 V260 H0 Z"></path></g>
+            <g class="rs-wave rs-wave-front"><path d="M0 0 Q25 9 50 0 T100 0 T150 0 T200 0 T250 0 T300 0 T350 0 T400 0 V260 H0 Z"></path></g>
+            <circle class="rs-bubble b1" cx="70" cy="190" r="4"></circle>
+            <circle class="rs-bubble b2" cx="118" cy="200" r="3"></circle>
+            <circle class="rs-bubble b3" cx="140" cy="185" r="5"></circle>
+          </g>
+        </g>
+        <circle class="rs-vessel-rim" cx="100" cy="100" r="92"></circle>
       </svg>
       <div class="rs-ring-center">
         <strong id="rsTime">2:00</strong>
@@ -3596,8 +3613,12 @@ function updateRestSheet() {
   }
   $('rsTime').textContent = timeText;
   $('rsSub').textContent = sub;
-  $('rsRing').setAttribute('stroke-dashoffset', String((RING_LEN * (1 - frac)).toFixed(1)));
-  $('rsRing').classList.toggle('is-over', Boolean(r) && left <= 0);
+  // 물 높이: 남은 시간 비율만큼 차 있고, 시간이 지날수록 물이 줄어든다
+  const y = 4 + (1 - frac) * 204;
+  $('rsLevel').style.transform = `translateY(${y.toFixed(1)}px)`;
+  const wrap = document.querySelector('.rs-water-wrap');
+  wrap.classList.toggle('is-over', Boolean(r) && left <= 0);
+  wrap.classList.toggle('is-idle', !r);
 }
 
 function openRestSheet() {
