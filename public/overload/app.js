@@ -2624,7 +2624,7 @@ function render() {
   $('communitySection').hidden = viewMode !== 'community';
   syncTopNav();
   $('partTabs').hidden = viewMode === 'community';
-  $('exercises').hidden = viewMode === 'community';
+  $('exercises').hidden = viewMode !== 'exercise';
   renderCircuit();
   $('heroPartBadge').textContent = ex.part;
   $('exercise').textContent = ex.name;
