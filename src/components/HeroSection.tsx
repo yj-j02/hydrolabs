@@ -135,7 +135,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                 {/* Card 3 (Bottom-Left): Overload */}
                 <a
                   href="./overload/"
-                  className="sm:animate-float-delay sm:absolute sm:-left-6 sm:bottom-8 z-20 flex items-center gap-2 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
+                  className="sm:animate-float-delay sm:absolute sm:-left-6 sm:bottom-16 z-20 flex items-center gap-2 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
                 >
                   <img
                     src="./logos/overload_app_icon.svg"
@@ -158,7 +158,7 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                 {/* Card 4 (Bottom-Right): hydro Quant */}
                 <a
                   href="#trading"
-                  className="sm:animate-float sm:absolute sm:-right-5 sm:bottom-6 z-20 flex items-center gap-2 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
+                  className="sm:animate-float sm:absolute sm:-right-5 sm:bottom-16 z-20 flex items-center gap-2 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
                 >
                   <img
                     src="./logos/quant_app_icon.svg?v=20261206-layered"
@@ -178,6 +178,33 @@ export function HeroSection({ totalProjects, liveCount }: HeroSectionProps) {
                     </div>
                     <p className="text-[10.5px] sm:text-[11px] font-medium text-[#6B7684] truncate">
                       24H 주식 자동매매
+                    </p>
+                  </div>
+                </a>
+
+                {/* Card 5 (Bottom-Center): flow */}
+                <a
+                  href="./flow/"
+                  className="col-span-2 mx-auto w-full max-w-[230px] sm:w-auto sm:max-w-none sm:animate-float-delay sm:absolute sm:left-1/2 sm:-translate-x-1/2 sm:-bottom-4 z-20 flex items-center gap-2 sm:gap-2.5 rounded-2xl border border-[#E5E8EB]/90 bg-white/95 px-3 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_14px_34px_rgba(0,27,55,0.1)] backdrop-blur-md transition-transform hover:scale-105"
+                >
+                  <img
+                    src="./logos/flow_app_icon.svg?v=20261208-flow"
+                    alt="flow 로고"
+                    className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl object-contain shadow-sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <img
+                        src="./logos/flow_wordmark.svg?v=20261208-flow"
+                        alt="hydro flow"
+                        className="h-2.5 sm:h-3 w-auto"
+                      />
+                      <span className="rounded-full bg-[#E8F3FF] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#1B64DA] whitespace-nowrap">
+                        BETA
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] sm:text-[11px] font-medium text-[#6B7684] truncate">
+                      마감·일정 통합 대시보드
                     </p>
                   </div>
                 </a>

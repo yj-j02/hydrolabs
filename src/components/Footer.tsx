@@ -40,6 +40,11 @@ export function Footer() {
                   </a>
                 </li>
                 <li>
+                  <a href="./flow/" className="hover:text-[#191F28] transition-colors">
+                    flow 통합 대시보드
+                  </a>
+                </li>
+                <li>
                   <a href="#archive" className="hover:text-[#191F28] transition-colors">
                     전체 아카이브
                   </a>

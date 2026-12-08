@@ -8,6 +8,11 @@ interface MakerSectionProps {
 
 const BUILD_LOG = [
   {
+    title: 'flow · 마감·일정 통합 대시보드 출시',
+    date: '2026.12',
+    desc: '학업·취활(28卒)·근로·일상을 마감 물통과 주간 부하 수위로 통합 시각화하고 Two-Wave 물방울 패밀리 로고를 적용했습니다.',
+  },
+  {
     title: 'THE GENERAL · Liquid Glass v2 전면 개편',
     date: '2026.12',
     desc: '결재 중심 UX와 데이터 차트를 전면에 세우고 Soft Star 패밀리 브랜드로 리뉴얼했습니다.',
@@ -96,7 +101,7 @@ export function MakerSection({ totalProjects }: MakerSectionProps) {
                   {totalProjects}개 프로젝트
                 </b>
                 <small className="mt-1 block text-[12px] text-white/70">
-                  웹 게임 · HTS · 피트니스 · 미디어
+                  웹 게임 · HTS · 피트니스 · 미디어 · flow
                 </small>
               </div>
             </div>

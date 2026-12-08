@@ -93,11 +93,11 @@ export const INITIAL_PROJECTS: Project[] = [
     description: '마감이 가까울수록 물통의 물이 줄고 색이 파랑에서 빨강으로 바뀝니다. 이번 주 수위, 14일 타임라인, 취활 전형 흐름을 함께 보여주고, 공지·메일을 붙여넣거나 Google 캘린더·Gmail에서 일정을 가져올 수 있습니다.',
     category: 'web',
     status: 'BETA',
-    theme: 'slate',
+    theme: 'blue',
     featured: false,
     year: '2026',
     version: 'v0.1',
-    logoIcon: './logos/flow_app_icon.svg',
+    logoIcon: './logos/flow_app_icon.svg?v=20261208-flow',
     liveUrl: './flow/',
     highlights: [
       '남은 시간만큼 물이 남는 마감 물통과 6단계 색 변화',
