@@ -2699,6 +2699,7 @@ function render() {
     viewMode === 'overview' ? '내 전체 운동 기록' : viewMode === 'community' ? '실시간 운동 · 랭킹' : '오늘의 트레이닝';
   $('todayBadge').hidden = viewMode !== 'exercise' || !saved;
   $('exerciseLayout').hidden = viewMode !== 'exercise';
+  $('topImportBtn').hidden = viewMode !== 'exercise';
   $('overviewSection').hidden = viewMode !== 'overview';
   $('communitySection').hidden = viewMode !== 'community';
   syncTopNav();

@@ -32,7 +32,6 @@
     <nav class="topnav" id="topNav" aria-label="화면 전환">
       <button type="button" class="topnav-btn" data-view="exercise">오늘 운동</button>
       <button type="button" class="topnav-btn" data-view="overview">내 전체 운동 기록</button>
-      <button type="button" id="topImportBtn" class="topnav-mini" title="이전 운동 기록 가져오기" aria-label="이전 운동 기록 가져오기">📋 가져오기</button>
       <button type="button" class="topnav-btn" data-view="community">🏆 실시간 · 랭킹</button>
     </nav>
   </header>
@@ -41,7 +40,10 @@
     <div class="page-head">
       <div class="page-head-copy">
         <p class="date" id="date"></p>
-        <h1 id="pageTitle">오늘의 트레이닝</h1>
+        <div class="page-title-row">
+          <h1 id="pageTitle">오늘의 트레이닝</h1>
+          <button type="button" id="topImportBtn" class="topnav-mini" title="이전 운동 기록 가져오기" aria-label="이전 운동 기록 가져오기">📋 이전 기록 가져오기</button>
+        </div>
       </div>
       <div class="page-head-actions">
         <button type="button" id="routineOpenBtn" class="routine-head-btn">🎯 오늘 순서</button>
@@ -721,6 +723,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261208-ui20"></script>
+  <script type="module" src="app.js?v=20261208-ui21"></script>
 </body>
 </html>

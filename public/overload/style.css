@@ -6009,3 +6009,19 @@ body.has-action-bar .rest-bar {
   line-height: 1.45;
   color: var(--blue-dark);
 }
+
+.page-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.page-title-row .topnav-mini {
+  margin: 0;
+  height: 28px;
+}
+
+.page-title-row .topnav-mini[hidden] {
+  display: none;
+}
