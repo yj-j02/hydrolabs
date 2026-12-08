@@ -14,7 +14,7 @@ const weight = (n) => Number.isFinite(n) && n >= 0 && n <= 300;
 export function validRecord(key, r) {
   if (!r || typeof r !== 'object') return false;
   if (key === metaKey) {
-    if (!Array.isArray(r.items) || r.items.length < 1 || r.items.length > 30) return false;
+    if (!Array.isArray(r.items) || r.items.length > 30) return false;
     const seen = new Set();
     return r.items.every((item) => {
       if (!item || typeof item !== 'object') return false;
