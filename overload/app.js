@@ -2777,7 +2777,7 @@ function render() {
   renderRoutineControls();
   renderTimerControls();
   if (viewMode === 'overview') renderOverview();
-  else if (viewMode !== 'community') drawProgress(logs);
+  if (viewMode !== 'community') drawProgress(logs);
   renderCommunity();
 }
 
