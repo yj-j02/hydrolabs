@@ -310,7 +310,7 @@ function resolveExercisePart(item) {
 
 function getExercises() {
   const stored = read(META_KEY);
-  if (stored?.items?.length) {
+  if (Array.isArray(stored?.items)) {
     return stored.items.map((item) => ({ ...item, part: resolveExercisePart(item) }));
   }
   return DEFAULT_EXERCISES.map((item) => ({ ...item }));
@@ -2584,7 +2584,11 @@ function renderExerciseTabs() {
 function render() {
   today = day();
   maybeShowFirstRun();
-  rollTimerIfNewDay();
+  if (!getExercises().length) {
+    renderEmptyState();
+    return;
+  }
+  setEmptyStateVisible(false);
   clearDeleteConfirmations();
   const ex = currentExercise();
   const weighted = Boolean(ex.weighted);
@@ -2613,7 +2617,7 @@ function render() {
   renderCircuit();
   $('heroPartBadge').textContent = ex.part;
   $('exercise').textContent = ex.name;
-  $('deleteExHeroBtn').hidden = getExercises().length <= 1;
+  $('deleteExHeroBtn').hidden = false;
   $('goal').textContent = (weighted ? '+' + target.kg + ' kg · ' : '') + target.reps.join(' · ') + '회';
   $('goalTotal').textContent = `목표 총 ${total(target.reps)}회`;
   $('reason').textContent = target.reason;
@@ -2736,7 +2740,7 @@ function openConfigModal(focusTarget = false) {
   setupPartPicker('exPart', 'configPartChips', ex.part);
   syncWeightedTypeUI('configWeighted', 'configTypeChoices', 'weightConfig', Boolean(ex.weighted));
   for (const field of ['base', 'count', 'startKg', 'stepKg']) $(field).value = c[field];
-  $('deleteExercise').hidden = list.length <= 1;
+  $('deleteExercise').hidden = false;
   showNotice('', false, $('configNotice'));
   $('config').showModal();
   if (focusTarget === 'part') {
@@ -2910,6 +2914,25 @@ function changeSets(add) {
 }
 
 
+
+function setEmptyStateVisible(empty) {
+  const tabs = $('partTabs');
+  if (tabs) tabs.hidden = empty;
+  if (empty) {
+    for (const el of ['exerciseLayout', 'overviewSection', 'routineBar']) {
+      const node = $(el);
+      if (node) node.hidden = true;
+    }
+  }
+}
+
+function renderEmptyState() {
+  setEmptyStateVisible(true);
+  $('pageTitle').textContent = '운동을 만들어 주세요';
+  $('exercise').textContent = '';
+  $('todayBadge').hidden = true;
+}
+
 /* ==================== FIRST RUN (EMPTY START) ==================== */
 const FIRST_RUN_SUGGESTIONS = ['턱걸이', '푸쉬업', '딥스', '스쿼트', '벤치프레스', '데드리프트'];
 let firstRunNames = [];
@@ -2955,7 +2978,7 @@ function addFirstRunName(raw) {
 function maybeShowFirstRun() {
   const dlg = $('firstRunDialog');
   if (!dlg || dlg.open || firstRunDismissed || !loaded) return;
-  if (hasAnyExerciseData()) return;
+  if (getExercises().length > 0 && hasAnyExerciseData()) return;
   firstRunNames = [];
   renderFirstRun();
   dlg.showModal();
@@ -2979,8 +3002,14 @@ $('firstRunDialog').addEventListener('click', (event) => {
     renderFirstRun();
   }
 });
-$('firstRunDefaults').onclick = () => {
-  firstRunDismissed = true;
+$('firstRunDefaults').onclick = async () => {
+  const ok = await persist(META_KEY, { items: DEFAULT_EXERCISES.map((d) => ({ ...d })) }, read(META_KEY));
+  if (!ok) {
+    showNotice('저장하지 못했어요. 잠시 후 다시 시도해 주세요.', true, $('firstRunNotice'));
+    return;
+  }
+  id = DEFAULT_EXERCISES[0].id;
+  localStorage.setItem(prefix + 'selected', id);
   $('firstRunDialog').close();
   render();
 };
@@ -3435,7 +3464,6 @@ $('configForm').onsubmit = async (event) => {
 
 async function deleteExerciseById(targetId) {
   const list = getExercises();
-  if (list.length <= 1) return false;
   const ex = list.find((item) => item.id === targetId);
   if (!ex) return false;
 
@@ -3453,7 +3481,7 @@ async function deleteExerciseById(targetId) {
 
   if (!(await persistMany(entries))) return false;
   removeDraft(key('draft.' + today, ex.id));
-  if (id === ex.id) {
+  if (id === ex.id && remaining.length) {
     id = remaining[0].id;
     localStorage.setItem(prefix + 'selected', id);
   }
@@ -3465,7 +3493,7 @@ async function deleteExerciseById(targetId) {
 
 function renderManageExercisesList() {
   const list = getExercises();
-  const canDelete = list.length > 1;
+  const canDelete = true;
   const partPool = [...new Set([...PRESET_PARTS, ...list.map((ex) => ex.part).filter((p) => p && p !== '미분류'), '미분류'])];
   $('manageExList').innerHTML = list
     .map((ex, idx) => {
@@ -3587,16 +3615,12 @@ $('doneManageEx').onclick = () => {
 };
 
 $('deleteExHeroBtn').onclick = () => {
-  const list = getExercises();
-  if (list.length <= 1) return;
   armTwoStepConfirm($('deleteExHeroBtn'), '삭제', '정말 삭제?', () => {
     deleteExerciseById(id);
   });
 };
 
 $('deleteExercise').onclick = () => {
-  const list = getExercises();
-  if (list.length <= 1) return;
   armTwoStepConfirm($('deleteExercise'), '운동 삭제', '기록도 삭제됨 · 확인', async () => {
     if (await deleteExerciseById(id)) {
       $('config').close();
