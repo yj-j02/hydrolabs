@@ -104,10 +104,23 @@ function getBodyProfile() {
   };
 }
 
-function bwFactorForExercise(nameOrKind) {
+const BW_KINDS = {
+  pull: { tab: '풀업', label: '풀업 · 턱걸이', factor: 0.95, note: '체중에서 매달리는 손·팔뚝 무게 제외 (de Leva 분절 질량)' },
+  dip: { tab: '딥스', label: '딥스', factor: 0.95, note: '체중에서 지지하는 손·팔뚝 무게 제외 (de Leva 분절 질량)' },
+  squat: { tab: '스쿼트', label: '스쿼트', factor: 0.77, note: '체중에서 발·정강이·허벅지 아래 무게 제외 (de Leva, ExRx 77.05%)' },
+  push: { tab: '푸쉬업', label: '푸쉬업', factor: 0.69, note: '표준 자세 평균 (Suprak 2011 & Ebben 2011 평균 ~64-75%)' },
+};
+
+function bwKindForExercise(nameOrKind) {
   const s = String(nameOrKind || '').toLowerCase().replace(/\s+/g, '');
-  if (/(푸쉬업|푸시업|팔굽|pushup|push)/.test(s)) return 0.69; // Suprak 2011 & Ebben 2011 mean (~64-75%)
-  return 1.0; // Pull-ups, Dips, Squats = 100% BW
+  if (/(푸쉬업|푸시업|팔굽|pushup|push)/.test(s)) return 'push';
+  if (/(스쿼트|squat)/.test(s)) return 'squat';
+  if (/(딥스|딥|dip)/.test(s)) return 'dip';
+  return 'pull';
+}
+
+function bwFactorForExercise(nameOrKind) {
+  return BW_KINDS[bwKindForExercise(nameOrKind)].factor;
 }
 
 function oneRmMultiplier(reps) {
@@ -1424,11 +1437,7 @@ function renderRestCoachHtml(fullList, decliningItems) {
 
 function renderLoadConverterHtml(profile) {
   const bw = profile.weight || 70;
-  const kindFactorMap = {
-    pull: { label: '풀업 · 턱걸이 · 딥스 · 스쿼트 (100% 체중)', factor: 1.0 },
-    push: { label: '푸쉬업 (평균 ~69% 체중 · Suprak/Ebben)', factor: 0.69 },
-  };
-  const info = kindFactorMap[convState.kind] || kindFactorMap.pull;
+  const info = BW_KINDS[convState.kind] || BW_KINDS.pull;
   const effBw = Math.round(bw * info.factor * 10) / 10;
   const tml = Math.round((effBw + (Number(convState.addedKg) || 0)) * 10) / 10;
   const rawEst1RM = estimateCalisthenics1RM(tml, convState.reps);
@@ -1455,8 +1464,12 @@ function renderLoadConverterHtml(profile) {
       </div>
       <div class="ov-conv-controls">
         <div class="rank-mode-tabs" role="group" aria-label="동작 생체역학 계수">
-          <button type="button" class="rank-mode-btn ov-conv-kind" data-kind="pull" aria-pressed="${convState.kind === 'pull'}">풀업·딥스·스쿼트 (100%)</button>
-          <button type="button" class="rank-mode-btn ov-conv-kind" data-kind="push" aria-pressed="${convState.kind === 'push'}">푸쉬업 (69%)</button>
+          ${Object.entries(BW_KINDS)
+            .map(
+              ([k, v]) =>
+                `<button type="button" class="rank-mode-btn ov-conv-kind" data-kind="${k}" aria-pressed="${convState.kind === k}">${v.tab} (${Math.round(v.factor * 100)}%)</button>`,
+            )
+            .join('')}
         </div>
         <div class="ov-conv-inputs">
           <label><span>기준 반복(회)</span><input id="convRepsInput" type="number" min="1" max="25" value="${convState.reps}" inputmode="numeric"></label>
@@ -1480,7 +1493,7 @@ function renderLoadConverterHtml(profile) {
           )
           .join('')}
       </div>
-      <p class="ov-chart-note">체중 합산 하중(TML = 체중 계수 + 추가 중량)에 Epley·Brzycki 평균 추정식을 적용해 동등한 강도의 반복 수를 환산해요.</p>
+      <p class="ov-chart-note">체중 합산 하중(TML = 체중 × 동작 계수 + 추가 중량)에 Epley·Brzycki 평균 추정식을 적용해 동등한 강도의 반복 수를 환산해요. 동작 계수: ${info.note}.</p>
     </section>
   `;
 }

@@ -3985,3 +3985,8 @@ dialog.modal::backdrop {
     grid-template-columns: 1fr;
   }
 }
+
+.ov-conv-controls .rank-mode-tabs {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
