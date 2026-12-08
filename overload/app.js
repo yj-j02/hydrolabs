@@ -3615,39 +3615,42 @@ function tickRest() {
   updateRestSheet();
 }
 
-/* 접힌 상태의 미니 휴식 바 */
+/* 접힌 상태의 미니 휴식 바 (파스텔 + 물결). 물결 애니메이션이 매초 끊기지 않도록 DOM은 한 번만 만든다 */
+function ensureRestBarDom(bar) {
+  if (bar.dataset.built) return;
+  const wave = (cls, y) =>
+    `<path class="${cls}" d="M0 ${y} Q25 ${y - 12} 50 ${y} T100 ${y} T150 ${y} T200 ${y} T250 ${y} T300 ${y} T350 ${y} T400 ${y} T450 ${y} T500 ${y} T550 ${y} T600 ${y} T650 ${y} T700 ${y} T750 ${y} T800 ${y} V80 H0 Z"></path>`;
+  bar.innerHTML = `
+    <svg class="rb-waves" viewBox="0 0 800 80" preserveAspectRatio="none" aria-hidden="true">
+      <g class="rb-wave rb-wave-a">${wave('rb-w1', 44)}</g>
+      <g class="rb-wave rb-wave-b">${wave('rb-w2', 56)}</g>
+    </svg>
+    <button type="button" class="rest-bar-main" data-rest-open="1">
+      <span class="rest-bar-label" id="rbLabel"></span>
+      <strong class="rest-bar-time" id="rbTime"></strong>
+    </button>
+    <div class="rest-bar-actions">
+      <button type="button" class="rb-skip" id="rbSkip" data-rest-act="skip"></button>
+    </div>`;
+  bar.dataset.built = '1';
+}
+
 function renderRestBar() {
   const bar = $('restBar');
   if (!bar) return;
   const r = setGuide.rest;
   if (!r || setGuide.sheetOpen) {
     bar.hidden = true;
-    bar.innerHTML = '';
     return;
   }
+  ensureRestBarDom(bar);
   const left = restLeftSec();
   bar.hidden = false;
-  if (left > 0) {
-    bar.className = 'rest-bar';
-    bar.innerHTML = `
-      <button type="button" class="rest-bar-main" data-rest-open="1">
-        <span class="rest-bar-label">${escHtml(r.exName)} · 휴식 중 → 다음 ${r.nextIdx + 1}세트</span>
-        <strong class="rest-bar-time">${fmtRest(left)}</strong>
-      </button>
-      <div class="rest-bar-actions">
-        <button type="button" class="primary-btn" data-rest-act="skip">건너뛰기</button>
-      </div>`;
-  } else {
-    bar.className = 'rest-bar is-over';
-    bar.innerHTML = `
-      <button type="button" class="rest-bar-main" data-rest-open="1">
-        <span class="rest-bar-label">${escHtml(r.exName)} · 휴식 끝!</span>
-        <strong class="rest-bar-time">${r.nextIdx + 1}세트 시작</strong>
-      </button>
-      <div class="rest-bar-actions">
-        <button type="button" class="primary-btn" data-rest-act="skip">확인</button>
-      </div>`;
-  }
+  const over = left <= 0;
+  bar.className = over ? 'rest-bar is-over' : 'rest-bar';
+  $('rbLabel').textContent = over ? `${r.exName} · 휴식 끝!` : `${r.exName} · 휴식 중 → 다음 ${r.nextIdx + 1}세트`;
+  $('rbTime').textContent = over ? `${r.nextIdx + 1}세트 시작` : fmtRest(left);
+  $('rbSkip').textContent = over ? '확인' : '건너뛰기';
 }
 
 /* ---------- 휴식 타이머 바텀시트 ---------- */
@@ -3669,9 +3672,9 @@ function buildRestSheet() {
         <defs>
           <clipPath id="rsClip"><circle cx="100" cy="100" r="92"></circle></clipPath>
           <linearGradient id="rsWaterGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#7fb0ee"></stop>
-            <stop offset="0.5" stop-color="#3f78bd"></stop>
-            <stop offset="1" stop-color="#1c457a"></stop>
+            <stop offset="0" stop-color="#3d7bd1"></stop>
+            <stop offset="0.55" stop-color="#2a63b0"></stop>
+            <stop offset="1" stop-color="#1c4a8c"></stop>
           </linearGradient>
         </defs>
         <circle class="rs-vessel" cx="100" cy="100" r="92"></circle>
