@@ -4098,3 +4098,49 @@ dialog.modal::backdrop {
   flex-direction: column;
   gap: 16px;
 }
+
+/* Top navigation (view switch) */
+.topnav {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 24px 8px;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topnav::-webkit-scrollbar {
+  display: none;
+}
+
+.topnav-btn {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.topnav-btn[aria-pressed="true"] {
+  background: var(--text);
+  color: #ffffff;
+}
+
+@media (max-width: 600px) {
+  .topnav {
+    padding: 0 14px 7px;
+  }
+
+  .topnav-btn {
+    height: 31px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+}
