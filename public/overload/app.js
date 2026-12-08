@@ -136,7 +136,7 @@ function estimateCalisthenics1RM(totalLoad, reps) {
   const r = Number(reps) || 0;
   if (totalLoad <= 0 || r <= 0) return 0;
   if (r === 1) return totalLoad;
-  return totalLoad * oneRmMultiplier(Math.min(r, 25));
+  return totalLoad * oneRmMultiplier(r);
 }
 
 function estimateRepsForLoad(target1RM, targetLoad) {
@@ -144,7 +144,7 @@ function estimateRepsForLoad(target1RM, targetLoad) {
   if (targetLoad >= target1RM) return targetLoad <= target1RM * 1.02 ? 1 : 0;
   const ratio = target1RM / targetLoad;
   let lo = 1;
-  let hi = 100;
+  let hi = 1000;
   for (let i = 0; i < 50; i += 1) {
     const mid = (lo + hi) / 2;
     if (oneRmMultiplier(mid) < ratio) lo = mid;
@@ -1472,8 +1472,8 @@ function renderLoadConverterHtml(profile) {
             .join('')}
         </div>
         <div class="ov-conv-inputs">
-          <label><span>기준 반복(회)</span><input id="convRepsInput" type="number" min="1" max="25" value="${convState.reps}" inputmode="numeric"></label>
-          <label><span>기준 추가 중량(kg)</span><input id="convKgInput" type="number" min="0" max="150" step="0.5" value="${convState.addedKg}" inputmode="decimal"></label>
+          <label><span>기준 반복(회)</span><input id="convRepsInput" type="number" min="1" max="200" value="${convState.reps}" inputmode="numeric"></label>
+          <label><span>기준 추가 중량(kg)</span><input id="convKgInput" type="number" min="0" max="500" step="0.5" value="${convState.addedKg}" inputmode="decimal"></label>
         </div>
       </div>
       <div class="ov-conv-headline">
@@ -1904,8 +1904,8 @@ function renderOverview() {
       renderOverview();
     };
   };
-  bindConvInput(convRepsEl, 'reps', 1, 25);
-  bindConvInput(convKgEl, 'addedKg', 0, 150);
+  bindConvInput(convRepsEl, 'reps', 1, 200);
+  bindConvInput(convKgEl, 'addedKg', 0, 500);
   for (const pill of root.querySelectorAll('.ov-legend-pill')) {
     pill.onclick = () => {
       const targetId = pill.dataset.ovToggle;
