@@ -376,7 +376,8 @@ const isWeighted = () => Boolean(currentExercise()?.weighted);
 
 const settings = (exerciseId = id) => {
   const ex = getExercises().find((item) => item.id === exerciseId) || { base: 8, weighted: false };
-  return read(key('config', exerciseId)) || { base: ex.base, count: 3, startKg: ex.weighted ? 2.5 : 0, stepKg: 2.5 };
+  const baseReps = Number.isFinite(Number(ex.base)) && Number(ex.base) > 0 ? Number(ex.base) : 8;
+  return read(key('config', exerciseId)) || { base: baseReps, count: 3, startKg: ex.weighted ? 2.5 : 0, stepKg: 2.5 };
 };
 
 function showNotice(text, isError = false, targetEl = $('notice')) {
@@ -2384,6 +2385,12 @@ function renderRoutineControls() {
   }
 
   if (!bar || !footerNav) return;
+  const soloEl = $('nowSolo');
+  if (soloEl) {
+    const curName = byId.get(id)?.name;
+    soloEl.hidden = !(viewMode === 'exercise' && !rIds.length && curName);
+    soloEl.innerHTML = curName ? `<span class="now-k">지금</span> <strong>${escHtml(curName)}</strong>` : '';
+  }
   if (!rIds.length || viewMode !== 'exercise') {
     bar.hidden = true;
     bar.replaceChildren();
@@ -2435,21 +2442,38 @@ function renderRoutineControls() {
       ? `<button type="button" class="routine-nav-btn is-accent" data-rt-jump="${escHtml(nextTodoId || rIds[0])}">루틴 복귀 ▶</button>`
       : '';
 
+  const curEx = byId.get(id);
+  const nextShowId = nextId || (nextTodoId && nextTodoId !== id ? nextTodoId : null);
+  const nextShowEx = nextShowId ? byId.get(nextShowId) : null;
+  const nowSolo = $('nowSolo');
+  if (nowSolo) {
+    nowSolo.hidden = true;
+    nowSolo.textContent = '';
+  }
+
   bar.hidden = false;
   bar.innerHTML = `
-    <div class="routine-bar-head">
-      <div class="routine-bar-meta">
-        <span class="routine-kicker">TODAY ORDER</span>
-        <strong class="routine-status">${escHtml(statusText)}</strong>
+    <div class="now-line">
+      <div class="now-cell is-now">
+        <span class="now-k">지금</span>
+        <strong class="now-name">${escHtml(curEx?.name || '루틴 밖 종목')}</strong>
+        <span class="now-sub">${escHtml(statusText)}</span>
       </div>
-      <div class="routine-bar-actions">
-        ${offRoutineReturnHtml}
-        <button type="button" class="routine-nav-btn" data-rt-jump="${escHtml(prevId || '')}" ${prevId ? '' : 'disabled'}>◀ 이전</button>
-        <button type="button" class="routine-nav-btn" data-rt-jump="${escHtml(nextId || '')}" ${nextId ? '' : 'disabled'}>다음 ▶</button>
-        <button type="button" class="routine-nav-btn" data-rt-edit="1">순서 편집</button>
-      </div>
+      ${
+        nextShowEx
+          ? `<button type="button" class="now-cell is-next" data-rt-jump="${escHtml(nextShowEx.id)}">
+              <span class="now-k">다음</span>
+              <strong class="now-name">${escHtml(nextShowEx.name)}</strong>
+              <span class="now-sub">${isExerciseDoneToday(nextShowEx.id) ? '완료됨 · 수정' : '눌러서 이동 ▶'}</span>
+            </button>`
+          : `<div class="now-cell is-next is-end"><span class="now-k">다음</span><strong class="now-name">${allDone ? '모두 완료 🎉' : '마지막 순서'}</strong></div>`
+      }
     </div>
     <div class="routine-steps" role="list">${stepPillsHtml}</div>
+    <div class="routine-bar-actions now-actions">
+      ${offRoutineReturnHtml}
+      <button type="button" class="routine-nav-btn" data-rt-edit="1">순서 편집</button>
+    </div>
     ${backFixHtml}
   `;
 
@@ -2952,7 +2976,8 @@ function changeSets(add) {
   const draft = values();
   if (add && draft.goals.length < 100) {
     draft.goals.push(draft.goals.at(-1));
-    draft.reps.push('');
+    const filled = [...draft.reps].reverse().find((v) => v !== '' && v != null);
+    draft.reps.push(filled ?? draft.goals.at(-1) ?? '');
   }
   if (!add && draft.goals.length > 1) {
     draft.goals.pop();
@@ -3166,6 +3191,29 @@ function recommendedRest() {
   return { sec: 90, why: '13회 이상(근지구력): 90초 안팎이면 충분, 길게 쉴 이득이 작음 (Singer 2024)' };
 }
 
+function parseRestInput(text) {
+  const t = String(text).trim().replace(/분/g, ':').replace(/초/g, '');
+  if (!t) return null;
+  let sec;
+  if (t.includes(':')) {
+    const [m, sRaw] = t.split(':');
+    const mm = Number(m || 0);
+    const ss = Number(sRaw || 0);
+    if (!Number.isFinite(mm) || !Number.isFinite(ss)) return null;
+    sec = mm * 60 + ss;
+  } else {
+    const n = Number(t);
+    if (!Number.isFinite(n)) return null;
+    sec = n; // 숫자만 쓰면 초 단위 (예: 90 → 1:30)
+  }
+  return sec > 0 ? sec : null;
+}
+
+function syncRestInput() {
+  const el = $('restSecInput');
+  if (el) el.value = fmtRest(getRestSeconds());
+}
+
 function renderRestSetting() {
   const el = $('restSetting');
   if (!el) return;
@@ -3174,36 +3222,57 @@ function renderRestSetting() {
     <span class="rest-label">세트 사이 휴식</span>
     <div class="stepper rest-stepper">
       <button type="button" class="step-btn" data-rest-step="-15" aria-label="휴식 15초 줄이기">−</button>
-      <strong id="restSecDisplay">${fmtRest(sec)}</strong>
+      <input id="restSecInput" class="rest-input" type="text" inputmode="numeric" autocomplete="off" value="${fmtRest(sec)}" aria-label="휴식 시간 직접 입력 (예: 90 또는 1:30)">
       <button type="button" class="step-btn" data-rest-step="15" aria-label="휴식 15초 늘리기">＋</button>
     </div>
     <button type="button" class="soft-btn rest-reco-btn" data-rest-reco="${recommendedRest().sec}">권장 ${fmtRest(recommendedRest().sec)} 적용</button>
     <span class="rest-why">💡 ${recommendedRest().why}</span>
-    <span class="rest-hint">${
-      isWorkoutRunning()
-        ? '세트를 끝내고 ✓를 누르면 휴식 시간을 재 줘요.'
-        : '‘운동 시작’을 누르면 세트마다 ✓ 버튼이 생기고 휴식 시간을 재 줘요.'
-    }</span>`;
+    <span class="rest-hint">세트를 끝내고 ✓ 완료를 누르면 바로 휴식 타이머가 돌고, 끝난 세트는 회색으로 바뀌어요. (첫 완료 때 운동 시간도 같이 시작)</span>`;
 }
 
 function decorateSetRows() {
-  const running = isWorkoutRunning();
   const rows = [...document.querySelectorAll('#sets .set-row')];
   const done = guideDone();
   const nextIdx = rows.findIndex((_, i) => !done.has(i));
   rows.forEach((row, i) => {
     row.querySelector('.set-done-btn')?.remove();
-    row.classList.toggle('is-done', running && done.has(i));
-    row.classList.toggle('is-current', running && i === nextIdx);
-    if (!running) return;
+    row.querySelector('.set-del-btn')?.remove();
+    row.classList.toggle('is-done', done.has(i));
+    row.classList.toggle('is-current', i === nextIdx);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'set-done-btn';
     btn.dataset.setDone = String(i);
     btn.textContent = done.has(i) ? '↺' : '✓ 완료';
-    btn.title = done.has(i) ? '완료 취소' : '세트 완료하고 휴식 시작';
+    btn.title = done.has(i) ? '완료 취소' : '세트 끝! 바로 휴식 시작';
     row.append(btn);
+    if (rows.length > 1) {
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'set-del-btn';
+      del.dataset.setDel = String(i);
+      del.textContent = '✕';
+      del.title = `${i + 1}세트 삭제`;
+      del.setAttribute('aria-label', `${i + 1}세트 삭제`);
+      row.append(del);
+    }
   });
+}
+
+function removeSetAt(i) {
+  const draft = values();
+  if (draft.goals.length <= 1 || i < 0 || i >= draft.goals.length) return;
+  draft.goals.splice(i, 1);
+  draft.reps.splice(i, 1);
+  const done = guideDone();
+  const shifted = [...done].filter((k) => k !== i).map((k) => (k > i ? k - 1 : k));
+  done.clear();
+  shifted.forEach((k) => done.add(k));
+  setGuide.rest = null;
+  if (write(key('draft.' + today), draft)) {
+    render();
+    renderRestBar();
+  }
 }
 
 function playRestDone() {
@@ -3301,6 +3370,11 @@ function startRest(nextIdx) {
 }
 
 $('sets').addEventListener('click', (event) => {
+  const delBtn = event.target.closest('[data-set-del]');
+  if (delBtn) {
+    removeSetAt(Number(delBtn.dataset.setDel));
+    return;
+  }
   const btn = event.target.closest('[data-set-done]');
   if (!btn) return;
   const i = Number(btn.dataset.setDone);
@@ -3313,6 +3387,7 @@ $('sets').addEventListener('click', (event) => {
     renderRestBar();
     return;
   }
+  if (!isWorkoutRunning()) $('timerToggle').click(); // 첫 세트 완료 시 운동 타이머도 자동 시작
   const input = rows[i]?.querySelector('input');
   if (input && input.value === '') {
     input.value = String(target.reps[i] ?? 0);
@@ -3335,13 +3410,27 @@ $('restSetting').addEventListener('click', (event) => {
   const reco = event.target.closest('[data-rest-reco]');
   if (reco) {
     setRestSeconds(Number(reco.dataset.restReco));
-    $('restSecDisplay').textContent = fmtRest(getRestSeconds());
+    syncRestInput();
     return;
   }
   const btn = event.target.closest('[data-rest-step]');
   if (!btn) return;
   setRestSeconds(getRestSeconds() + Number(btn.dataset.restStep));
-  $('restSecDisplay').textContent = fmtRest(getRestSeconds());
+  syncRestInput();
+});
+
+$('restSetting').addEventListener('change', (event) => {
+  if (event.target.id !== 'restSecInput') return;
+  const sec = parseRestInput(event.target.value);
+  if (sec != null) setRestSeconds(sec);
+  syncRestInput();
+});
+
+$('restSetting').addEventListener('keydown', (event) => {
+  if (event.target.id === 'restSecInput' && event.key === 'Enter') {
+    event.preventDefault();
+    event.target.blur();
+  }
 });
 
 $('restBar').addEventListener('click', (event) => {

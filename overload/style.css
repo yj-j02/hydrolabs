@@ -4202,12 +4202,21 @@ dialog.modal::backdrop {
 }
 
 .set-row.is-done {
-  opacity: 0.6;
+  background: #eceff2;
+  border-radius: 14px;
+  filter: grayscale(1);
+  opacity: 0.72;
+}
+
+.set-row.is-done input,
+.set-row.is-done .set-num,
+.set-row.is-done .set-goal-chip {
+  color: #8b95a1;
 }
 
 .set-row.is-done .set-done-btn {
-  background: #e8f7ee;
-  color: #12803f;
+  background: #dde1e6;
+  color: #6b7684;
 }
 
 .rest-bar {
@@ -4273,4 +4282,211 @@ dialog.modal::backdrop {
   height: 32px;
   padding: 0 12px;
   font-size: 12px;
+}
+
+/* ==================== NOW PANEL (현재/다음 운동 + 타이머, 세트 기록 카드 안) ==================== */
+.now-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: -4px 0 18px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+}
+
+.now-panel .routine-bar {
+  padding: 0;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.now-line {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.now-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  text-align: left;
+}
+
+.now-cell.is-now {
+  border-color: rgba(49, 130, 246, 0.45);
+  box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.1);
+}
+
+button.now-cell {
+  cursor: pointer;
+  font: inherit;
+}
+
+button.now-cell:hover {
+  background: #f4f8ff;
+}
+
+.now-k {
+  font-size: 10.5px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  color: var(--blue);
+}
+
+.now-cell.is-next .now-k {
+  color: var(--text-muted);
+}
+
+.now-name {
+  font-size: 16px;
+  font-weight: 850;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.now-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.now-solo {
+  margin: 0;
+  font-size: 14px;
+}
+
+.now-solo[hidden] {
+  display: none;
+}
+
+.now-actions {
+  justify-content: flex-end;
+}
+
+.timer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.now-panel .routine-bar + .timer-row,
+.now-panel .now-solo + .timer-row {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.rest-input {
+  width: 64px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #ffffff;
+  text-align: center;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 850;
+  color: var(--text);
+}
+
+.rest-input:focus {
+  outline: 2px solid rgba(49, 130, 246, 0.5);
+}
+
+@media (max-width: 600px) {
+  .now-panel {
+    padding: 12px;
+  }
+
+  .now-name {
+    font-size: 14.5px;
+  }
+
+  .timer-row .timer-controls {
+    width: 100%;
+  }
+
+  .timer-row .timer-controls button {
+    flex: 1;
+  }
+}
+
+/* set row 한 줄 유지 + 하단 휴식 바 여백 */
+.set-num,
+.set-goal-chip {
+  white-space: nowrap;
+}
+
+.set-meta {
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.set-goal-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.set-row .stepper {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+}
+
+.set-done-btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .set-row {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .set-goal-chip {
+    font-size: 11px;
+  }
+
+  .set-done-btn {
+    margin-left: 0;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+}
+
+body:has(#restBar:not([hidden])) {
+  padding-bottom: 96px;
+}
+
+.set-del-btn {
+  flex-shrink: 0;
+  width: 30px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.set-del-btn:hover {
+  background: #ffeceb;
+  color: #d64545;
 }
