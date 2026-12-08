@@ -3144,9 +3144,11 @@ $('firstRunForm').onsubmit = async (event) => {
   syncPresenceAndBoard();
 };
 
-/* ==================== SET-BY-SET GUIDE (REST TIMER) ==================== */
+/* ==================== SET-BY-SET GUIDE (ACTION BAR + REST SHEET) ==================== */
 const REST_SEC_KEY = prefix + 'restSeconds';
-const setGuide = { doneByKey: {}, rest: null };
+const REST_PRESETS = [30, 60, 90, 120, 150, 180];
+const RING_LEN = 2 * Math.PI * 88;
+const setGuide = { doneByKey: {}, rest: null, sheetOpen: false, customOpen: false };
 
 function getRestSeconds() {
   const n = Number(localStorage.getItem(REST_SEC_KEY));
@@ -3209,27 +3211,29 @@ function parseRestInput(text) {
   return sec > 0 ? sec : null;
 }
 
-function syncRestInput() {
-  const el = $('restSecInput');
-  if (el) el.value = fmtRest(getRestSeconds());
+function restLeftSec() {
+  const r = setGuide.rest;
+  return r ? Math.ceil((r.endsAt - Date.now()) / 1000) : 0;
 }
 
+function firstTodoSetIdx() {
+  const rows = document.querySelectorAll('#sets .set-row');
+  const done = guideDone();
+  for (let i = 0; i < rows.length; i++) if (!done.has(i)) return i;
+  return -1;
+}
+
+/* ---------- 휴식 설정 요약 (세트 기록 카드 안) ---------- */
 function renderRestSetting() {
   const el = $('restSetting');
   if (!el) return;
-  const sec = getRestSeconds();
   el.innerHTML = `
     <span class="rest-label">세트 사이 휴식</span>
-    <div class="stepper rest-stepper">
-      <button type="button" class="step-btn" data-rest-step="-15" aria-label="휴식 15초 줄이기">−</button>
-      <input id="restSecInput" class="rest-input" type="text" inputmode="numeric" autocomplete="off" value="${fmtRest(sec)}" aria-label="휴식 시간 직접 입력 (예: 90 또는 1:30)">
-      <button type="button" class="step-btn" data-rest-step="15" aria-label="휴식 15초 늘리기">＋</button>
-    </div>
-    <button type="button" class="soft-btn rest-reco-btn" data-rest-reco="${recommendedRest().sec}">권장 ${fmtRest(recommendedRest().sec)} 적용</button>
-    <span class="rest-why">💡 ${recommendedRest().why}</span>
-    <span class="rest-hint">세트를 끝내고 ✓ 완료를 누르면 바로 휴식 타이머가 돌고, 끝난 세트는 회색으로 바뀌어요. (첫 완료 때 운동 시간도 같이 시작)</span>`;
+    <strong class="rest-val">${fmtRest(getRestSeconds())}</strong>
+    <button type="button" class="soft-btn rest-open-btn" data-rest-open="1">변경 · 권장 보기</button>`;
 }
 
+/* ---------- 세트 행 꾸미기: 완료=회색, 현재=강조 ---------- */
 function decorateSetRows() {
   const rows = [...document.querySelectorAll('#sets .set-row')];
   const done = guideDone();
@@ -3239,13 +3243,16 @@ function decorateSetRows() {
     row.querySelector('.set-del-btn')?.remove();
     row.classList.toggle('is-done', done.has(i));
     row.classList.toggle('is-current', i === nextIdx);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'set-done-btn';
-    btn.dataset.setDone = String(i);
-    btn.textContent = done.has(i) ? '↺' : '✓ 완료';
-    btn.title = done.has(i) ? '완료 취소' : '세트 끝! 바로 휴식 시작';
-    row.append(btn);
+    if (done.has(i)) {
+      const undo = document.createElement('button');
+      undo.type = 'button';
+      undo.className = 'set-done-btn';
+      undo.dataset.setUndo = String(i);
+      undo.textContent = '↺';
+      undo.title = '완료 취소';
+      undo.setAttribute('aria-label', `${i + 1}세트 완료 취소`);
+      row.append(undo);
+    }
     if (rows.length > 1) {
       const del = document.createElement('button');
       del.type = 'button';
@@ -3257,6 +3264,7 @@ function decorateSetRows() {
       row.append(del);
     }
   });
+  renderActionBar();
 }
 
 function removeSetAt(i) {
@@ -3272,9 +3280,76 @@ function removeSetAt(i) {
   if (write(key('draft.' + today), draft)) {
     render();
     renderRestBar();
+    updateRestSheet();
   }
 }
 
+/* ---------- 하단 고정 액션바: [휴식 타이머] [세트 완료] ---------- */
+function renderActionBar() {
+  const bar = $('actionBar');
+  if (!bar) return;
+  const rows = document.querySelectorAll('#sets .set-row');
+  const show = viewMode === 'exercise' && rows.length > 0 && getExercises().length > 0;
+  bar.hidden = !show;
+  document.body.classList.toggle('has-action-bar', show);
+  if (!show) return;
+  const done = guideDone();
+  const doneCount = [...done].filter((k) => k < rows.length).length;
+  const idx = firstTodoSetIdx();
+  const exName = currentExercise()?.name || '';
+  const rIds = getTodayRoutineIds();
+  const nextRoutineId = rIds.length ? findNextRoutineId(id, rIds) : null;
+  const nextName = nextRoutineId && nextRoutineId !== id ? getExercises().find((e) => e.id === nextRoutineId)?.name : '';
+  $('abEx').innerHTML = `<b>${escHtml(exName)}</b> · ${doneCount}/${rows.length}세트${nextName ? ` <span class="ab-next">→ 다음 ${escHtml(nextName)}</span>` : ''}`;
+  const doneBtn = $('abDone');
+  doneBtn.textContent = idx === -1 ? '✓ 기록 저장하기' : `${idx + 1}세트 완료`;
+  doneBtn.classList.toggle('is-save', idx === -1);
+  const running = isWorkoutRunning();
+  $('abPause').textContent = running ? '⏸' : '▶';
+  $('abTimer').classList.toggle('is-running', running);
+  $('abTime').textContent = $('timerDisplay')?.textContent || '00:00';
+}
+
+function completeSet(i) {
+  const done = guideDone();
+  const rows = [...document.querySelectorAll('#sets .set-row')];
+  if (i < 0 || i >= rows.length || done.has(i)) return;
+  if (!isWorkoutRunning()) $('timerToggle').click(); // 첫 세트 완료 시 운동 타이머도 자동 시작
+  const input = rows[i].querySelector('input');
+  if (input && input.value === '') {
+    input.value = String(target.reps[i] ?? 0);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  done.add(i);
+  decorateSetRows();
+  const next = rows.findIndex((_, k) => !done.has(k));
+  if (next === -1) {
+    setGuide.rest = null;
+    renderRestBar();
+    closeRestSheet();
+    showNotice('마지막 세트까지 완료! 체감 난이도를 고르고 저장해 주세요.', false);
+    $('effortChoices')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    startRest(next); // 세트 끝나면 바로 휴식 타이머 시작
+    openRestSheet();
+  }
+}
+
+function onActionDone() {
+  const idx = firstTodoSetIdx();
+  if (idx !== -1) {
+    completeSet(idx);
+    return;
+  }
+  if (!$('effort').value) {
+    showNotice('마지막 세트가 어땠는지 먼저 골라 주세요.', true);
+    $('effortChoices')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  $('session').requestSubmit();
+}
+
+/* ---------- 알림 ---------- */
 function playRestDone() {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -3303,151 +3378,298 @@ function playRestDone() {
   }
 }
 
-function renderRestBar() {
-  const bar = $('restBar');
-  if (!bar) return;
-  const r = setGuide.rest;
-  if (!r) {
-    bar.hidden = true;
-    bar.innerHTML = '';
-    return;
-  }
-  const left = Math.ceil((r.endsAt - Date.now()) / 1000);
-  bar.hidden = false;
-  if (left > 0) {
-    bar.className = 'rest-bar';
-    bar.innerHTML = `
-      <div class="rest-bar-main">
-        <span class="rest-bar-label">${escHtml(r.exName)} · 휴식 중 → 다음 ${r.nextIdx + 1}세트</span>
-        <strong class="rest-bar-time">${fmtRest(left)}</strong>
-      </div>
-      <div class="rest-bar-actions">
-        <button type="button" class="soft-btn" data-rest-act="plus">+15초</button>
-        <button type="button" class="primary-btn" data-rest-act="skip">건너뛰기</button>
-      </div>`;
-  } else {
-    bar.className = 'rest-bar is-over';
-    bar.innerHTML = `
-      <div class="rest-bar-main">
-        <span class="rest-bar-label">${escHtml(r.exName)} · 휴식 끝!</span>
-        <strong class="rest-bar-time">${r.nextIdx + 1}세트 시작</strong>
-      </div>
-      <div class="rest-bar-actions">
-        <button type="button" class="primary-btn" data-rest-act="go">확인</button>
-      </div>`;
-  }
-}
-
 function goToNextSet(nextIdx) {
   const rows = [...document.querySelectorAll('#sets .set-row')];
   const row = rows[nextIdx];
   if (!row) return;
   row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  row.querySelector('input')?.focus();
 }
 
-function tickRest() {
-  const r = setGuide.rest;
-  if (!r) return;
-  const left = Math.ceil((r.endsAt - Date.now()) / 1000);
-  if (left <= 0 && !r.alerted) {
-    r.alerted = true;
-    playRestDone();
-    if (r.exId === id) goToNextSet(r.nextIdx);
-  }
-  renderRestBar();
-}
-
-function startRest(nextIdx) {
+/* ---------- 휴식 진행 ---------- */
+function startRest(nextIdx, sec = getRestSeconds()) {
   setGuide.rest = {
-    endsAt: Date.now() + getRestSeconds() * 1000,
+    endsAt: Date.now() + sec * 1000,
+    total: sec,
     nextIdx,
     exId: id,
     exName: currentExercise()?.name || '',
     alerted: false,
   };
   renderRestBar();
+  updateRestSheet();
 }
 
+function stopRest(andGo = true) {
+  const r = setGuide.rest;
+  setGuide.rest = null;
+  renderRestBar();
+  closeRestSheet();
+  if (andGo && r && r.exId === id) goToNextSet(r.nextIdx);
+}
+
+function tickRest() {
+  const bar = $('abTime');
+  if (bar) {
+    bar.textContent = $('timerDisplay')?.textContent || '00:00';
+    const running = isWorkoutRunning();
+    $('abPause').textContent = running ? '⏸' : '▶';
+    $('abTimer').classList.toggle('is-running', running);
+  }
+  const r = setGuide.rest;
+  if (!r) return;
+  const left = restLeftSec();
+  if (left <= 0 && !r.alerted) {
+    r.alerted = true;
+    playRestDone();
+    if (r.exId === id) goToNextSet(r.nextIdx);
+  }
+  renderRestBar();
+  updateRestSheet();
+}
+
+/* 접힌 상태의 미니 휴식 바 */
+function renderRestBar() {
+  const bar = $('restBar');
+  if (!bar) return;
+  const r = setGuide.rest;
+  if (!r || setGuide.sheetOpen) {
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
+  const left = restLeftSec();
+  bar.hidden = false;
+  if (left > 0) {
+    bar.className = 'rest-bar';
+    bar.innerHTML = `
+      <button type="button" class="rest-bar-main" data-rest-open="1">
+        <span class="rest-bar-label">${escHtml(r.exName)} · 휴식 중 → 다음 ${r.nextIdx + 1}세트</span>
+        <strong class="rest-bar-time">${fmtRest(left)}</strong>
+      </button>
+      <div class="rest-bar-actions">
+        <button type="button" class="primary-btn" data-rest-act="skip">건너뛰기</button>
+      </div>`;
+  } else {
+    bar.className = 'rest-bar is-over';
+    bar.innerHTML = `
+      <button type="button" class="rest-bar-main" data-rest-open="1">
+        <span class="rest-bar-label">${escHtml(r.exName)} · 휴식 끝!</span>
+        <strong class="rest-bar-time">${r.nextIdx + 1}세트 시작</strong>
+      </button>
+      <div class="rest-bar-actions">
+        <button type="button" class="primary-btn" data-rest-act="skip">확인</button>
+      </div>`;
+  }
+}
+
+/* ---------- 휴식 타이머 바텀시트 ---------- */
+function buildRestSheet() {
+  const sheet = $('restSheet');
+  sheet.innerHTML = `
+    <div class="rs-handle" data-rs="close"></div>
+    <div class="rs-head">
+      <strong>휴식 타이머</strong>
+      <button type="button" class="rs-close" data-rs="close">접기 ▾</button>
+    </div>
+    <div class="rs-chips" id="rsChips"></div>
+    <div class="rs-custom" id="rsCustom" hidden>
+      <input id="restSecInput" class="rs-input" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 90 또는 1:30" aria-label="휴식 시간 직접 입력">
+      <button type="button" class="rs-apply" data-rs="apply">적용</button>
+    </div>
+    <div class="rs-ring-wrap">
+      <svg class="rs-ring" viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="rs-ring-bg" cx="100" cy="100" r="88"></circle>
+        <circle class="rs-ring-fg" id="rsRing" cx="100" cy="100" r="88" stroke-dasharray="${RING_LEN.toFixed(1)}" stroke-dashoffset="0" transform="rotate(-90 100 100)"></circle>
+      </svg>
+      <div class="rs-ring-center">
+        <strong id="rsTime">2:00</strong>
+        <span id="rsSub"></span>
+      </div>
+    </div>
+    <div class="rs-adj">
+      <button type="button" data-rs="minus">− 10초</button>
+      <button type="button" data-rs="plus">+ 10초</button>
+    </div>
+    <button type="button" class="rs-main" id="rsMain" data-rs="main">휴식 시작</button>
+    <p class="rs-why" id="rsWhy"></p>`;
+}
+
+function renderRestChips() {
+  const box = $('rsChips');
+  if (!box) return;
+  const cur = getRestSeconds();
+  const reco = recommendedRest();
+  const isPreset = REST_PRESETS.includes(cur);
+  const chips = [
+    `<button type="button" class="rs-chip is-reco${cur === reco.sec && !setGuide.customOpen ? ' is-active' : ''}" data-rs-sec="${reco.sec}">✨ 권장 ${fmtRest(reco.sec)}</button>`,
+    ...REST_PRESETS.map(
+      (sec) =>
+        `<button type="button" class="rs-chip${cur === sec && !setGuide.customOpen && sec !== reco.sec ? ' is-active' : ''}" data-rs-sec="${sec}">${fmtRest(sec)}</button>`,
+    ),
+    `<button type="button" class="rs-chip${setGuide.customOpen || (!isPreset && cur !== reco.sec) ? ' is-active' : ''}" data-rs="custom">${!isPreset && cur !== reco.sec ? fmtRest(cur) + ' · ' : ''}직접 입력</button>`,
+  ];
+  box.innerHTML = chips.join('');
+  $('rsWhy').textContent = '💡 ' + reco.why;
+  $('rsCustom').hidden = !setGuide.customOpen;
+}
+
+function updateRestSheet() {
+  if (!setGuide.sheetOpen || !$('rsTime')) return;
+  const r = setGuide.rest;
+  const left = restLeftSec();
+  const main = $('rsMain');
+  let frac = 1;
+  let timeText;
+  let sub;
+  if (r && left > 0) {
+    frac = Math.max(0, Math.min(1, (r.endsAt - Date.now()) / 1000 / r.total));
+    timeText = fmtRest(left);
+    sub = `다음 ${r.nextIdx + 1}세트 준비`;
+    main.textContent = '휴식 중단';
+    main.className = 'rs-main is-stop';
+  } else if (r) {
+    frac = 0;
+    timeText = '0:00';
+    sub = '휴식 끝!';
+    main.textContent = `${r.nextIdx + 1}세트 시작`;
+    main.className = 'rs-main is-go';
+  } else {
+    timeText = fmtRest(getRestSeconds());
+    sub = '세트 사이 휴식';
+    main.textContent = '휴식 시작';
+    main.className = 'rs-main';
+  }
+  $('rsTime').textContent = timeText;
+  $('rsSub').textContent = sub;
+  $('rsRing').setAttribute('stroke-dashoffset', String((RING_LEN * (1 - frac)).toFixed(1)));
+  $('rsRing').classList.toggle('is-over', Boolean(r) && left <= 0);
+}
+
+function openRestSheet() {
+  buildRestSheet();
+  setGuide.sheetOpen = true;
+  setGuide.customOpen = false;
+  $('restSheet').hidden = false;
+  $('restSheetBackdrop').hidden = false;
+  renderRestChips();
+  updateRestSheet();
+  renderRestBar();
+}
+
+function closeRestSheet() {
+  setGuide.sheetOpen = false;
+  setGuide.customOpen = false;
+  $('restSheet').hidden = true;
+  $('restSheetBackdrop').hidden = true;
+  renderRestBar();
+}
+
+function applyRestSeconds(sec) {
+  const v = setRestSeconds(sec);
+  if (setGuide.rest) {
+    setGuide.rest.endsAt = Date.now() + v * 1000;
+    setGuide.rest.total = v;
+    setGuide.rest.alerted = false;
+  }
+  renderRestSetting();
+  renderRestChips();
+  updateRestSheet();
+}
+
+function adjustRest(deltaSec) {
+  const r = setGuide.rest;
+  if (r) {
+    r.endsAt = Math.max(Date.now() + 1000, r.endsAt + deltaSec * 1000);
+    r.total = Math.max(10, r.total + deltaSec);
+    r.alerted = false;
+    updateRestSheet();
+  } else {
+    applyRestSeconds(getRestSeconds() + deltaSec);
+  }
+}
+
+$('restSheet').addEventListener('click', (event) => {
+  const chip = event.target.closest('[data-rs-sec]');
+  if (chip) {
+    setGuide.customOpen = false;
+    applyRestSeconds(Number(chip.dataset.rsSec));
+    return;
+  }
+  const act = event.target.closest('[data-rs]')?.dataset.rs;
+  if (!act) return;
+  if (act === 'close') closeRestSheet();
+  else if (act === 'minus') adjustRest(-10);
+  else if (act === 'plus') adjustRest(10);
+  else if (act === 'custom') {
+    setGuide.customOpen = !setGuide.customOpen;
+    renderRestChips();
+    if (setGuide.customOpen) {
+      const input = $('restSecInput');
+      input.value = fmtRest(getRestSeconds());
+      input.focus();
+      input.select();
+    }
+  } else if (act === 'apply') {
+    const sec = parseRestInput($('restSecInput').value);
+    if (sec != null) applyRestSeconds(sec);
+    setGuide.customOpen = false;
+    renderRestChips();
+  } else if (act === 'main') {
+    const r = setGuide.rest;
+    if (!r) {
+      const idx = firstTodoSetIdx();
+      startRest(idx === -1 ? 0 : idx);
+    } else {
+      stopRest(true);
+    }
+  }
+});
+
+$('restSheet').addEventListener('keydown', (event) => {
+  if (event.target.id === 'restSecInput' && event.key === 'Enter') {
+    event.preventDefault();
+    $('restSheet').querySelector('[data-rs="apply"]').click();
+  }
+});
+
+$('restSheetBackdrop').addEventListener('click', closeRestSheet);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && setGuide.sheetOpen) closeRestSheet();
+});
+
+/* 이벤트 위임: 세트 행 / 설정 요약 / 미니 바 / 액션바 */
 $('sets').addEventListener('click', (event) => {
   const delBtn = event.target.closest('[data-set-del]');
   if (delBtn) {
     removeSetAt(Number(delBtn.dataset.setDel));
     return;
   }
-  const btn = event.target.closest('[data-set-done]');
-  if (!btn) return;
-  const i = Number(btn.dataset.setDone);
-  const done = guideDone();
-  const rows = [...document.querySelectorAll('#sets .set-row')];
-  if (done.has(i)) {
-    done.delete(i);
+  const undo = event.target.closest('[data-set-undo]');
+  if (undo) {
+    guideDone().delete(Number(undo.dataset.setUndo));
     setGuide.rest = null;
     decorateSetRows();
     renderRestBar();
-    return;
-  }
-  if (!isWorkoutRunning()) $('timerToggle').click(); // 첫 세트 완료 시 운동 타이머도 자동 시작
-  const input = rows[i]?.querySelector('input');
-  if (input && input.value === '') {
-    input.value = String(target.reps[i] ?? 0);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-  done.add(i);
-  decorateSetRows();
-  const next = rows.findIndex((_, k) => !done.has(k));
-  if (next === -1) {
-    setGuide.rest = null;
-    renderRestBar();
-    showNotice('마지막 세트까지 완료! 체감 난이도를 고르고 저장해 주세요.', false);
-    $('effortChoices')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  } else {
-    startRest(next);
   }
 });
 
 $('restSetting').addEventListener('click', (event) => {
-  const reco = event.target.closest('[data-rest-reco]');
-  if (reco) {
-    setRestSeconds(Number(reco.dataset.restReco));
-    syncRestInput();
-    return;
-  }
-  const btn = event.target.closest('[data-rest-step]');
-  if (!btn) return;
-  setRestSeconds(getRestSeconds() + Number(btn.dataset.restStep));
-  syncRestInput();
-});
-
-$('restSetting').addEventListener('change', (event) => {
-  if (event.target.id !== 'restSecInput') return;
-  const sec = parseRestInput(event.target.value);
-  if (sec != null) setRestSeconds(sec);
-  syncRestInput();
-});
-
-$('restSetting').addEventListener('keydown', (event) => {
-  if (event.target.id === 'restSecInput' && event.key === 'Enter') {
-    event.preventDefault();
-    event.target.blur();
-  }
+  if (event.target.closest('[data-rest-open]')) openRestSheet();
 });
 
 $('restBar').addEventListener('click', (event) => {
-  const btn = event.target.closest('[data-rest-act]');
-  if (!btn || !setGuide.rest) return;
-  const act = btn.dataset.restAct;
-  if (act === 'plus') {
-    setGuide.rest.endsAt += 15000;
-    setGuide.rest.alerted = false;
-    renderRestBar();
-  } else {
-    const nextIdx = setGuide.rest.nextIdx;
-    const sameEx = setGuide.rest.exId === id;
-    setGuide.rest = null;
-    renderRestBar();
-    if (sameEx) goToNextSet(nextIdx);
+  if (event.target.closest('[data-rest-act]')) {
+    stopRest(true);
+    return;
   }
+  if (event.target.closest('[data-rest-open]')) openRestSheet();
+});
+
+$('abDone').addEventListener('click', onActionDone);
+$('abRest').addEventListener('click', () => (setGuide.sheetOpen ? closeRestSheet() : openRestSheet()));
+$('abTimer').addEventListener('click', () => {
+  $('timerToggle').click();
+  renderActionBar();
 });
 
 /* ==================== CIRCUIT (BUNDLED SET) LOGGING ==================== */
