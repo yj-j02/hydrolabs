@@ -123,6 +123,7 @@
               <div class="timer-controls">
                 <button type="button" id="timerToggle" class="timer-start-btn">▶ 운동 시작</button>
                 <button type="button" id="timerFinish" class="timer-finish-btn" hidden>✓ 운동 끝내기</button>
+                <button type="button" id="timerSummary" class="timer-finish-btn" hidden>📊 오늘 요약</button>
               </div>
             </div>
           </div>
@@ -548,6 +549,23 @@
     </div>
   </dialog>
 
+  <dialog id="summaryDialog" class="modal summary-modal">
+    <div class="sum-hero">
+      <button type="button" id="closeSummary" class="icon-close sum-close" aria-label="닫기">✕</button>
+      <p class="kicker">WORKOUT COMPLETE</p>
+      <h2>오늘 운동 끝! 🎉</h2>
+      <div class="sum-hero-stats">
+        <div><span>운동 시간</span><strong id="sumTime">0분</strong></div>
+        <div><span>소모 칼로리(추정)</span><strong id="sumKcal">0 kcal</strong></div>
+      </div>
+    </div>
+    <div class="modal-body sum-body" id="summaryBody"></div>
+    <div class="modal-actions sum-actions">
+      <button type="button" id="summaryToOverview" class="soft-btn">내 전체 기록 보기</button>
+      <button type="button" id="summaryDone" class="primary-btn">닫기</button>
+    </div>
+  </dialog>
+
   <dialog id="importMemoDialog" class="modal modal-wide">
     <form id="importMemoForm">
       <div class="modal-head">
@@ -723,6 +741,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261208-ui22"></script>
+  <script type="module" src="app.js?v=20261208-ui23"></script>
 </body>
 </html>

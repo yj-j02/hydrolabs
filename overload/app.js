@@ -565,6 +565,7 @@ function renderTimerControls() {
   btn.textContent = running ? '⏸ 일시정지' : finished ? '▶ 다시 운동하기' : todaySec > 0 ? '▶ 이어하기' : '▶ 운동 시작';
 
   $('timerFinish').hidden = !running && (todaySec <= 0 || finished);
+  if ($('timerSummary')) $('timerSummary').hidden = !finished;
 }
 
 function computeLiveUserSeconds(u, field = 'accumulated_today') {
@@ -2699,7 +2700,7 @@ function render() {
     viewMode === 'overview' ? '내 전체 운동 기록' : viewMode === 'community' ? '실시간 운동 · 랭킹' : '오늘의 트레이닝';
   $('todayBadge').hidden = viewMode !== 'exercise' || !saved;
   $('exerciseLayout').hidden = viewMode !== 'exercise';
-  $('topImportBtn').hidden = viewMode !== 'exercise';
+  $('topImportBtn').hidden = viewMode !== 'overview';
   $('overviewSection').hidden = viewMode !== 'overview';
   $('communitySection').hidden = viewMode !== 'community';
   syncTopNav();
@@ -2934,6 +2935,142 @@ $('timerFinish').onclick = async () => {
   syncPresenceAndBoard({ forceScore: true });
   renderCommunity();
   showNotice(`오늘 운동을 마쳤어요! (${formatHumanDuration(finalSec)} 기록됨)`);
+  openWorkoutSummary(finalSec);
+};
+
+/* ==================== 운동 종료 요약 (시간 · 칼로리 · 볼륨 · PR · 이번 주) ==================== */
+const CALISTHENICS_NAME_RE = /(풀업|턱걸이|딥스|딥\b|푸쉬업|푸시업|팔굽|스쿼트|친업|치닝|레그레이즈|머슬업)/;
+
+function setLoadKg(ex, kgVal) {
+  const bw = getBodyProfile().weight || 70;
+  const ext = Number(kgVal) || 0;
+  const calis = CALISTHENICS_NAME_RE.test(String(ex.name).replace(/\s+/g, ''));
+  if (!ex.weighted) return Math.round(bw * bwFactorForExercise(ex.name) * 10) / 10;
+  return calis ? Math.round((bw * bwFactorForExercise(ex.name) + ext) * 10) / 10 : ext;
+}
+
+function recordVolume(ex, rec) {
+  const ks = kgsFor(rec);
+  return (rec.reps || []).reduce((sum, n, i) => sum + (Number(n) || 0) * setLoadKg(ex, ks[i]), 0);
+}
+
+function recordBest1RM(ex, rec) {
+  const ks = kgsFor(rec);
+  return Math.max(0, ...(rec.reps || []).map((n, i) => estimateCalisthenics1RM(setLoadKg(ex, ks[i]), Number(n) || 0)));
+}
+
+function buildWorkoutSummary(finalSec) {
+  const list = getExercises();
+  const bw = getBodyProfile().weight || 70;
+  const items = [];
+  const dateSet = new Set();
+  for (const ex of list) {
+    const logs = sessionsFor(ex.id);
+    logs.forEach((r) => dateSet.add(r.date));
+    const rec = logs.find((r) => r.date === today);
+    if (!rec) continue;
+    const prevLogs = logs.filter((r) => r.date < today);
+    const prev = prevLogs.at(-1) || null;
+    const vol = recordVolume(ex, rec);
+    const prevVol = prev ? recordVolume(ex, prev) : null;
+    const best = recordBest1RM(ex, rec);
+    const prevBest = prevLogs.length ? Math.max(...prevLogs.map((r) => recordBest1RM(ex, r))) : 0;
+    const maxReps = Math.max(0, ...rec.reps);
+    const prevMaxReps = prevLogs.length ? Math.max(...prevLogs.map((r) => Math.max(0, ...r.reps))) : 0;
+    const topKg = ex.weighted ? maxKg(kgsFor(rec)) : 0;
+    const prevTopKg = ex.weighted && prevLogs.length ? Math.max(...prevLogs.map((r) => maxKg(kgsFor(r)))) : 0;
+    const prs = [];
+    if (prevLogs.length) {
+      if (ex.weighted && topKg > prevTopKg) prs.push(`최고 중량 ${prevTopKg} → ${topKg}kg`);
+      if (maxReps > prevMaxReps) prs.push(`한 세트 최고 ${prevMaxReps} → ${maxReps}회`);
+      if (!prs.length && best > prevBest * 1.005) prs.push(`추정 1RM ${Math.round(prevBest * 10) / 10} → ${Math.round(best * 10) / 10}kg`);
+    }
+    items.push({
+      ex,
+      rec,
+      vol,
+      volDelta: prevVol ? Math.round(((vol - prevVol) / prevVol) * 100) : null,
+      prs,
+      first: !prevLogs.length,
+    });
+  }
+  const sets = items.reduce((a, it) => a + it.rec.reps.length, 0);
+  const reps = items.reduce((a, it) => a + total(it.rec.reps), 0);
+  const volume = items.reduce((a, it) => a + it.vol, 0);
+  const hardFrac = items.length ? items.filter((it) => it.rec.effort === 'hard').length / items.length : 0.5;
+  const met = 3.5 + 2.5 * hardFrac; // 근력운동 3.5(보통) ~ 6.0(격렬) MET, 운동 강도 기록 비율로 보간
+  const estSec = finalSec > 0 ? finalSec : sets * (45 + getRestSeconds());
+  const kcal = Math.round(met * bw * (estSec / 3600));
+  const partSets = new Map();
+  items.forEach((it) => partSets.set(it.ex.part, (partSets.get(it.ex.part) || 0) + it.rec.reps.length));
+  // 이번 주(월~일) 운동일 수 / 연속 운동일
+  const [y, m, d] = today.split('-').map(Number);
+  const dow = (new Date(y, m - 1, d).getDay() + 6) % 7;
+  const weekStart = offsetDateDays(today, -dow);
+  const weekDays = [...dateSet].filter((dt) => dt >= weekStart && dt <= today).length;
+  let streak = 0;
+  for (let k = 0; k < 400; k++) {
+    if (dateSet.has(offsetDateDays(today, -k))) streak++;
+    else if (k > 0) break;
+    else break;
+  }
+  return { items, sets, reps, volume, kcal, met, estSec, usedTimer: finalSec > 0, partSets, weekDays, streak, bw };
+}
+
+function fmtVolume(kg) {
+  return kg >= 10000 ? `${(kg / 1000).toFixed(1)}t` : `${Math.round(kg).toLocaleString('ko-KR')}kg`;
+}
+
+function openWorkoutSummary(finalSecArg) {
+  today = day();
+  const finalSec = Number.isFinite(finalSecArg) ? finalSecArg : getTodayWorkoutSeconds();
+  const sum = buildWorkoutSummary(finalSec);
+  $('sumTime').textContent = finalSec > 0 ? formatHumanDuration(finalSec) : '기록 없음';
+  $('sumKcal').textContent = sum.items.length || finalSec > 0 ? `약 ${sum.kcal} kcal` : '-';
+  const prRows = sum.items.filter((it) => it.prs.length);
+  const parts = [...sum.partSets.entries()].sort((a, b) => b[1] - a[1]);
+  $('summaryBody').innerHTML = !sum.items.length
+    ? '<p class="empty">오늘 저장된 세트 기록이 없어요. 운동 기록을 저장하면 볼륨과 PR도 여기서 볼 수 있어요.</p>'
+    : `
+    <div class="sum-grid">
+      <div class="sum-stat"><span>총 세트</span><strong>${sum.sets}</strong></div>
+      <div class="sum-stat"><span>총 반복</span><strong>${sum.reps}<small>회</small></strong></div>
+      <div class="sum-stat"><span>총 볼륨</span><strong>${fmtVolume(sum.volume)}</strong></div>
+      <div class="sum-stat"><span>이번 주</span><strong>${sum.weekDays}<small>일째</small></strong></div>
+    </div>
+    ${sum.streak >= 2 ? `<p class="sum-streak">🔥 ${sum.streak}일 연속 운동 중이에요</p>` : ''}
+    ${prRows.length ? `
+      <h3 class="sum-h">🏆 오늘의 기록 갱신</h3>
+      <ul class="sum-pr">${prRows.map((it) => `<li><b>${escHtml(it.ex.name)}</b> ${it.prs.map(escHtml).join(' · ')}</li>`).join('')}</ul>` : ''}
+    <h3 class="sum-h">종목별 결과</h3>
+    <div class="sum-ex">
+      ${sum.items
+        .map(
+          (it) => `
+        <div class="sum-ex-row">
+          <div>
+            <strong>${escHtml(it.ex.name)}</strong>
+            <small>${it.ex.weighted ? fmtKgs(it.rec) + ' · ' : ''}${it.rec.reps.join('·')}회</small>
+          </div>
+          <span class="sum-delta ${it.volDelta == null ? 'is-new' : it.volDelta >= 0 ? 'is-up' : 'is-down'}">${
+            it.volDelta == null ? '첫 기록' : `지난번 대비 ${it.volDelta >= 0 ? '+' : ''}${it.volDelta}%`
+          }</span>
+        </div>`,
+        )
+        .join('')}
+    </div>
+    ${parts.length ? `<p class="sum-parts">부위별 세트 · ${parts.map(([p, n]) => `${escHtml(p)} ${n}`).join(' / ')}</p>` : ''}
+    <p class="sum-foot">칼로리는 체중 ${sum.bw}kg, ${sum.usedTimer ? '운동 시간' : '세트 수 기준 추정 시간'}, 강도(MET ${sum.met.toFixed(1)})로 계산한 대략치예요. 볼륨은 (체중 반영 하중 + 추가 중량) × 반복 수의 합이에요.</p>`;
+  if (!$('summaryDialog').open) $('summaryDialog').showModal();
+}
+
+$('timerSummary').onclick = () => openWorkoutSummary();
+$('closeSummary').onclick = () => $('summaryDialog').close();
+$('summaryDone').onclick = () => $('summaryDialog').close();
+$('summaryToOverview').onclick = () => {
+  $('summaryDialog').close();
+  setViewMode('overview');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
 // Trend card shortcut & Community Ranking Tabs & Nickname Modal
