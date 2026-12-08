@@ -4144,3 +4144,133 @@ dialog.modal::backdrop {
     font-size: 12px;
   }
 }
+
+/* ==================== SET GUIDE / REST TIMER ==================== */
+.rest-setting {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  margin: 4px 0 8px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+
+.rest-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.rest-stepper strong {
+  min-width: 48px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 850;
+}
+
+.rest-hint {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.set-row {
+  position: relative;
+}
+
+.set-done-btn {
+  margin-left: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.set-row.is-current {
+  outline: 2px solid rgba(49, 130, 246, 0.5);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+.set-row.is-done {
+  opacity: 0.6;
+}
+
+.set-row.is-done .set-done-btn {
+  background: #e8f7ee;
+  color: #12803f;
+}
+
+.rest-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(520px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--text);
+  color: #ffffff;
+  box-shadow: 0 10px 30px rgba(11, 31, 58, 0.28);
+}
+
+.rest-bar[hidden] {
+  display: none;
+}
+
+.rest-bar.is-over {
+  background: #12803f;
+}
+
+.rest-bar-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rest-bar-label {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.rest-bar-time {
+  font-size: 22px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+}
+
+.rest-bar-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.rest-why {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.rest-reco-btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}

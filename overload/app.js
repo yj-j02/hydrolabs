@@ -572,6 +572,7 @@ function computeLiveUserSeconds(u, field = 'accumulated_today') {
 function tickLiveClocksOnly() {
   rollTimerIfNewDay();
   renderTimerControls();
+  tickRest();
   for (const el of document.querySelectorAll('[data-live-clock="1"]')) {
     const base = Number(el.dataset.base || 0);
     const started = el.dataset.started ? Number(el.dataset.started) : null;
@@ -2675,6 +2676,8 @@ function render() {
   const actual = draft || saved;
   renderWeightControl($('load'), 'kg', actual?.kg ?? target.kg);
   renderSetRows($('sets'), target.reps, actual?.reps);
+  renderRestSetting();
+  decorateSetRows();
   updateSessionVolume();
 
   $('addSet').disabled = target.reps.length >= 100;
@@ -2823,6 +2826,8 @@ $('timerToggle').onclick = async () => {
     if (!cloud.name) write(timerKey(today), { date: today, seconds: curSec });
   }
   renderTimerControls();
+  renderRestSetting();
+  decorateSetRows();
   syncPresenceAndBoard({ forceScore: true });
   renderCommunity();
 };
@@ -2833,7 +2838,11 @@ $('timerFinish').onclick = async () => {
   const finalSec = getTodayWorkoutSeconds();
   saveTimerRun({ running: false, finished: true, date: today, startedAt: null, baseSeconds: finalSec });
   await flushTimerRecord(true);
+  setGuide.rest = null;
+  renderRestBar();
   renderTimerControls();
+  renderRestSetting();
+  decorateSetRows();
   syncPresenceAndBoard({ forceScore: true });
   renderCommunity();
   showNotice(`오늘 운동을 마쳤어요! (${formatHumanDuration(finalSec)} 기록됨)`);
@@ -3109,6 +3118,248 @@ $('firstRunForm').onsubmit = async (event) => {
   render();
   syncPresenceAndBoard();
 };
+
+/* ==================== SET-BY-SET GUIDE (REST TIMER) ==================== */
+const REST_SEC_KEY = prefix + 'restSeconds';
+const setGuide = { doneByKey: {}, rest: null };
+
+function getRestSeconds() {
+  const n = Number(localStorage.getItem(REST_SEC_KEY));
+  return Number.isFinite(n) && n >= 10 && n <= 900 ? Math.round(n) : 120;
+}
+
+function setRestSeconds(sec) {
+  const v = Math.max(10, Math.min(900, Math.round(sec)));
+  localStorage.setItem(REST_SEC_KEY, String(v));
+  return v;
+}
+
+function isWorkoutRunning() {
+  const run = getTimerRun();
+  return Boolean(run.running && run.date === day());
+}
+
+function guideKey() {
+  return id + ':' + today;
+}
+
+function guideDone() {
+  if (!setGuide.doneByKey[guideKey()]) setGuide.doneByKey[guideKey()] = new Set();
+  return setGuide.doneByKey[guideKey()];
+}
+
+function fmtRest(sec) {
+  const s = Math.max(0, Math.round(sec));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+/* 권장 휴식시간: 목표 반복수 기준 (Schoenfeld 2016; Singer 2024; de Salles 2009) */
+function recommendedRest() {
+  const reps = (target?.reps || []).filter((n) => n > 0);
+  const avg = reps.length ? reps.reduce((a, b) => a + b, 0) / reps.length : 8;
+  if (avg <= 5) {
+    return { sec: 180, why: '저반복(1~5회·고강도): 근력 향상엔 3분 이상 쉬는 쪽이 유리 (Schoenfeld 2016, de Salles 2009)' };
+  }
+  if (avg <= 12) {
+    return { sec: 120, why: '6~12회: 근비대·근력 모두 1.5~2.5분 구간에서 효과가 충분 (Singer 2024: 90초 이후 이득은 완만)' };
+  }
+  return { sec: 90, why: '13회 이상(근지구력): 90초 안팎이면 충분, 길게 쉴 이득이 작음 (Singer 2024)' };
+}
+
+function renderRestSetting() {
+  const el = $('restSetting');
+  if (!el) return;
+  const sec = getRestSeconds();
+  el.innerHTML = `
+    <span class="rest-label">세트 사이 휴식</span>
+    <div class="stepper rest-stepper">
+      <button type="button" class="step-btn" data-rest-step="-15" aria-label="휴식 15초 줄이기">−</button>
+      <strong id="restSecDisplay">${fmtRest(sec)}</strong>
+      <button type="button" class="step-btn" data-rest-step="15" aria-label="휴식 15초 늘리기">＋</button>
+    </div>
+    <button type="button" class="soft-btn rest-reco-btn" data-rest-reco="${recommendedRest().sec}">권장 ${fmtRest(recommendedRest().sec)} 적용</button>
+    <span class="rest-why">💡 ${recommendedRest().why}</span>
+    <span class="rest-hint">${
+      isWorkoutRunning()
+        ? '세트를 끝내고 ✓를 누르면 휴식 시간을 재 줘요.'
+        : '‘운동 시작’을 누르면 세트마다 ✓ 버튼이 생기고 휴식 시간을 재 줘요.'
+    }</span>`;
+}
+
+function decorateSetRows() {
+  const running = isWorkoutRunning();
+  const rows = [...document.querySelectorAll('#sets .set-row')];
+  const done = guideDone();
+  const nextIdx = rows.findIndex((_, i) => !done.has(i));
+  rows.forEach((row, i) => {
+    row.querySelector('.set-done-btn')?.remove();
+    row.classList.toggle('is-done', running && done.has(i));
+    row.classList.toggle('is-current', running && i === nextIdx);
+    if (!running) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'set-done-btn';
+    btn.dataset.setDone = String(i);
+    btn.textContent = done.has(i) ? '↺' : '✓ 완료';
+    btn.title = done.has(i) ? '완료 취소' : '세트 완료하고 휴식 시작';
+    row.append(btn);
+  });
+}
+
+function playRestDone() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) {
+      const ctx = new Ctx();
+      const beep = (freq, start) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + start);
+        osc.stop(ctx.currentTime + start + 0.16);
+      };
+      beep(880, 0);
+      beep(1175, 0.22);
+    }
+  } catch {
+    // audio is optional
+  }
+  try {
+    navigator.vibrate?.([200, 100, 200]);
+  } catch {
+    // vibration is optional
+  }
+}
+
+function renderRestBar() {
+  const bar = $('restBar');
+  if (!bar) return;
+  const r = setGuide.rest;
+  if (!r) {
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
+  const left = Math.ceil((r.endsAt - Date.now()) / 1000);
+  bar.hidden = false;
+  if (left > 0) {
+    bar.className = 'rest-bar';
+    bar.innerHTML = `
+      <div class="rest-bar-main">
+        <span class="rest-bar-label">${escHtml(r.exName)} · 휴식 중 → 다음 ${r.nextIdx + 1}세트</span>
+        <strong class="rest-bar-time">${fmtRest(left)}</strong>
+      </div>
+      <div class="rest-bar-actions">
+        <button type="button" class="soft-btn" data-rest-act="plus">+15초</button>
+        <button type="button" class="primary-btn" data-rest-act="skip">건너뛰기</button>
+      </div>`;
+  } else {
+    bar.className = 'rest-bar is-over';
+    bar.innerHTML = `
+      <div class="rest-bar-main">
+        <span class="rest-bar-label">${escHtml(r.exName)} · 휴식 끝!</span>
+        <strong class="rest-bar-time">${r.nextIdx + 1}세트 시작</strong>
+      </div>
+      <div class="rest-bar-actions">
+        <button type="button" class="primary-btn" data-rest-act="go">확인</button>
+      </div>`;
+  }
+}
+
+function goToNextSet(nextIdx) {
+  const rows = [...document.querySelectorAll('#sets .set-row')];
+  const row = rows[nextIdx];
+  if (!row) return;
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.querySelector('input')?.focus();
+}
+
+function tickRest() {
+  const r = setGuide.rest;
+  if (!r) return;
+  const left = Math.ceil((r.endsAt - Date.now()) / 1000);
+  if (left <= 0 && !r.alerted) {
+    r.alerted = true;
+    playRestDone();
+    if (r.exId === id) goToNextSet(r.nextIdx);
+  }
+  renderRestBar();
+}
+
+function startRest(nextIdx) {
+  setGuide.rest = {
+    endsAt: Date.now() + getRestSeconds() * 1000,
+    nextIdx,
+    exId: id,
+    exName: currentExercise()?.name || '',
+    alerted: false,
+  };
+  renderRestBar();
+}
+
+$('sets').addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-set-done]');
+  if (!btn) return;
+  const i = Number(btn.dataset.setDone);
+  const done = guideDone();
+  const rows = [...document.querySelectorAll('#sets .set-row')];
+  if (done.has(i)) {
+    done.delete(i);
+    setGuide.rest = null;
+    decorateSetRows();
+    renderRestBar();
+    return;
+  }
+  const input = rows[i]?.querySelector('input');
+  if (input && input.value === '') {
+    input.value = String(target.reps[i] ?? 0);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  done.add(i);
+  decorateSetRows();
+  const next = rows.findIndex((_, k) => !done.has(k));
+  if (next === -1) {
+    setGuide.rest = null;
+    renderRestBar();
+    showNotice('마지막 세트까지 완료! 체감 난이도를 고르고 저장해 주세요.', false);
+    $('effortChoices')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    startRest(next);
+  }
+});
+
+$('restSetting').addEventListener('click', (event) => {
+  const reco = event.target.closest('[data-rest-reco]');
+  if (reco) {
+    setRestSeconds(Number(reco.dataset.restReco));
+    $('restSecDisplay').textContent = fmtRest(getRestSeconds());
+    return;
+  }
+  const btn = event.target.closest('[data-rest-step]');
+  if (!btn) return;
+  setRestSeconds(getRestSeconds() + Number(btn.dataset.restStep));
+  $('restSecDisplay').textContent = fmtRest(getRestSeconds());
+});
+
+$('restBar').addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-rest-act]');
+  if (!btn || !setGuide.rest) return;
+  const act = btn.dataset.restAct;
+  if (act === 'plus') {
+    setGuide.rest.endsAt += 15000;
+    setGuide.rest.alerted = false;
+    renderRestBar();
+  } else {
+    const nextIdx = setGuide.rest.nextIdx;
+    const sameEx = setGuide.rest.exId === id;
+    setGuide.rest = null;
+    renderRestBar();
+    if (sameEx) goToNextSet(nextIdx);
+  }
+});
 
 /* ==================== CIRCUIT (BUNDLED SET) LOGGING ==================== */
 const circuitState = { open: false, members: null, touched: false, rounds: [[]], effort: '' };
