@@ -5901,3 +5901,81 @@ body.has-action-bar .rest-bar {
     white-space: nowrap;
   }
 }
+
+/* ===== 세트별 중량 ===== */
+.set-row.has-kg {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.set-kg-line {
+  order: 10;
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.set-kg-label {
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--text-secondary);
+}
+
+.set-kg-input {
+  width: 64px;
+}
+
+.load-hint {
+  margin-left: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* ===== 순서 편집: 드래그 손잡이 ===== */
+.rt-drag-handle {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 40px;
+  margin-right: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: -3px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rt-selected-item.is-dragging {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+  box-shadow: 0 8px 22px rgba(49, 130, 246, 0.22);
+  position: relative;
+  z-index: 2;
+}
+
+.rt-selected-item.is-dragging .rt-drag-handle {
+  cursor: grabbing;
+  color: var(--blue-dark);
+}
+
+#rtSelectedList.is-sorting {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.load-label .load-hint {
+  display: block;
+  margin: 2px 0 0;
+  white-space: nowrap;
+}

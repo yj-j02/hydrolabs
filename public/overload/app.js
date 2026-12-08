@@ -911,23 +911,53 @@ function recommend(config, history, weighted = isWeighted(), exObj = currentExer
   return { reps, kg, reason: '지난 목표를 달성하고 2회 이상 여유가 있어 한 세트에 1회를 더했어요.' };
 }
 
-function renderSetRows(container, goals, actualReps) {
+/* 세트별 중량: 기록에 kgs가 없으면(예전 기록) 전 세트가 같은 kg였던 것으로 본다 */
+function kgsFor(rec) {
+  const n = rec?.reps?.length || 0;
+  if (Array.isArray(rec?.kgs) && rec.kgs.length === n) return rec.kgs.map(Number);
+  return Array.from({ length: n }, () => Number(rec?.kg) || 0);
+}
+function fmtKgs(rec) {
+  const ks = kgsFor(rec);
+  if (!ks.length || ks.every((k) => k === ks[0])) return `+${ks[0] ?? rec?.kg ?? 0} kg`;
+  return `+${ks.join(' / ')} kg`;
+}
+const maxKg = (arr, fallback = 0) => {
+  const nums = (arr || []).map(Number).filter((n) => Number.isFinite(n));
+  return nums.length ? Math.max(...nums) : Number(fallback) || 0;
+};
+
+function renderSetRows(container, goals, actualReps, kgOpts) {
+  const wk = kgOpts?.weighted;
   container.innerHTML = goals
     .map((goalCount, i) => {
       const val = actualReps?.[i] ?? '';
       const met = val !== '' && Number(val) >= goalCount;
+      const kgVal = wk ? kgOpts.kgs?.[i] ?? kgOpts.base ?? 0 : '';
+      const kgLine = wk
+        ? `<div class="set-kg-line">
+            <span class="set-kg-label">중량</span>
+            <div class="stepper">
+              <button type="button" class="step-btn" data-step="-2.5" aria-label="${i + 1}세트 중량 2.5kg 줄이기">−</button>
+              <input class="set-kg-input" data-prev="${kgVal}" aria-label="${i + 1}세트 중량" type="number" min="0" max="300" step="0.25" inputmode="decimal" required value="${kgVal}">
+              <span class="unit">kg</span>
+              <button type="button" class="step-btn" data-step="2.5" aria-label="${i + 1}세트 중량 2.5kg 늘리기">＋</button>
+            </div>
+          </div>`
+        : '';
       return `
-        <div class="set-row${met ? ' is-met' : ''}">
+        <div class="set-row${met ? ' is-met' : ''}${wk ? ' has-kg' : ''}">
           <div class="set-meta">
             <span class="set-num">${i + 1}세트</span>
             <span class="set-goal-chip">목표 ${goalCount}회</span>
           </div>
           <div class="stepper">
             <button type="button" class="step-btn" data-step="-1" aria-label="${i + 1}세트 1회 빼기">−</button>
-            <input aria-label="${i + 1}세트 실제 반복 수" type="number" min="0" max="999" required inputmode="numeric" placeholder="0" value="${val}">
+            <input class="rep-input" aria-label="${i + 1}세트 실제 반복 수" type="number" min="0" max="999" required inputmode="numeric" placeholder="0" value="${val}">
             <span class="unit">회</span>
             <button type="button" class="step-btn" data-step="1" aria-label="${i + 1}세트 1회 더하기">＋</button>
           </div>
+          ${kgLine}
         </div>
       `;
     })
@@ -941,10 +971,10 @@ function renderWeightControl(container, inputId, value) {
   }
   container.innerHTML = `
     <div class="load-box">
-      <span class="load-label">실제 사용 중량</span>
+      <span class="load-label">기본 중량 <small class="load-hint">세트별 수정 가능</small></span>
       <div class="stepper">
         <button type="button" class="step-btn" data-step="-0.25" aria-label="중량 0.25kg 줄이기">−</button>
-        <input id="${inputId}" required type="number" min="0" max="300" step="0.25" inputmode="decimal" value="${value ?? 0}">
+        <input id="${inputId}" data-prev="${value ?? 0}" required type="number" min="0" max="300" step="0.25" inputmode="decimal" value="${value ?? 0}">
         <span class="unit">kg</span>
         <button type="button" class="step-btn" data-step="0.25" aria-label="중량 0.25kg 늘리기">＋</button>
       </div>
@@ -953,7 +983,7 @@ function renderWeightControl(container, inputId, value) {
 }
 
 function updateSessionVolume() {
-  const inputs = [...document.querySelectorAll('#sets input')];
+  const inputs = [...document.querySelectorAll('#sets input.rep-input')];
   const currentTotal = inputs.reduce((sum, el) => sum + (Number(el.value) || 0), 0);
   const targetTotal = total(target.reps);
   $('sessionVolume').textContent = `현재 ${currentTotal}회 / 목표 ${targetTotal}회`;
@@ -1008,7 +1038,7 @@ function drawProgress(logs) {
 
   $('trend').innerHTML = `
     <div class="kpi">${headline}</div>
-    <p class="kpi-sub">${last.reps.length}세트 · ${weighted ? last.kg + ' kg' : '맨몸'}에서의 총 반복 수</p>
+    <p class="kpi-sub">${last.reps.length}세트 · ${weighted ? (kgsFor(last).every((k) => k === kgsFor(last)[0]) ? last.kg + ' kg' : kgsFor(last).join('/') + ' kg') : '맨몸'}에서의 총 반복 수</p>
     <div class="plot">
       ${sample
         .map((r, idx) => {
@@ -1048,7 +1078,7 @@ function drawProgress(logs) {
                     ${r.effort === 'room' ? '여유 2+' : '빠듯 0–1'}
                   </span>
                 </div>
-                <p class="history-sub">${weighted ? '+' + r.kg + ' kg' : '맨몸'} · ${r.reps.length}세트</p>
+                <p class="history-sub">${weighted ? fmtKgs(r) : '맨몸'} · ${r.reps.length}세트</p>
               </div>
               <div class="history-reps">
                 <strong>${r.reps.join(' · ')}회</strong>
@@ -1083,9 +1113,9 @@ function partColorFor(part, fallbackIdx = 0) {
 }
 
 function sessionStrengthScore(rec, weighted) {
-  const reps = total(rec?.reps || []);
-  const kg = weighted ? Number(rec?.kg) || 0 : 0;
-  return reps * (1 + kg * 0.05);
+  if (!weighted) return total(rec?.reps || []);
+  const ks = kgsFor(rec);
+  return (rec?.reps || []).reduce((sum, n, i) => sum + (Number(n) || 0) * (1 + (ks[i] || 0) * 0.05), 0);
 }
 
 function buildSparklineSvg(logs, weighted, color) {
@@ -2725,7 +2755,11 @@ function render() {
 
   const actual = draft || saved;
   renderWeightControl($('load'), 'kg', actual?.kg ?? target.kg);
-  renderSetRows($('sets'), target.reps, actual?.reps);
+  renderSetRows($('sets'), target.reps, actual?.reps, {
+    weighted,
+    base: actual?.kg ?? target.kg,
+    kgs: actual?.reps ? (actual.kgs?.length === actual.reps.length ? actual.kgs : null) : null,
+  });
   renderRestSetting();
   decorateSetRows();
   updateSessionVolume();
@@ -2749,8 +2783,9 @@ function values() {
   return {
     base: displayedBase,
     goals: [...target.reps],
-    reps: [...document.querySelectorAll('#sets input')].map((el) => el.value),
+    reps: [...document.querySelectorAll('#sets input.rep-input')].map((el) => el.value),
     kg: $('kg')?.value ?? 0,
+    kgs: [...document.querySelectorAll('#sets input.set-kg-input')].map((el) => el.value),
     effort: $('effort').value,
   };
 }
@@ -2764,12 +2799,13 @@ function openEditModal(record) {
     targetKg: record.targetKg,
     reps: record.reps.map(String),
     kg: record.kg,
+    kgs: kgsFor(record).map(String),
     effort: record.effort,
     originalRecord: structuredClone(record),
   };
   $('editLogMeta').textContent = `${record.date} · ${ex.name}`;
   renderWeightControl($('editLogLoad'), 'editKg', editingLog.kg);
-  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps);
+  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps, { weighted: isWeighted(), base: editingLog.kg, kgs: editingLog.kgs });
   $('editAddSet').disabled = editingLog.goal.length >= 100;
   $('editRemoveSet').disabled = editingLog.goal.length <= 1;
   syncEffortUI('editEffort', 'editEffortChoices', editingLog.effort);
@@ -2779,8 +2815,9 @@ function openEditModal(record) {
 
 function captureEditModalState() {
   if (!editingLog) return;
-  editingLog.reps = [...document.querySelectorAll('#editLogSets input')].map((el) => el.value);
+  editingLog.reps = [...document.querySelectorAll('#editLogSets input.rep-input')].map((el) => el.value);
   if ($('editKg')) editingLog.kg = $('editKg').value;
+  editingLog.kgs = [...document.querySelectorAll('#editLogSets input.set-kg-input')].map((el) => el.value);
   editingLog.effort = $('editEffort').value;
 }
 
@@ -2977,20 +3014,44 @@ attachStepperBehavior($('sets'), () => {
 attachStepperBehavior($('load'), () => write(key('draft.' + today), values()));
 attachStepperBehavior($('editLogSets'), () => {
   captureEditModalState();
-  [...document.querySelectorAll('#editLogSets input')].forEach((el, idx) => {
+  [...document.querySelectorAll('#editLogSets input.rep-input')].forEach((el, idx) => {
     const row = el.closest('.set-row');
     row.classList.toggle('is-met', el.value !== '' && Number(el.value) >= editingLog.goal[idx]);
   });
 });
 attachStepperBehavior($('editLogLoad'), captureEditModalState);
 
-$('session').oninput = () => {
+/* 중량 연동: 기본 중량을 바꾸면 같은 값이던 세트가, 한 세트 중량을 바꾸면 그 뒤에 같은 값이던 세트가 함께 바뀐다.
+   (이미 끝낸 세트는 건드리지 않음) */
+function propagateKg(container, input) {
+  if (!input?.matches?.('.set-kg-input, #kg, #editKg')) return;
+  const prev = input.dataset.prev;
+  const next = input.value;
+  if (next === '' || prev === undefined || prev === '') {
+    if (next !== '') input.dataset.prev = next;
+    return;
+  }
+  const inputs = [...container.querySelectorAll('input.set-kg-input')];
+  const isSet = input.classList.contains('set-kg-input');
+  const from = isSet ? inputs.indexOf(input) + 1 : 0;
+  inputs.slice(from).forEach((el) => {
+    if (el.closest('.set-row')?.classList.contains('is-done')) return;
+    if (Number(el.value) === Number(prev)) {
+      el.value = next;
+      el.dataset.prev = next;
+    }
+  });
+  input.dataset.prev = next;
+}
+
+$('session').oninput = (event) => {
+  propagateKg($('sets'), event?.target);
   updateSessionVolume();
   write(key('draft.' + today), values());
 };
 
 $('fillGoal').onclick = () => {
-  const inputs = [...document.querySelectorAll('#sets input')];
+  const inputs = [...document.querySelectorAll('#sets input.rep-input')];
   inputs.forEach((el, idx) => {
     el.value = String(target.reps[idx]);
   });
@@ -3004,10 +3065,12 @@ function changeSets(add) {
     draft.goals.push(draft.goals.at(-1));
     const filled = [...draft.reps].reverse().find((v) => v !== '' && v != null);
     draft.reps.push(filled ?? draft.goals.at(-1) ?? '');
+    draft.kgs.push(draft.kgs.at(-1) ?? draft.kg);
   }
   if (!add && draft.goals.length > 1) {
     draft.goals.pop();
     draft.reps.pop();
+    draft.kgs.pop();
   }
   if (write(key('draft.' + today), draft)) {
     render();
@@ -3427,6 +3490,7 @@ function removeSetAt(i) {
   if (draft.goals.length <= 1 || i < 0 || i >= draft.goals.length) return;
   draft.goals.splice(i, 1);
   draft.reps.splice(i, 1);
+  draft.kgs.splice(i, 1);
   const done = guideDone();
   const shifted = [...done].filter((k) => k !== i).map((k) => (k > i ? k - 1 : k));
   done.clear();
@@ -4121,7 +4185,8 @@ $('session').onsubmit = async (event) => {
   const payload = {
     date,
     reps,
-    kg: isWeighted() ? Number(result.kg) : 0,
+    kg: isWeighted() ? maxKg(result.kgs, result.kg) : 0,
+    ...(isWeighted() && result.kgs.length === reps.length ? { kgs: result.kgs.map((v) => Math.max(0, Math.min(300, Number(v) || 0))) } : {}),
     effort: result.effort,
     goal: [...target.reps],
     targetKg: isWeighted() ? target.kg : 0,
@@ -4202,7 +4267,8 @@ $('editAddSet').onclick = () => {
   captureEditModalState();
   editingLog.goal.push(editingLog.goal.at(-1));
   editingLog.reps.push('');
-  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps);
+  editingLog.kgs.push(editingLog.kgs.at(-1) ?? editingLog.kg);
+  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps, { weighted: isWeighted(), base: editingLog.kg, kgs: editingLog.kgs });
   $('editAddSet').disabled = editingLog.goal.length >= 100;
   $('editRemoveSet').disabled = editingLog.goal.length <= 1;
   document.querySelector('#editLogSets .set-row:last-child input')?.focus();
@@ -4213,14 +4279,16 @@ $('editRemoveSet').onclick = () => {
   captureEditModalState();
   editingLog.goal.pop();
   editingLog.reps.pop();
-  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps);
+  editingLog.kgs.pop();
+  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps, { weighted: isWeighted(), base: editingLog.kg, kgs: editingLog.kgs });
   $('editAddSet').disabled = editingLog.goal.length >= 100;
   $('editRemoveSet').disabled = editingLog.goal.length <= 1;
 };
 
-$('editLogSets').oninput = () => {
+$('editLogSets').oninput = (event) => {
+  propagateKg($('editLogSets'), event?.target);
   captureEditModalState();
-  [...document.querySelectorAll('#editLogSets input')].forEach((el, idx) => {
+  [...document.querySelectorAll('#editLogSets input.rep-input')].forEach((el, idx) => {
     const row = el.closest('.set-row');
     row.classList.toggle('is-met', el.value !== '' && Number(el.value) >= editingLog.goal[idx]);
   });
@@ -4243,7 +4311,8 @@ $('editLogForm').onsubmit = async (event) => {
   const updated = {
     date: editingLog.date,
     reps,
-    kg: isWeighted() ? Number(editingLog.kg) : 0,
+    kg: isWeighted() ? maxKg(editingLog.kgs, editingLog.kg) : 0,
+    ...(isWeighted() && editingLog.kgs.length === reps.length ? { kgs: editingLog.kgs.map((v) => Math.max(0, Math.min(300, Number(v) || 0))) } : {}),
     effort: editingLog.effort,
     goal: [...editingLog.goal],
     targetKg: editingLog.targetKg,
@@ -5486,7 +5555,8 @@ function renderRoutineModal() {
         const ex = byId.get(eid);
         const done = isExerciseDoneToday(eid);
         return `
-          <div class="rt-selected-item">
+          <div class="rt-selected-item" data-eid="${escHtml(eid)}">
+            <button type="button" class="rt-drag-handle" aria-label="${escHtml(ex.name)} 끌어서 순서 바꾸기" title="끌어서 순서 바꾸기">⋮⋮</button>
             <span class="rt-seq-badge${done ? ' is-done' : ''}">${done ? '✓' : idx + 1}</span>
             <div class="rt-seq-info">
               <strong>${escHtml(ex.name)}</strong>
@@ -5528,6 +5598,62 @@ function renderRoutineModal() {
     })
     .join('');
 }
+
+/* 순서 편집: 손잡이(⋮⋮)를 눌러 끌면 순서가 바뀐다 (마우스·터치 공통) */
+(function setupRoutineDrag() {
+  const list = $('rtSelectedList');
+  if (!list) return;
+  let drag = null;
+  const items = () => [...list.querySelectorAll('.rt-selected-item')];
+  const renumber = () => {
+    items().forEach((el, i) => {
+      const badge = el.querySelector('.rt-seq-badge');
+      if (badge && !badge.classList.contains('is-done')) badge.textContent = String(i + 1);
+    });
+  };
+  list.addEventListener('pointerdown', (e) => {
+    const handle = e.target.closest('.rt-drag-handle');
+    if (!handle || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const item = handle.closest('.rt-selected-item');
+    e.preventDefault();
+    handle.setPointerCapture?.(e.pointerId);
+    drag = { item, handle, pointerId: e.pointerId };
+    item.classList.add('is-dragging');
+    list.classList.add('is-sorting');
+  });
+  list.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const others = items().filter((el) => el !== drag.item);
+    let before = null;
+    for (const el of others) {
+      const r = el.getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) {
+        before = el;
+        break;
+      }
+    }
+    const curNext = drag.item.nextElementSibling;
+    if (before !== curNext && before !== drag.item) {
+      list.insertBefore(drag.item, before);
+      renumber();
+    }
+  });
+  const finish = (e) => {
+    if (!drag || (e && e.pointerId !== drag.pointerId)) return;
+    const { item, handle } = drag;
+    drag = null;
+    handle.releasePointerCapture?.(e?.pointerId);
+    item.classList.remove('is-dragging');
+    list.classList.remove('is-sorting');
+    const order = items().map((el) => el.dataset.eid);
+    if (order.join(',') !== routineDraftIds.join(',')) {
+      routineDraftIds = order;
+    }
+    renderRoutineModal();
+  };
+  list.addEventListener('pointerup', finish);
+  list.addEventListener('pointercancel', finish);
+})();
 
 function openRoutineModal() {
   clearDeleteConfirmations();
