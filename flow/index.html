@@ -7,7 +7,7 @@
   <title>flow · hydro labs</title>
   <link rel="icon" href="../logos/flow_app_icon.svg?v=20261208-flow">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261209-g7">
+  <link rel="stylesheet" href="style.css?v=20261209-g9">
 </head>
 <body>
   <header class="topbar">
@@ -96,7 +96,7 @@
       <aside class="col-side">
         <section class="card" data-o="2">
           <div class="card-head">
-            <div><p class="kicker">TODAY</p><h2>오늘</h2></div>
+            <div><p class="kicker" id="todayKicker">TODAY</p><div class="day-nav"><button type="button" class="dn-btn" data-tday="-1" aria-label="이전 날">‹</button><h2 id="todayTitle">오늘</h2><button type="button" class="dn-btn" data-tday="1" aria-label="다음 날">›</button><button type="button" class="dn-today" id="todayReset" data-tday="0" hidden>오늘로</button></div></div>
             <div class="today-stats" id="todayStats"></div>
           </div>
           <div id="today"></div>
@@ -297,6 +297,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="app.js?v=20261209-g7"></script>
+  <script type="module" src="app.js?v=20261209-g9"></script>
 </body>
 </html>

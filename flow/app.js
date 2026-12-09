@@ -643,6 +643,41 @@ function applyCollapse() {
 }
 
 /* 14일 강 */
+/* 강 폭 = 그날 해야 할 양(고정 일정 + 마감 예상 시간). 바쁜 날일수록 강이 불어나요 */
+function riverBody(x0, x1, X, day0, t0) {
+  const CY = 118;
+  const pts = [];
+  for (let i = 0; i <= 15; i++) {
+    const d = addDays(day0, i);
+    const L = dayLoad(d);
+    const ratio = Math.min(1.15, (L.fixed + L.work) / CAPACITY_MIN);
+    const half = 10 + ratio * 58;
+    pts.push({ x: X(d + 12 * HOUR), h: half, load: L.fixed + L.work });
+  }
+  // 첫 점은 '지금' 선에서 시작
+  pts.unshift({ x: x0, h: pts[0].h, load: pts[0].load });
+  const vis = pts.filter((p, i) => p.x >= x0 - 1 && (i === 0 || pts[i - 1].x <= x1 + 60));
+  const curve = (arr, sign) => {
+    const P = arr.map((p) => [p.x, CY + sign * p.h]);
+    let d = '';
+    for (let i = 0; i < P.length - 1; i++) {
+      const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    }
+    return { start: P[0], d };
+  };
+  const top = curve(vis, -1);
+  const bot = curve([...vis].reverse(), 1);
+  const tips = vis
+    .slice(1)
+    .filter((p) => p.x <= x1)
+    .map((p) => `<rect x="${(p.x - (x1 - x0) / 28).toFixed(1)}" y="44" width="${((x1 - x0) / 14).toFixed(1)}" height="152" fill="transparent"><title>예상 ${fmtMin(Math.round(p.load))} / 하루 ${Math.round(CAPACITY_MIN / 60)}시간 기준</title></rect>`)
+    .join('');
+  return `<clipPath id="rvclip"><rect x="${x0}" y="0" width="${x1 - x0}" height="240"/></clipPath>
+    <g clip-path="url(#rvclip)"><path d="M${top.start[0]} ${top.start[1]}${top.d} L${bot.start[0]} ${bot.start[1]}${bot.d} Z" fill="url(#rvg)"/></g>${tips}`;
+}
 function renderRiver() {
   const W = 900;
   const H = 226;
@@ -657,7 +692,7 @@ function renderRiver() {
       <stop offset="0" stop-color="#e5484d" stop-opacity=".2"/><stop offset=".08" stop-color="#f26b0f" stop-opacity=".16"/>
       <stop offset=".22" stop-color="#e6a100" stop-opacity=".13"/><stop offset=".5" stop-color="#14a99a" stop-opacity=".11"/>
       <stop offset="1" stop-color="#3182f6" stop-opacity=".1"/></linearGradient></defs>
-    <path d="M${x0} 82 C200 60 330 112 480 84 S700 66 ${x1} 92 L${x1} 150 C700 140 560 166 420 142 S200 160 ${x0} 150 Z" fill="url(#rvg)"/>`;
+    ${riverBody(x0, x1, X, day0, t0)}`;
   for (let i = 0; i <= 14; i++) {
     const t = addDays(day0, i);
     if (t < t0 - DAY) continue;
@@ -721,19 +756,21 @@ function renderRiver() {
       <text x="${xx + r + 5}" y="${y + 4}" font-size="11" font-weight="800" fill="${c}" paint-order="stroke" stroke="#ffffff" stroke-width="3">${esc(label)}</text></g>`;
   });
   svg += '</svg>';
-  $('river').innerHTML = `${svg}<p class="hint">물방울이 클수록 급해요. 노란 띠는 시험, 회색 띠는 여행처럼 며칠 이어지는 일정이에요. 물방울을 누르면 수정할 수 있어요.</p>`;
+  $('river').innerHTML = `${svg}<p class="hint">강이 넓어지는 날은 할 일(일정+마감 예상 시간)이 많은 날이에요. 물방울이 클수록 급해요. 노란 띠는 시험, 회색 띠는 여행처럼 며칠 이어지는 일정이에요. 물방울을 누르면 수정할 수 있어요.</p>`;
 }
 
 /* 오늘 타임라인 */
+let todayOff = 0; // 0 = 오늘, 1 = 내일 … (‹ › 버튼)
 function renderToday() {
   const t = now();
-  const d0 = startOfDay(t);
+  const isToday = todayOff === 0;
+  const d0 = addDays(startOfDay(t), todayOff);
   const d1 = addDays(d0, 1);
   const occAllRaw = occurrences(d0, d1).filter(passFilter).filter((o) => !isTrip(o));
   const isChip = (o) => isAutoStay(o) && !isManualLoad(o);
   const allDays = occAllRaw.filter(isChip);
   const occAll = occAllRaw.filter((o) => !isChip(o));
-  const hiddenPast = occAll.filter((o) => o.end <= d0 + Math.max(0, Math.min(new Date(t).getHours() - 1, 21)) * HOUR && o.end <= t);
+  const hiddenPast = !isToday ? [] : occAll.filter((o) => o.end <= d0 + Math.max(0, Math.min(new Date(t).getHours() - 1, 21)) * HOUR && o.end <= t);
   const occ = occAll.filter((o) => !hiddenPast.includes(o));
   const trips = occurrences(d0, d1).filter(isTrip);
   const dues = openDeadlines()
@@ -742,7 +779,7 @@ function renderToday() {
   const firstH = Math.min(8, ...occ.map((o) => new Date(Math.max(o.start, d0)).getHours()), ...dues.map((x) => new Date(parseLocal(x.due)).getHours()));
   const nowH = new Date(t).getHours();
   // 지나간 시간은 접고 지금 1시간 전부터. 단 '지금'이 항상 범위 안에 들어오도록 nowH를 넘지 않게 한다
-  const startH = Math.max(0, Math.min(Math.max(firstH, Math.min(nowH - 1, 21)), nowH));
+  const startH = isToday ? Math.max(0, Math.min(Math.max(firstH, Math.min(nowH - 1, 21)), nowH)) : Math.max(0, Math.min(firstH, 21));
   const baseT = d0 + startH * HOUR;
   const PX = 34;
   const Y = (ms) => ((ms - (d0 + startH * HOUR)) / HOUR) * PX;
@@ -780,7 +817,7 @@ function renderToday() {
     const L = laneOf.get(o) || { lane: 0, n: 1 };
     const pos = L.n > 1 ? `left:calc(4px + (100% - 8px) * ${L.lane} / ${L.n});right:auto;width:calc((100% - 8px) / ${L.n} - 3px);` : '';
     const past = o.end < t;
-    const live = o.start <= t && t < o.end;
+    const live = isToday && o.start <= t && t < o.end;
     html += `<div class="tl-ev cat-${o.cat}${past ? ' is-past' : ''}${live ? ' is-live' : ''}${o.gcal ? ' is-gcal' : ''}${hgt < 38 ? ' is-short' : ''}${L.n > 1 ? ' is-split' : ''}" style="${pos}top:${Math.max(0, top) + 1}px;height:${hgt}px" ${editAttr(o)}>
       <b>${live ? '<i class="live-dot"></i>' : ''}${catIcon(o.cat, 12)} ${esc(o.title)}</b><small>${fmtHM(o.start)}–${fmtHM(o.end)}${live ? ` · ${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음` : ''}${o.gcal ? ' · 캘린더' : ''}</small></div>`;
   });
@@ -788,8 +825,12 @@ function renderToday() {
     const st = stageOf(leftMs(it) / HOUR);
     html += `<div class="tl-due is-${st}" style="top:${Math.max(0, Y(parseLocal(it.due))) - 9}px" data-edit="${it.id}"><i></i>${esc(it.title)} <em>${fmtHM(parseLocal(it.due))} 마감</em></div>`;
   });
-  html += `<div class="tl-now" style="top:${Y(t)}px"><span>${fmtHM(t)}</span></div></div>`;
-  const liveNow = occAll.filter((o) => o.start <= t && t < o.end);
+  html += `${isToday ? `<div class="tl-now" style="top:${Y(t)}px"><span>${fmtHM(t)}</span></div>` : ''}</div>`;
+  const liveNow = isToday ? occAll.filter((o) => o.start <= t && t < o.end) : [];
+  const dd = new Date(d0);
+  $('todayTitle').textContent = todayOff === 0 ? '오늘' : todayOff === 1 ? '내일' : todayOff === 2 ? '모레' : todayOff === -1 ? '어제' : `${dd.getMonth() + 1}/${dd.getDate()}(${WD[dd.getDay()]})`;
+  $('todayKicker').textContent = todayOff === 0 ? 'TODAY' : `${dd.getMonth() + 1}/${dd.getDate()} (${WD[dd.getDay()]}) · ${todayOff > 0 ? `${todayOff}일 뒤` : `${-todayOff}일 전`}`;
+  $('todayReset').hidden = isToday;
   const liveLine = liveNow.length
     ? `<div class="live-line"><i class="live-dot"></i><div><b>지금 진행 중</b>${liveNow.map((o) => `<span>${esc(o.title)} <em>${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음</em></span>`).join('')}</div></div>`
     : '';
@@ -1866,6 +1907,12 @@ document.addEventListener('click', (e) => {
     filter = fl.dataset.filter;
     save('filter', filter);
     return render();
+  }
+  const td = t.closest('[data-tday]');
+  if (td) {
+    const v = Number(td.dataset.tday);
+    todayOff = v === 0 ? 0 : Math.max(-7, Math.min(30, todayOff + v));
+    return renderToday();
   }
   const ge = t.closest('[data-gedit]');
   if (ge && !t.closest('a')) {
