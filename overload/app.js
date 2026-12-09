@@ -4560,7 +4560,7 @@ const circuitDraftKey = () => `overload.circuit.${cloud.name || 'guest'}.${today
 function saveCircuitDraft() {
   if (!loaded) return; // 기록을 다 불러오기 전에 빈 상태로 덮어쓰지 않게
   try {
-    const d = { kgOn: circuitState.kgOn, open: circuitState.open, members: circuitState.members, touched: circuitState.touched, rounds: circuitState.rounds, effort: circuitState.effort, done: [...circuitState.done], saved: circuitState.saved };
+    const d = { folded: Boolean(circuitState.folded), kgOn: circuitState.kgOn, open: circuitState.open, members: circuitState.members, touched: circuitState.touched, rounds: circuitState.rounds, effort: circuitState.effort, done: [...circuitState.done], saved: circuitState.saved };
     localStorage.setItem(circuitDraftKey(), JSON.stringify(d));
   } catch {}
 }
@@ -4580,6 +4580,7 @@ function restoreCircuitDraft() {
       done: new Set(Array.isArray(d.done) ? d.done : []),
       saved: d.saved || null,
       kgOn: Boolean(d.kgOn),
+      folded: Boolean(d.folded),
     });
     // 지난 날짜 초안은 지운다
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -4668,13 +4669,39 @@ function renderCircuit() {
   const cands = circuitCandidates();
   const members = circuitMembers();
   const rounds = circuitState.rounds;
+  // 단일 종목처럼 한 줄로 접기
+  const nDone = [...circuitState.done].filter((k) => k < rounds.length).length;
+  const label = members.map((m) => m.name).join('·') || '종목 선택 전';
+  const sub = circuitState.saved
+    ? `✓ ${circuitState.saved.rounds}세트 완료 · 기록에 저장됨`
+    : `${nDone}/${rounds.length}세트${nDone ? ' 진행 중' : ''}${circuitState.kgOn ? ' · 중량+' : ''}`;
+  root.classList.toggle('is-folded', Boolean(circuitState.folded));
+  if (circuitState.folded) {
+    root.innerHTML = `
+      <div class="wp-row cx-fold-row${circuitState.saved ? ' is-done' : ''}">
+        <button type="button" class="wp-row-btn" data-cx-act="unfold" aria-expanded="false">
+          <span class="wp-badge">${circuitState.saved ? '✓' : '🔗'}</span>
+          <span class="wp-main">
+            <strong class="wp-name">서킷 · ${escHtml(label)}</strong>
+            <span class="wp-sub">${escHtml(sub)}</span>
+          </span>
+          <span class="wp-chev" aria-hidden="true">⌄</span>
+        </button>
+      </div>`;
+    renderActionBar();
+    pushLivePresence();
+    return;
+  }
   root.innerHTML = `
     <div class="section-head">
       <div>
         <h2>서킷 기록 · 묶음 세트</h2>
         <p class="section-sub">종목을 묶어서 1세트로 입력해요. 저장하면 묶음 기록과 종목별 기록에 모두 들어가요.</p>
       </div>
-      <button type="button" class="soft-btn" data-cx-act="close">단일 세트로 돌아가기</button>
+      <div class="cx-head-btns">
+        <button type="button" class="soft-btn" data-cx-act="fold" aria-label="서킷 접기">접기 ⌃</button>
+        <button type="button" class="soft-btn" data-cx-act="close">단일 세트로</button>
+      </div>
     </div>
     <div class="circuit-members" role="group" aria-label="묶을 종목">
       ${cands
@@ -4777,7 +4804,7 @@ function completeCircuitRound(ri) {
 
 /* ---------- 서킷도 '하나의 운동'처럼: 아래 고정 바 · 휴식 시트 ---------- */
 function circuitActive() {
-  return circuitState.open && viewMode === 'exercise' && circuitMembers().length > 0 && !circuitState.saved;
+  return circuitState.open && viewMode === 'exercise' && circuitMembers().length > 0 && !circuitState.saved && !circuitState.folded;
 }
 function circuitLabel() {
   return circuitMembers().map((ex) => ex.name).join('·');
@@ -4881,6 +4908,7 @@ async function saveCircuit() {
   circuitState.done = new Set();
   circuitState.effort = '';
   circuitState.saved = { rounds: rows.length, at: Date.now() };
+  circuitState.folded = true; // 끝낸 서킷은 접어 둔다
   if (setGuide.rest?.exId === '__circuit__') {
     setGuide.rest = null;
     renderRestBar();
@@ -4943,6 +4971,9 @@ $('circuitCard').addEventListener('click', (event) => {
         circuitState.done.delete(circuitState.rounds.length);
       }
       renderCircuit();
+    } else if (act === 'fold' || act === 'unfold') {
+      circuitState.folded = act === 'fold';
+      renderCircuit();
     } else if (act === 'kg') {
       circuitState.kgOn = !circuitState.kgOn;
       if (!circuitState.kgOn) circuitState.rounds.forEach((r) => Object.keys(r).forEach((k) => k.endsWith('@kg') && delete r[k]));
@@ -4952,6 +4983,7 @@ $('circuitCard').addEventListener('click', (event) => {
       renderCircuit();
     } else if (act === 'more') {
       circuitState.saved = null;
+      circuitState.folded = false;
       renderCircuit();
     } else if (act === 'save') {
       saveCircuit();
