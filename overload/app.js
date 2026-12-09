@@ -1,5 +1,5 @@
 import * as cloud from './account.js';
-import * as liveBoard from './live-board.js';
+import * as liveBoard from './live-board.js?v=20261209-lv4';
 
 const PRESET_PARTS = ['등', '가슴', '어깨', '하체', '팔', '코어', '전신'];
 
@@ -6798,7 +6798,7 @@ function renderChat(list = liveBoard.getChat()) {
     : '<p class="empty">아직 메시지가 없어요. 같이 운동하는 사람들에게 첫 인사를 건네 보세요 👋</p>';
   if (nearBottom || list.at(-1)?.player_id === myPlayerId) box.scrollTop = box.scrollHeight;
   $('chatNote').textContent =
-    liveBoard.getChatPersist() === 'missing' ? '지금 접속한 사람끼리만 보여요. 새로 들어온 사람은 이전 메시지를 못 봐요.' : '최근 3일 메시지가 보여요. 욕설·성적 표현은 보낼 수 없어요.';
+    liveBoard.getChatPersist() === 'ok' ? '최근 3일 메시지가 보여요. 욕설·성적 표현은 보낼 수 없어요.' : '최근 3시간 메시지가 보여요. 새로고침해도 남아 있어요. 욕설·성적 표현은 보낼 수 없어요.';
   // 실시간 탭을 안 보고 있을 때 새 메시지 수
   const others = list.filter((m) => m.player_id !== myPlayerId).length;
   const onCommunity = !$('communitySection').hidden;
@@ -6823,6 +6823,7 @@ $('chatForm')?.addEventListener('submit', async (e) => {
   input.value = '';
 });
 liveBoard.loadChatHistory();
+renderChat();
 
 // Live 1s Clock & Realtime Presence Init
 liveBoard.onLiveBoardUpdate(() => renderCommunity());
