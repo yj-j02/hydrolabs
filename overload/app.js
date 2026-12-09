@@ -4460,6 +4460,7 @@ const circuitState = { open: false, members: null, touched: false, rounds: [{}],
 /* 서킷 진행 상황도 단일 세트처럼 저장해서, 새로고침·앱 재실행 후에도 이어서 하게 한다 (오늘 날짜·계정별) */
 const circuitDraftKey = () => `overload.circuit.${cloud.name || 'guest'}.${today}`;
 function saveCircuitDraft() {
+  if (!loaded) return; // 기록을 다 불러오기 전에 빈 상태로 덮어쓰지 않게
   try {
     const d = { open: circuitState.open, members: circuitState.members, touched: circuitState.touched, rounds: circuitState.rounds, effort: circuitState.effort, done: [...circuitState.done], saved: circuitState.saved };
     localStorage.setItem(circuitDraftKey(), JSON.stringify(d));
@@ -4496,12 +4497,18 @@ function circuitCandidates() {
 function circuitMembers() {
   const cands = circuitCandidates();
   const ids = new Set(cands.map((ex) => ex.id));
+  // 로그인 기록을 아직 불러오기 전에는(운동 목록이 비었거나 기본값) 고른 종목을 건드리지 않는다
+  if (!loaded) {
+    const byId0 = new Map(cands.map((ex) => [ex.id, ex]));
+    return (circuitState.members || []).map((i) => byId0.get(i)).filter(Boolean);
+  }
   if (!circuitState.members) {
     const defaults = ['pull', 'push', 'dip', 'squat'].filter((i) => ids.has(i));
     circuitState.members = defaults.length ? defaults : cands.slice(0, 4).map((ex) => ex.id);
   }
-  circuitState.members = circuitState.members.filter((i) => ids.has(i));
-  if (!circuitState.members.length && !circuitState.touched) circuitState.members = cands.slice(0, 4).map((ex) => ex.id);
+  const kept = circuitState.members.filter((i) => ids.has(i));
+  if (kept.length) circuitState.members = kept;
+  else if (!circuitState.touched) circuitState.members = cands.slice(0, 4).map((ex) => ex.id);
   // 사용자가 정한 순서대로 (chip을 고른 순서 · ‹ › 로 바꾼 순서)
   const byId = new Map(cands.map((ex) => [ex.id, ex]));
   return circuitState.members.map((i) => byId.get(i)).filter(Boolean);
