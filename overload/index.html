@@ -7,7 +7,7 @@
   <title>Overload · hydro labs</title>
   <link rel="icon" href="../logos/overload_app_icon.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261209-cx10">
+  <link rel="stylesheet" href="style.css?v=20261209-lv1">
 </head>
 <body>
   <header class="topbar">
@@ -33,7 +33,7 @@
       <button type="button" class="topnav-btn" data-view="exercise">오늘 운동</button>
       <button type="button" class="topnav-btn" data-view="overview">내 전체 운동 기록</button>
       <button type="button" class="topnav-btn" data-view="calendar">📅 달력</button>
-      <button type="button" class="topnav-btn" data-view="community">🏆 실시간 · 랭킹</button>
+      <button type="button" class="topnav-btn" data-view="community">🏆 실시간 · 랭킹 · 채팅<span class="chat-unread" id="chatUnread" hidden>0</span></button>
     </nav>
   </header>
 
@@ -74,6 +74,19 @@
               <span class="subhead-count" id="liveActiveBadge">0명</span>
             </div>
             <div id="liveUsersList" class="live-users-list"></div>
+          </div>
+
+          <div class="chat-block">
+            <div class="subhead-row">
+              <span class="subhead-label">💬 실시간 채팅</span>
+            </div>
+            <div id="chatList" class="chat-list" aria-live="polite"></div>
+            <form id="chatForm" class="chat-form" autocomplete="off">
+              <input id="chatInput" maxlength="200" placeholder="메시지 보내기 (닉네임으로 보여요)" aria-label="채팅 메시지">
+              <button type="submit" class="primary-btn">보내기</button>
+            </form>
+            <p class="notice" id="chatNotice" role="status"></p>
+            <p class="rank-footnote" id="chatNote"></p>
           </div>
 
           <div class="rank-block">
@@ -744,6 +757,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=20261209-cx10"></script>
+  <script type="module" src="app.js?v=20261209-lv1"></script>
 </body>
 </html>
