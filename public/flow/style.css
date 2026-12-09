@@ -3049,3 +3049,19 @@ p {
 .tt-row.is-flash { animation: ttflash 1.2s ease-out; }
 @keyframes ttflash { 0% { box-shadow: 0 0 0 3px #1b64da; } 100% { box-shadow: 0 0 0 0 rgba(27, 100, 218, 0); } }
 @media (max-width: 560px) { .tt-preview { grid-template-columns: 1fr; } .ttp-img { max-height: 320px; } }
+
+/* ---------- 오늘 타임라인: 겹침 레인·짧은 일정 ---------- */
+.tl-ev.is-split { padding: 3px 6px; }
+.tl-ev.is-split b { font-size: 11px; }
+.tl-ev.is-short { display: flex; align-items: center; gap: 6px; padding-top: 0; padding-bottom: 0; }
+.tl-ev.is-short b { flex: 0 1 auto; min-width: 0; }
+.tl-ev.is-short small { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-ev.is-split.is-short small { display: none; }
+.tl-ev.is-live, .live-line { animation: none; }
+.tl-ev.is-live { box-shadow: 0 0 0 1.5px rgba(0, 196, 113, 0.45); }
+.live-line > div { display: grid; gap: 2px; min-width: 0; }
+.live-line span { display: block; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-line span em { font-style: normal; font-weight: 850; color: #008a4e; }
+.hero-live { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 7px 12px; width: fit-content; max-width: 100%; border-radius: 12px; background: rgba(0, 196, 113, 0.16); font-size: 13px; font-weight: 700; color: #b8f5d6; }
+.hero-live b { color: #fff; }
+.hero-live b { font-weight: 850; }
