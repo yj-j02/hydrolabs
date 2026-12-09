@@ -4694,16 +4694,17 @@ function renderCircuit() {
     pushLivePresence();
     return;
   }
+  // 펼친 상태도 단일 종목처럼: 맨 위 줄을 누르면 접힌다
   root.innerHTML = `
-    <div class="section-head">
-      <div>
-        <h2>서킷 기록 · 묶음 세트</h2>
-        <p class="section-sub">종목을 묶어서 1세트로 입력해요. 저장하면 묶음 기록과 종목별 기록에 모두 들어가요.</p>
-      </div>
-      <div class="cx-head-btns">
-        <button type="button" class="soft-btn" data-cx-act="fold" aria-label="서킷 접기">접기 ⌃</button>
-        <button type="button" class="soft-btn" data-cx-act="close">단일 세트로</button>
-      </div>
+    <div class="wp-row is-active cx-fold-row cx-open-row${circuitState.saved ? ' is-done' : ''}">
+      <button type="button" class="wp-row-btn" data-cx-act="fold" aria-expanded="true">
+        <span class="wp-badge">${circuitState.saved ? '✓' : '🔗'}</span>
+        <span class="wp-main">
+          <strong class="wp-name">서킷 · ${escHtml(label)}</strong>
+          <span class="wp-sub">${escHtml(sub)}</span>
+        </span>
+        <span class="wp-chev" aria-hidden="true">⌃</span>
+      </button>
     </div>
     <div class="circuit-members" role="group" aria-label="묶을 종목">
       ${cands
@@ -4743,6 +4744,7 @@ function renderCircuit() {
       <button type="button" class="soft-btn" data-cx-act="add">＋ 세트 추가</button>
       <button type="button" class="soft-btn cx-kg-btn" data-cx-act="kg" aria-pressed="${circuitState.kgOn}">${circuitState.kgOn ? '중량+ 켜짐' : '중량+'}</button>
       <button type="button" class="soft-btn" data-cx-act="remove">− 마지막 세트 빼기</button>
+      <button type="button" class="soft-btn cx-close-btn" data-cx-act="close" title="서킷을 닫고 단일 세트로">서킷 닫기</button>
     </div>
     <div class="effort-block">
       <span class="effort-label">마지막 세트가 어땠나요?</span>

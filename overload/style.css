@@ -6583,3 +6583,6 @@ body.has-action-bar .effort-pop { bottom: calc(150px + env(safe-area-inset-botto
 .circuit-card.is-folded { padding: 0; background: transparent; border: 0; box-shadow: none; }
 .cx-fold-row { margin: 0; }
 .cx-head-btns { display: flex; gap: 6px; flex-shrink: 0; }
+
+.cx-open-row { margin: -4px -4px 10px; }
+.cx-close-btn { margin-left: auto; }
