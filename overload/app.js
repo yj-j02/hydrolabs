@@ -3125,6 +3125,53 @@ $('nicknameForm').onsubmit = async (e) => {
   await liveBoard.fetchLeaderboard({ force: true });
 };
 
+
+/* ---------- 난이도 선택이 다음 운동에 주는 영향 미리보기 팝업 ---------- */
+function explainEffortSingle(effort) {
+  const ex = currentExercise();
+  const cfg = settings();
+  const goals = [...(target.reps || [])];
+  const reps = [...document.querySelectorAll('#sets input.rep-input')].map((el, i) => (el.value === '' ? goals[i] ?? 0 : Number(el.value) || 0));
+  const name = ex?.name || '이 운동';
+  if (!goals.length) return '';
+  const fmt = (arr) => arr.join('·') + '회';
+  const missed = goals.some((g, i) => (reps[i] ?? 0) < g);
+  if (missed) return `<b>${escHtml(name)}</b> 목표(${fmt(goals)})를 다 채우지 못해서, 다음에도 <b>같은 목표</b>에 다시 도전해요. 두 번 연속 못 채우면 실제 한 횟수로 낮춰요.`;
+  if (effort === 'hard') return `마지막이 빠듯했으니 다음 <b>${escHtml(name)}</b>도 <b>${fmt(goals)}</b> 그대로 유지해요. 여유가 생기면 그때 늘려요.`;
+  const next = goals.map((g, i) => Math.min(100, Math.max(g, reps[i] ?? g)));
+  const kg = Number(target.kg) || 0;
+  if (ex?.weighted && Math.min(...next) >= Math.max(8, cfg.base) && kg + cfg.stepKg <= 300) {
+    return `여유 있게 다 채웠어요. 다음 <b>${escHtml(name)}</b>는 <b>+${cfg.stepKg}kg 증량</b>하고 횟수는 기본으로 돌아가요.`;
+  }
+  const k = next.indexOf(Math.min(...next));
+  next[k] = Math.min(100, next[k] + 1);
+  return `여유가 있으니 다음 <b>${escHtml(name)}</b>는 <b>${k + 1}세트에 1회 추가</b> → <b>${fmt(next)}</b>로 올려요.`;
+}
+function explainEffortCircuit(effort) {
+  const names = circuitMembers().map((m) => escHtml(m.name)).join('·');
+  return effort === 'room'
+    ? `여유가 있으니 다음엔 <b>${names}</b> 각각 <b>가장 적게 한 세트에 1회씩 추가</b>된 목표가 나와요.`
+    : `빠듯했으니 다음에도 <b>${names}</b>를 <b>오늘 한 횟수 그대로</b> 목표로 유지해요.`;
+}
+function showEffortPop(html) {
+  if (!html) return;
+  let el = document.getElementById('effortPop');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'effortPop';
+    el.className = 'effort-pop';
+    el.setAttribute('role', 'status');
+    document.body.append(el);
+    el.addEventListener('click', () => el.classList.remove('is-on'));
+  }
+  el.innerHTML = `<span class="ep-ic">↗</span><div><strong>다음 운동에는</strong><p>${html}</p></div><button type="button" class="ep-x" aria-label="닫기">✕</button>`;
+  el.classList.remove('is-on');
+  void el.offsetWidth;
+  el.classList.add('is-on');
+  clearTimeout(showEffortPop.t);
+  showEffortPop.t = setTimeout(() => el.classList.remove('is-on'), 6000);
+}
+
 // Interactive Effort Segmented Controls
 for (const [hiddenId, groupId, onSelect] of [
   ['effort', 'effortChoices', () => write(key('draft.' + today), values())],
@@ -3135,6 +3182,7 @@ for (const [hiddenId, groupId, onSelect] of [
     if (!btn) return;
     syncEffortUI(hiddenId, groupId, btn.dataset.effort);
     onSelect?.();
+    if (hiddenId === 'effort') showEffortPop(explainEffortSingle(btn.dataset.effort));
   };
 }
 
@@ -4400,7 +4448,9 @@ function circuitMembers() {
   }
   circuitState.members = circuitState.members.filter((i) => ids.has(i));
   if (!circuitState.members.length && !circuitState.touched) circuitState.members = cands.slice(0, 4).map((ex) => ex.id);
-  return cands.filter((ex) => circuitState.members.includes(ex.id));
+  // 사용자가 정한 순서대로 (chip을 고른 순서 · ‹ › 로 바꾼 순서)
+  const byId = new Map(cands.map((ex) => [ex.id, ex]));
+  return circuitState.members.map((i) => byId.get(i)).filter(Boolean);
 }
 
 function collectCircuitGroups(limit = 5) {
@@ -4478,7 +4528,12 @@ function renderCircuit() {
       members.length
         ? `
     <div class="circuit-grid" style="grid-template-columns: 50px repeat(${members.length}, minmax(0, 1fr)) 44px;">
-      <span></span>${members.map((ex) => `<span class="circuit-head">${escHtml(ex.name)}</span>`).join('')}<span class="circuit-head">완료</span>
+      <span></span>${members
+        .map(
+          (ex, mi) =>
+            `<span class="circuit-head">${members.length > 1 ? `<button type="button" class="cx-mv" data-cx-move="${mi}" data-dir="-1" ${mi === 0 ? 'disabled' : ''} aria-label="${escHtml(ex.name)} 앞으로">‹</button>` : ''}<em>${escHtml(ex.name)}</em>${members.length > 1 ? `<button type="button" class="cx-mv" data-cx-move="${mi}" data-dir="1" ${mi === members.length - 1 ? 'disabled' : ''} aria-label="${escHtml(ex.name)} 뒤로">›</button>` : ''}</span>`,
+        )
+        .join('')}<span class="circuit-head">완료</span>
       ${rounds
         .map(
           (row, ri) =>
@@ -4664,6 +4719,19 @@ $('circuitCard').addEventListener('click', (event) => {
   const memberBtn = event.target.closest('[data-cx-member]');
   const effortBtn = event.target.closest('[data-cx-effort]');
   const actBtn = event.target.closest('[data-cx-act]');
+  const mvBtn = event.target.closest('[data-cx-move]');
+  if (mvBtn) {
+    const ids = circuitMembers().map((m) => m.id);
+    const i = Number(mvBtn.dataset.cxMove);
+    const j = i + Number(mvBtn.dataset.dir);
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const others = (circuitState.members || []).filter((x) => !ids.includes(x));
+    circuitState.members = [...ids, ...others];
+    circuitState.touched = true;
+    renderCircuit();
+    return;
+  }
   const doneBtn = event.target.closest('[data-cx-done]');
   if (doneBtn) {
     completeCircuitRound(Number(doneBtn.dataset.cxDone));
@@ -4680,6 +4748,7 @@ $('circuitCard').addEventListener('click', (event) => {
   } else if (effortBtn) {
     circuitState.effort = effortBtn.dataset.cxEffort;
     renderCircuit();
+    showEffortPop(explainEffortCircuit(circuitState.effort));
     if (circuitState.saveAfterEffort) {
       circuitState.saveAfterEffort = false;
       saveCircuit();
