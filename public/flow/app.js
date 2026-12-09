@@ -1296,6 +1296,152 @@ function toItem(r, source) {
   return it;
 }
 
+
+/* ---------------- 시간표(고정 일정) ---------------- */
+let ttRows = [];
+const TT_CATS = [['school', '수업'], ['work', '근로'], ['personal', '약속·기타'], ['job', '취활']];
+function ttBlank() {
+  return { on: true, title: '', place: '', days: [], start: '09:00', end: '10:30', cat: 'school' };
+}
+function ttDup(r) {
+  return (items || []).some((it) => it.kind === 'event' && it.repeat?.length && it.title === r.title && (it.start || '').slice(11, 16) === r.start && r.days.every((d) => it.repeat.includes(d)));
+}
+function renderTT() {
+  $('ttRows').innerHTML = ttRows.length
+    ? ttRows
+        .map(
+          (r, i) => `<div class="tt-row${r.on ? '' : ' is-off'}${r.unsure ? ' is-unsure' : ''}" data-i="${i}">
+      <label class="tt-on"><input type="checkbox" data-f="on" ${r.on ? 'checked' : ''}></label>
+      <input class="tt-title" data-f="title" value="${esc(r.title)}" placeholder="과목·일정 이름">
+      <div class="tt-days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="${r.days.includes(d) ? 'on' : ''}" data-day="${d}">${WD[d]}</button>`).join('')}</div>
+      <div class="tt-time"><input type="time" data-f="start" value="${r.start}"><span>~</span><input type="time" data-f="end" value="${r.end}"></div>
+      <select data-f="cat">${TT_CATS.map(([k, l]) => `<option value="${k}" ${r.cat === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <input class="tt-place" data-f="place" value="${esc(r.place || '')}" placeholder="장소 (선택)">
+      <button type="button" class="tt-del" data-del="1" aria-label="이 줄 삭제">✕</button>
+      ${ttDup(r) ? '<em class="tt-dup">이미 비슷한 일정이 있어요</em>' : ''}
+    </div>`,
+        )
+        .join('')
+    : '<p class="empty">캡처를 올리거나 한 줄을 직접 추가하세요.</p>';
+  const n = ttRows.filter((r) => r.on && r.title.trim() && r.days.length && r.start < r.end).length;
+  $('ttCount').textContent = ttRows.length ? `${n}개 추가 가능` : '';
+  $('ttApply').disabled = !n;
+}
+function openTimetable() {
+  ttRows = [];
+  const t = new Date(now());
+  const monday = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7));
+  $('ttFrom').value = dayKey(monday.getTime());
+  $('ttUntil').value = '';
+  $('ttStatus').hidden = true;
+  $('ttWarns').hidden = true;
+  ttRows.push(ttBlank());
+  renderTT();
+  $('ttDialog').showModal();
+}
+async function ttHandleFile(file) {
+  if (!file || !file.type.startsWith('image/')) return toast('이미지 파일을 올려 주세요');
+  const st = $('ttStatus');
+  st.hidden = false;
+  st.classList.remove('is-err');
+  st.textContent = '불러오는 중…';
+  try {
+    const { recognizeTimetable } = await import('./timetable.js');
+    const { rows, warnings } = await recognizeTimetable(file, (m) => (st.textContent = m));
+    const existing = ttRows.filter((r) => r.title.trim());
+    ttRows = [...existing, ...rows.map((r) => ({ on: true, title: r.title, place: r.place, days: r.days, start: r.start, end: r.end, cat: /근로|알바/.test(r.title) ? 'work' : 'school', unsure: r.unsure }))];
+    st.textContent = `${rows.length}개 수업을 찾았어요. 요일·시간·이름이 맞는지 확인하고 고쳐 주세요.`;
+    const w = $('ttWarns');
+    w.hidden = !warnings.length;
+    w.innerHTML = warnings.map((x) => `<li>⚠ ${esc(x)}</li>`).join('');
+    renderTT();
+  } catch (err) {
+    st.classList.add('is-err');
+    st.textContent = `인식에 실패했어요: ${err.message || err}. 아래에서 직접 입력할 수도 있어요.`;
+  }
+}
+$('ttBtn').onclick = openTimetable;
+$('ttDrop').addEventListener('click', () => $('ttFile').click());
+$('ttDrop').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') $('ttFile').click();
+});
+$('ttFile').addEventListener('change', (e) => {
+  ttHandleFile(e.target.files?.[0]);
+  e.target.value = '';
+});
+$('ttDrop').addEventListener('dragover', (e) => {
+  e.preventDefault();
+  $('ttDrop').classList.add('is-over');
+});
+$('ttDrop').addEventListener('dragleave', () => $('ttDrop').classList.remove('is-over'));
+$('ttDrop').addEventListener('drop', (e) => {
+  e.preventDefault();
+  $('ttDrop').classList.remove('is-over');
+  ttHandleFile(e.dataTransfer.files?.[0]);
+});
+document.addEventListener('paste', (e) => {
+  if (!$('ttDialog').open) return;
+  const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
+  if (f) {
+    e.preventDefault();
+    ttHandleFile(f);
+  }
+});
+$('ttAddRow').onclick = () => {
+  ttRows.push(ttBlank());
+  renderTT();
+};
+$('ttRows').addEventListener('input', (e) => {
+  const row = e.target.closest('.tt-row');
+  const f = e.target.dataset.f;
+  if (!row || !f) return;
+  const r = ttRows[Number(row.dataset.i)];
+  r[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (f === 'title') r.unsure = false;
+  row.classList.toggle('is-off', !r.on);
+  const n = ttRows.filter((x) => x.on && x.title.trim() && x.days.length && x.start < x.end).length;
+  $('ttCount').textContent = `${n}개 추가 가능`;
+  $('ttApply').disabled = !n;
+});
+$('ttRows').addEventListener('click', (e) => {
+  const row = e.target.closest('.tt-row');
+  if (!row) return;
+  const i = Number(row.dataset.i);
+  const day = e.target.closest('[data-day]');
+  if (day) {
+    const d = Number(day.dataset.day);
+    const r = ttRows[i];
+    r.days = r.days.includes(d) ? r.days.filter((x) => x !== d) : [...r.days, d];
+    return renderTT();
+  }
+  if (e.target.closest('[data-del]')) {
+    ttRows.splice(i, 1);
+    renderTT();
+  }
+});
+$('ttApply').onclick = () => {
+  const from = parseLocal($('ttFrom').value) ?? startOfDay(now());
+  const until = $('ttUntil').value ? `${$('ttUntil').value}T23:59` : undefined;
+  const add = ttRows
+    .filter((r) => r.on && r.title.trim() && r.days.length && r.start < r.end && !ttDup(r))
+    .map((r) => {
+      // 시작일 이후 처음 오는 선택 요일 날짜를 첫 발생일로 둔다
+      let d = from;
+      for (let k = 0; k < 7 && !r.days.includes(new Date(d).getDay()); k++) d = addDays(d, 1);
+      const k = dayKey(d);
+      const it = { id: uid(), createdAt: now(), kind: 'event', cat: r.cat, title: r.title.trim(), start: `${k}T${r.start}`, end: `${k}T${r.end}`, repeat: [...r.days].sort(), source: 'timetable' };
+      if (until) it.until = until;
+      if (r.place?.trim()) it.note = r.place.trim();
+      return it;
+    });
+  if (!add.length) return toast('추가할 새 일정이 없어요 (이미 있는 건 건너뛰어요)');
+  items = [...(items || []), ...add];
+  persist();
+  $('ttDialog').close();
+  render();
+  toast(`고정 일정 ${add.length}개를 추가했어요`);
+};
+
 /* ---------------- 클릭 위임 ---------------- */
 document.addEventListener('click', (e) => {
   const t = e.target;
