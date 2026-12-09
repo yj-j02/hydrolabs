@@ -94,6 +94,7 @@ let calSel = null; // 선택한 날(자정 ms)
 let statPeriod = load('statPeriod', '30');
 let statStatus = 'all';
 let editingId = null;
+let gDraft = null; // 구글 캘린더 일정을 고칠 때 임시 사본
 let editKind = 'deadline';
 let pasteRows = [];
 
@@ -190,11 +191,16 @@ function occurrences(from, to) {
       out.push({ title: it.title, cat: it.cat, start: s, end: s + dur, item: it });
     }
   }
+  const taken = new Set(items.filter((x) => x.gid).map((x) => x.gid));
+  const hidden = new Set(settings.hiddenGid || []);
   for (const ev of gcal.events || []) {
+    if (taken.has(ev.gid) || hidden.has(ev.gid)) continue; // flow로 가져와 고친 일정·숨긴 일정
     if (ev.start < to && ev.end > from) out.push({ ...ev, cat: ev.cat || 'personal', gcal: true });
   }
   return out.sort((a, b) => a.start - b.start);
 }
+// 일정 하나를 누르면 고칠 수 있게: flow 항목은 data-edit, 구글 캘린더 일정은 data-gedit
+const editAttr = (o) => (o.item ? `data-edit="${o.item.id}"` : o.gcal && o.gid ? `data-gedit="${esc(o.gid)}"` : '');
 const EXAM_RE = /(시험|고사|기말|중간|exam|midterm|final|テスト|試験|퀴즈|quiz)/i;
 const isExam = (o) => o.cat === 'school' && EXAM_RE.test(o.title);
 // 30시간 넘게 이어지면 여행(며칠짜리), 20~30시간이면 '종일' 일정(할 일 메모·기념일 등). 종일 일정은 작업 시간으로 계산하지 않는다
@@ -545,7 +551,7 @@ function upcomingExams(days = 90) {
     const k = `${o.title}|${dayKey(o.start)}`;
     if (seen.has(k)) continue;
     seen.add(k);
-    out.push({ title: o.title, at: o.start, id: o.item?.id });
+    out.push({ title: o.title, at: o.start, id: o.item?.id, gid: o.gcal ? o.gid : null });
   }
   for (const it of openDeadlines().filter(passFilter)) {
     if (it.cat !== 'school' || !EXAM_RE.test(it.title)) continue;
@@ -568,7 +574,7 @@ function renderExams() {
       .slice(0, 8)
       .map((e) => {
         const n = dday(e.at);
-        return `<div class="ex-chip is-${ddTone(n)}" ${e.id ? `data-edit="${e.id}"` : ''}><b class="ex-dd">${n <= 0 ? '<i class="ex-live"></i>' : ''}${ddLabel(n)}</b><span>${esc(e.title)}</span><small>${fmtMD(e.at)}${e.dl ? ` ${fmtHM(e.at)}` : new Date(e.at).getHours() || new Date(e.at).getMinutes() ? ` ${fmtHM(e.at)}` : ''}</small></div>`;
+        return `<div class="ex-chip is-${ddTone(n)}" ${e.id ? `data-edit="${e.id}"` : e.gid ? `data-gedit="${esc(e.gid)}"` : ''}><b class="ex-dd">${n <= 0 ? '<i class="ex-live"></i>' : ''}${ddLabel(n)}</b><span>${esc(e.title)}</span><small>${fmtMD(e.at)}${e.dl ? ` ${fmtHM(e.at)}` : new Date(e.at).getHours() || new Date(e.at).getMinutes() ? ` ${fmtHM(e.at)}` : ''}</small></div>`;
       })
       .join('')}</div>`;
 }
@@ -620,7 +626,7 @@ function renderAgenda() {
         const exam = isExam(o);
         const when = e.kind === 'trip' ? '여행' : e.kind === 'stay' ? '종일' : fmtHM(o.start);
         const extra = e.kind === 'trip' ? ` <small>${fmtMD(o.start)}~${fmtMD(o.end - 1)}</small>` : e.kind === 'ev' ? ` <small>~${fmtHM(o.end)}</small>` : '';
-        html += `<div class="ag-row cat-${o.cat}${e.kind === 'stay' || e.kind === 'trip' ? ' is-stay' : ''}" ${o.item ? `data-edit="${o.item.id}"` : ''}><span class="ag-t">${when}</span><b>${catIcon(o.cat, 12)} ${esc(o.title)}${extra}</b>${exam ? `<em class="ag-dd is-${ddTone(dday(o.start))}">${ddLabel(dday(o.start))}</em>` : ''}</div>`;
+        html += `<div class="ag-row cat-${o.cat}${e.kind === 'stay' || e.kind === 'trip' ? ' is-stay' : ''}" ${editAttr(o)}><span class="ag-t">${when}</span><b>${catIcon(o.cat, 12)} ${esc(o.title)}${extra}</b>${exam ? `<em class="ag-dd is-${ddTone(dday(o.start))}">${ddLabel(dday(o.start))}</em>` : ''}</div>`;
       }
     }
     html += '</div>';
@@ -775,7 +781,7 @@ function renderToday() {
     const pos = L.n > 1 ? `left:calc(4px + (100% - 8px) * ${L.lane} / ${L.n});right:auto;width:calc((100% - 8px) / ${L.n} - 3px);` : '';
     const past = o.end < t;
     const live = o.start <= t && t < o.end;
-    html += `<div class="tl-ev cat-${o.cat}${past ? ' is-past' : ''}${live ? ' is-live' : ''}${o.gcal ? ' is-gcal' : ''}${hgt < 38 ? ' is-short' : ''}${L.n > 1 ? ' is-split' : ''}" style="${pos}top:${Math.max(0, top) + 1}px;height:${hgt}px" ${o.item ? `data-edit="${o.item.id}"` : ''}>
+    html += `<div class="tl-ev cat-${o.cat}${past ? ' is-past' : ''}${live ? ' is-live' : ''}${o.gcal ? ' is-gcal' : ''}${hgt < 38 ? ' is-short' : ''}${L.n > 1 ? ' is-split' : ''}" style="${pos}top:${Math.max(0, top) + 1}px;height:${hgt}px" ${editAttr(o)}>
       <b>${live ? '<i class="live-dot"></i>' : ''}${catIcon(o.cat, 12)} ${esc(o.title)}</b><small>${fmtHM(o.start)}–${fmtHM(o.end)}${live ? ` · ${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음` : ''}${o.gcal ? ' · 캘린더' : ''}</small></div>`;
   });
   dues.forEach((it) => {
@@ -787,7 +793,7 @@ function renderToday() {
   const liveLine = liveNow.length
     ? `<div class="live-line"><i class="live-dot"></i><div><b>지금 진행 중</b>${liveNow.map((o) => `<span>${esc(o.title)} <em>${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음</em></span>`).join('')}</div></div>`
     : '';
-  const allDayLine = allDays.length ? `<p class="allday-line"><b>머무는 일정·종일</b>${allDays.map((o) => `<span data-edit="${o.item?.id || ''}">${esc(o.title)}</span>`).join('')}</p>` : '';
+  const allDayLine = allDays.length ? `<p class="allday-line"><b>머무는 일정·종일</b>${allDays.map((o) => `<span ${editAttr(o)}>${esc(o.title)}</span>`).join('')}</p>` : '';
   const tripLine = trips.length ? `<p class="trip-line">✈ ${esc(trips[0].title)} 중이에요</p>` : '';
   const pastLine = hiddenPast.length ? `<p class="past-line">지나간 일정 ${hiddenPast.length}개 · ${hiddenPast.map((o) => esc(o.title)).slice(0, 3).join(', ')}</p>` : '';
   $('today').innerHTML = liveLine + tripLine + allDayLine + pastLine + html;
@@ -864,7 +870,7 @@ function renderCalendar() {
     .map((x) => {
       if (x.type === 'ev') {
         const live = x.o.start <= t && t < x.o.end;
-        return `<div class="cd-row cat-${x.o.cat}${live ? ' is-live' : ''}" ${x.o.item ? `data-edit="${x.o.item.id}"` : ''}><i class="bar"></i><div><b>${live ? '<i class="live-dot"></i>' : ''}${catIcon(x.o.cat, 13)} ${esc(x.o.title)}</b><small>${isTrip(x.o) ? '여러 날' : isAllDay(x.o) ? '종일' : `${fmtHM(x.o.start)}–${fmtHM(x.o.end)}`}${x.o.gcal ? ' · 구글 캘린더' : ''}${x.o.repeat ? ' · 반복' : ''}</small></div></div>`;
+        return `<div class="cd-row cat-${x.o.cat}${live ? ' is-live' : ''}" ${editAttr(x.o)}><i class="bar"></i><div><b>${live ? '<i class="live-dot"></i>' : ''}${catIcon(x.o.cat, 13)} ${esc(x.o.title)}</b><small>${isTrip(x.o) ? '여러 날' : isAllDay(x.o) ? '종일' : `${fmtHM(x.o.start)}–${fmtHM(x.o.end)}`}${x.o.gcal ? ' · 구글 캘린더' : ''}${x.o.repeat ? ' · 반복' : ''}</small></div></div>`;
       }
       const it = x.it;
       const st = it.status || 'open';
@@ -1299,6 +1305,8 @@ function openItem(it, presetKind, presetDay) {
   editingId = it?.id || null;
   $('itemDialogTitle').textContent = it ? '항목 수정' : '항목 추가';
   $('deleteItem').hidden = !it;
+  $('deleteItem').textContent = it?.gid && gDraft?.id === it.id ? 'flow에서 숨기기' : '삭제';
+  $('gcalNote').hidden = !it?.gid;
   $('repeatDays').innerHTML = WD.map((w, i) => `<label><input type="checkbox" value="${i}" ${it?.repeat?.includes(i) ? 'checked' : ''}><span>${w}</span></label>`).join('');
   const kind = it?.kind || presetKind || 'deadline';
   fillCatSelect(kind);
@@ -1343,8 +1351,10 @@ $('catSelect').addEventListener('change', syncCatFields);
 $('itemForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
-  const base = editingId ? items.find((x) => x.id === editingId) : { id: uid(), createdAt: now() };
-  const it = { id: base.id, createdAt: base.createdAt || now(), kind: editKind, title: f.title.value.trim() };
+  const base = (editingId && (items.find((x) => x.id === editingId) || (gDraft?.id === editingId ? gDraft : null))) || { id: uid(), createdAt: now() };
+  // 원래 있던 정보(시간표 종료일·학기·출처·구글 연결 등)는 그대로 두고 폼에 있는 값만 덮어쓴다
+  const it = { ...base, id: base.id, createdAt: base.createdAt || now(), kind: editKind, title: f.title.value.trim() };
+  delete it.repeat;
   if (!it.title) return;
   if (editKind === 'routine') {
     Object.assign(it, { cat: 'routine', doneDates: base.doneDates || [] });
@@ -1374,14 +1384,25 @@ $('itemForm').addEventListener('submit', (e) => {
     }
   }
   if (base.sample) it.sample = true;
-  items = editingId ? items.map((x) => (x.id === editingId ? it : x)) : [...items, it];
+  const exists = editingId && items.some((x) => x.id === editingId);
+  items = exists ? items.map((x) => (x.id === editingId ? it : x)) : [...items, it];
+  gDraft = null;
   persist();
   $('itemDialog').close();
   render();
-  toast(editingId ? '수정했어요' : '추가했어요');
+  toast(exists ? '수정했어요' : base.gid ? '구글 일정을 flow에서 고쳤어요' : '추가했어요');
 });
 $('deleteItem').onclick = () => {
   if (!editingId) return;
+  if (gDraft?.id === editingId) {
+    if (!confirm(`'${gDraft.title}'을(를) flow에서 숨길까요? (구글 캘린더 원본은 그대로예요)`)) return;
+    settings = { ...settings, hiddenGid: [...new Set([...(settings.hiddenGid || []), gDraft.gid])] };
+    save('settings', settings);
+    gDraft = null;
+    $('itemDialog').close();
+    render();
+    return toast('flow에서 숨겼어요');
+  }
   const it = items.find((x) => x.id === editingId);
   if (!confirm(`'${it?.title}'을(를) 지울까요?`)) return;
   items = items.filter((x) => x.id !== editingId);
@@ -1845,6 +1866,13 @@ document.addEventListener('click', (e) => {
     filter = fl.dataset.filter;
     save('filter', filter);
     return render();
+  }
+  const ge = t.closest('[data-gedit]');
+  if (ge && !t.closest('a')) {
+    const ev = (gcal.events || []).find((x) => x.gid === ge.dataset.gedit);
+    if (!ev) return;
+    gDraft = { id: uid(), createdAt: now(), kind: 'event', title: ev.title, cat: ev.cat || 'personal', start: toLocalIso(new Date(ev.start)), end: toLocalIso(new Date(ev.end)), gid: ev.gid, source: 'gcal' };
+    return openItem(gDraft);
   }
   const ed = t.closest('[data-edit]');
   if (ed && !t.closest('a')) {

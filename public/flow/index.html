@@ -7,7 +7,7 @@
   <title>flow · hydro labs</title>
   <link rel="icon" href="../logos/flow_app_icon.svg?v=20261208-flow">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261209-g6">
+  <link rel="stylesheet" href="style.css?v=20261209-g7">
 </head>
 <body>
   <header class="topbar">
@@ -139,6 +139,7 @@
         <button type="button" class="x" data-close>✕</button>
       </div>
       <div class="modal-body">
+        <p class="gcal-note" id="gcalNote" hidden>구글 캘린더에서 온 일정이에요. 여기서 고치면 flow 안에서만 바뀌고, 구글 캘린더 원본은 그대로예요.</p>
         <label class="field"><span>제목</span><input name="title" required maxlength="80" placeholder="예: 통계학 과제 3 제출"></label>
         <div class="seg" id="kindSeg">
           <button type="button" data-kind="deadline">⏳ 마감</button>
@@ -296,6 +297,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="app.js?v=20261209-g6"></script>
+  <script type="module" src="app.js?v=20261209-g7"></script>
 </body>
 </html>
