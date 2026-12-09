@@ -194,6 +194,14 @@ const isExam = (o) => o.cat === 'school' && /(시험|고사|exam|テスト|試�
 // 30시간 넘게 이어지면 여행(며칠짜리), 20~30시간이면 '종일' 일정(할 일 메모·기념일 등). 종일 일정은 작업 시간으로 계산하지 않는다
 const isTrip = (o) => o.end - o.start >= 30 * HOUR;
 const isAllDay = (o) => o.end - o.start >= 20 * HOUR && !isTrip(o);
+// '머무는 일정'(숙박·체류·여행 중·종일 메모)은 할 일이 아니라 그냥 그곳에 있는 것이라 작업 시간에 넣지 않는다.
+// 자동: 종일/12시간 이상/숙박 같은 단어가 든 제목. 수동: 수위 상세에서 '계산에서 빼기'
+const STAY_RE = /(숙박|숙소|호텔|체류|민박|게스트하우스|에어비앤비|airbnb|stay|hotel|hostel|宿泊|ホテル|滞在|민박)/i;
+const noLoadKey = (o) => (o.item ? o.item.id : o.gid || `${o.title}@${o.start}`);
+const isManualNoLoad = (o) => (settings.noLoad || []).includes(noLoadKey(o));
+const isManualLoad = (o) => (settings.forceLoad || []).includes(noLoadKey(o));
+const isAutoStay = (o) => Boolean(o.allDay) || o.end - o.start >= 12 * HOUR || STAY_RE.test(o.title);
+const isStay = (o) => (isManualNoLoad(o) || isAutoStay(o)) && !isManualLoad(o);
 
 /* ---------------- 물통 SVG ---------------- */
 let svgSeq = 0;
@@ -387,13 +395,9 @@ function dayLoad(dayStart) {
   let trip = false;
   let exam = false;
   for (const o of occ) {
-    if (isTrip(o)) {
-      trip = true;
-      fixed += 480;
-      continue;
-    }
+    if (isTrip(o)) trip = true;
     if (isExam(o)) exam = true;
-    if (isAllDay(o)) continue;
+    if (isStay(o)) continue;
     fixed += (Math.min(o.end, dayEnd) - Math.max(o.start, dayStart)) / 60000;
   }
   const dues = openDeadlines()
@@ -412,10 +416,20 @@ function weekDetail(d) {
   const dayEnd = addDays(dayStart, 1);
   const parts = [];
   for (const o of d.occ) {
-    const trip = isTrip(o);
-    const allDay = isAllDay(o);
-    const min = allDay ? 0 : trip ? 480 : Math.round((Math.min(o.end, dayEnd) - Math.max(o.start, dayStart)) / 60000);
-    parts.push({ work: false, title: o.title, cat: o.cat, min, id: o.item?.id, sub: allDay ? '종일 일정 · 시간 계산에 넣지 않아요' : trip ? '여행 · 하루 8시간으로 계산' : `${fmtHM(Math.max(o.start, dayStart))}–${fmtHM(Math.min(o.end, dayEnd))}${o.gcal ? ' · 캘린더' : ''}` });
+    const stay = isStay(o);
+    const min = stay ? 0 : Math.round((Math.min(o.end, dayEnd) - Math.max(o.start, dayStart)) / 60000);
+    const manual = isManualNoLoad(o);
+    parts.push({
+      work: false,
+      stay,
+      key: noLoadKey(o),
+      auto: isAutoStay(o),
+      title: o.title,
+      cat: o.cat,
+      min,
+      id: o.item?.id,
+      sub: stay ? `머무는 일정 · 계산 안 함${manual ? ' (직접 뺌)' : ''}` : `${fmtHM(Math.max(o.start, dayStart))}–${fmtHM(Math.min(o.end, dayEnd))}${o.gcal ? ' · 캘린더' : ''}`,
+    });
   }
   for (const it of d.dues) {
     const min = Number(it.est) || 60;
@@ -432,6 +446,7 @@ function weekDetail(d) {
         <i class="sw${p.work ? ' is-work' : ''}" style="${p.work ? '' : `background:${CAT_COLOR[p.cat] || '#1c457a'}`}"></i>
         <div><b>${catIcon(p.cat, 13)} ${esc(p.title)}</b><small>${p.work ? '마감 작업' : '고정 일정'} · ${p.sub}</small></div>
         <em>${p.min ? fmtMin(p.min) : '–'}<span>${p.min ? `${Math.round((p.min / CAPACITY_MIN) * 100)}%` : '계산 안 함'}</span></em>
+        ${p.work ? '' : `<button type="button" class="wd-toggle" data-noload="${esc(p.key)}" data-to="${p.stay ? 'load' : 'skip'}">${p.stay ? '계산에 넣기' : '계산에서 빼기'}</button>`}
       </div>`,
     )
     .join('');
@@ -586,8 +601,9 @@ function renderToday() {
   const d0 = startOfDay(t);
   const d1 = addDays(d0, 1);
   const occAllRaw = occurrences(d0, d1).filter(passFilter).filter((o) => !isTrip(o));
-  const allDays = occAllRaw.filter(isAllDay);
-  const occAll = occAllRaw.filter((o) => !isAllDay(o));
+  const isChip = (o) => isAutoStay(o) && !isManualLoad(o);
+  const allDays = occAllRaw.filter(isChip);
+  const occAll = occAllRaw.filter((o) => !isChip(o));
   const hiddenPast = occAll.filter((o) => o.end <= d0 + Math.max(0, Math.min(new Date(t).getHours() - 1, 21)) * HOUR && o.end <= t);
   const occ = occAll.filter((o) => !hiddenPast.includes(o));
   const trips = occurrences(d0, d1).filter(isTrip);
@@ -604,28 +620,6 @@ function renderToday() {
   const totalH = (24 - startH) * PX;
   let html = `<div class="tl" style="height:${totalH + 8}px">`;
   for (let h = startH; h <= 24; h++) html += `<div class="tl-hour" style="top:${(h - startH) * PX}px"><span>${pad2(h % 24)}</span></div>`;
-  // 빈 시간 추천
-  const busy = occ.map((o) => [Math.max(o.start, t), o.end]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
-  const gaps = [];
-  let cur = t;
-  for (const [a, b] of busy) {
-    if (a - cur >= 40 * 60000) gaps.push([cur, a]);
-    cur = Math.max(cur, b);
-  }
-  if (d1 - 30 * 60000 - cur >= 40 * 60000) gaps.push([cur, d1 - 30 * 60000]);
-  const cands = openDeadlines()
-    .filter(passFilter)
-    .filter((it) => leftMs(it) >= 0);
-  const used = new Set();
-  gaps.slice(0, 3).forEach(([a, b]) => {
-    const mins = Math.round((b - a) / 60000);
-    const pick = cands.find((it) => !used.has(it.id) && (Number(it.est) || 60) <= mins) || null;
-    if (pick) used.add(pick.id);
-    const top = Math.max(0, Y(Math.max(a, baseT)));
-    const hgt = Math.max(30, Math.min(Y(b), totalH) - top - 4);
-    html += `<div class="tl-gap${hgt < 44 ? ' is-short' : ''}" style="top:${top + 2}px;height:${hgt}px">
-      <span>빈 시간 ${fmtMin(mins)}</span>${pick ? `<b data-edit="${pick.id}">→ ${esc(pick.title)} <em>${fmtMin(Number(pick.est) || 60)}</em></b>` : ''}</div>`;
-  });
   occ.forEach((o) => {
     const a = Math.max(o.start, d0 + startH * HOUR);
     const top = Y(a);
@@ -644,7 +638,7 @@ function renderToday() {
   const liveLine = liveNow.length
     ? `<div class="live-line"><i class="live-dot"></i><div><b>지금 진행 중</b><span>${liveNow.map((o) => `${esc(o.title)} · ${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음`).join(' / ')}</span></div></div>`
     : '';
-  const allDayLine = allDays.length ? `<p class="allday-line"><b>종일</b>${allDays.map((o) => `<span data-edit="${o.item?.id || ''}">${esc(o.title)}</span>`).join('')}</p>` : '';
+  const allDayLine = allDays.length ? `<p class="allday-line"><b>머무는 일정·종일</b>${allDays.map((o) => `<span data-edit="${o.item?.id || ''}">${esc(o.title)}</span>`).join('')}</p>` : '';
   const tripLine = trips.length ? `<p class="trip-line">✈ ${esc(trips[0].title)} 중이에요</p>` : '';
   const pastLine = hiddenPast.length ? `<p class="past-line">지나간 일정 ${hiddenPast.length}개 · ${hiddenPast.map((o) => esc(o.title)).slice(0, 3).join(', ')}</p>` : '';
   $('today').innerHTML = liveLine + tripLine + allDayLine + pastLine + html;
@@ -1309,6 +1303,19 @@ document.addEventListener('click', (e) => {
   if (close) {
     close.closest('dialog')?.close();
     return;
+  }
+  const nl = t.closest('[data-noload]');
+  if (nl) {
+    const k = nl.dataset.noload;
+    const toLoad = nl.dataset.to === 'load';
+    const drop = (arr) => (arr || []).filter((x) => x !== k);
+    settings = {
+      ...settings,
+      noLoad: toLoad ? drop(settings.noLoad) : [...drop(settings.noLoad), k],
+      forceLoad: toLoad ? [...drop(settings.forceLoad), k] : drop(settings.forceLoad),
+    };
+    save('settings', settings);
+    return renderWeek();
   }
   const tb = t.closest('[data-tab]');
   if (tb) return setTab(tb.dataset.tab);

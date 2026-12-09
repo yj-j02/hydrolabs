@@ -2582,3 +2582,31 @@ p {
   font-weight: 750;
   cursor: pointer;
 }
+
+.wd-row {
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+}
+.wd-toggle {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.wd-toggle:hover {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+@media (max-width: 600px) {
+  .wd-row {
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+  }
+  .wd-toggle {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+}
