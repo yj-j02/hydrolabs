@@ -72,7 +72,10 @@ const save = (k, v) => {
 };
 
 let items = load('items', null);
+// OAuth 클라이언트 ID는 공개 값이라 코드에 넣어도 안전해요(웹 앱 + 승인된 원본으로만 동작). 설정에서 바꿀 수 있어요.
+const DEFAULT_CLIENT_ID = '887841056596-38uspm2ckuoiqe1e4jbu037kqqiaekpo.apps.googleusercontent.com';
 let settings = { clientId: '', useGmail: true, gmailQuery: G.DEFAULT_QUERY, notify: false, ...load('settings', {}) };
+if (!settings.clientId) settings.clientId = DEFAULT_CLIENT_ID;
 let gcal = load('gcal', { fetchedAt: 0, events: [] });
 let inbox = load('inbox', { items: [], dismissed: [] });
 let filter = load('filter', 'all');
