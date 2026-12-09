@@ -3825,6 +3825,7 @@ function decorateSetRows() {
   rows.forEach((row, i) => {
     row.querySelector('.set-done-btn')?.remove();
     row.querySelector('.set-del-btn')?.remove();
+    row.querySelector('.set-check-btn')?.remove();
     row.classList.toggle('is-done', done.has(i));
     row.classList.toggle('is-current', i === nextIdx);
     if (done.has(i)) {
@@ -3836,6 +3837,15 @@ function decorateSetRows() {
       undo.title = '완료 취소';
       undo.setAttribute('aria-label', `${i + 1}세트 완료 취소`);
       row.append(undo);
+    } else {
+      // 세트마다 바로 누를 수 있는 완료 버튼 (지금 할 세트는 진하게)
+      const chk = document.createElement('button');
+      chk.type = 'button';
+      chk.className = 'set-check-btn' + (i === nextIdx ? ' is-next' : '');
+      chk.dataset.setCheck = String(i);
+      chk.textContent = i === nextIdx ? '✓ 완료' : '✓';
+      chk.setAttribute('aria-label', `${i + 1}세트 완료`);
+      row.append(chk);
     }
     if (rows.length > 1) {
       const del = document.createElement('button');
@@ -4307,6 +4317,11 @@ $('sets').addEventListener('click', (event) => {
   const delBtn = event.target.closest('[data-set-del]');
   if (delBtn) {
     removeSetAt(Number(delBtn.dataset.setDel));
+    return;
+  }
+  const chk = event.target.closest('[data-set-check]');
+  if (chk) {
+    completeSet(Number(chk.dataset.setCheck));
     return;
   }
   const undo = event.target.closest('[data-set-undo]');
