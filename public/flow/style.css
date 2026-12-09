@@ -2911,8 +2911,8 @@ p {
 .ex-chip.is-calm { background: #e8f3ff; color: #1b64da; }
 .ex-chip.is-warm { background: #fff5d6; color: #a06d00; }
 .ex-chip.is-hot { background: #ffe6d3; color: #c4510a; }
-.ex-chip.is-crit { background: #ffe1e1; color: #d02a2f; animation: critbox 1.4s ease-in-out infinite; }
-.ex-chip.is-crit .ex-dd { animation: blink 1.4s ease-in-out infinite; }
+.ex-chip.is-crit { background: #ffe1e1; color: #d02a2f; animation: critpulse 1.2s ease-in-out infinite; }
+.ex-chip.is-crit .ex-dd { animation: none; }
 .ex-chip span, .ex-chip small { color: var(--text); }
 .ex-chip small { color: var(--muted); }
 
@@ -3015,3 +3015,32 @@ p {
   0%, 100% { box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.2); }
   50% { box-shadow: 0 0 0 5px rgba(229, 72, 77, 0.5); }
 }
+
+/* D-DAY: 카드 전체(배경·테두리·글자)가 한 덩어리로 같이 맥박 */
+@keyframes critpulse {
+  0%, 100% { background: #ffe1e1; box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.45); transform: scale(1); }
+  50% { background: #ffc7c7; box-shadow: 0 0 0 6px rgba(229, 72, 77, 0); transform: scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) { .ex-chip.is-crit { animation: none; box-shadow: 0 0 0 2px #e5484d; } }
+
+/* ---------- 시간표 인식 미리보기 ---------- */
+.tt-preview { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; margin: 10px 0 14px; }
+.ttp-pane { min-width: 0; padding: 10px; border-radius: 14px; background: #f6f8fb; }
+.ttp-pane h4 { margin: 0 0 8px; font-size: 13px; font-weight: 900; }
+.ttp-pane h4 small { margin-left: 4px; font-size: 11px; font-weight: 650; color: var(--muted); }
+.ttp-grid { background: #fff; border-radius: 10px; overflow: hidden; border: 1px solid #e6ebf2; }
+.ttp-head { display: grid; grid-template-columns: 22px repeat(auto-fit, minmax(0, 1fr)); font-size: 11px; font-weight: 800; color: var(--sub); text-align: center; border-bottom: 1px solid #e6ebf2; }
+.ttp-head span { padding: 4px 0; }
+.ttp-body { display: grid; grid-template-columns: 22px 1fr; }
+.ttp-axis span { display: block; font-size: 9.5px; font-weight: 700; color: var(--muted); text-align: center; padding-top: 1px; border-top: 1px solid #eef1f6; box-sizing: border-box; }
+.ttp-cols { position: relative; background-image: linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px); }
+.ttp-b { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 2px 3px; border: 0; border-radius: 5px; color: #1f2633; text-align: left; overflow: hidden; cursor: pointer; font: inherit; }
+.ttp-b b { font-size: 10px; font-weight: 800; line-height: 1.15; word-break: keep-all; overflow-wrap: anywhere; }
+.ttp-b small { font-size: 9px; font-weight: 700; opacity: 0.75; }
+.ttp-b.is-off { opacity: 0.3; filter: grayscale(1); }
+.ttp-b.is-unsure { outline: 2px dashed #f59f00; outline-offset: -2px; }
+.ttp-b:hover { filter: brightness(1.06); box-shadow: 0 0 0 2px #1b64da inset; }
+.ttp-img { display: block; width: 100%; max-height: 520px; object-fit: contain; object-position: top; border-radius: 10px; background: #fff; }
+.tt-row.is-flash { animation: ttflash 1.2s ease-out; }
+@keyframes ttflash { 0% { box-shadow: 0 0 0 3px #1b64da; } 100% { box-shadow: 0 0 0 0 rgba(27, 100, 218, 0); } }
+@media (max-width: 560px) { .tt-preview { grid-template-columns: 1fr; } .ttp-img { max-height: 320px; } }
