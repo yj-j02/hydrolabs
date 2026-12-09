@@ -4258,7 +4258,7 @@ $('abTimer').addEventListener('click', () => {
 });
 
 /* ==================== CIRCUIT (BUNDLED SET) LOGGING ==================== */
-const circuitState = { open: false, members: null, touched: false, rounds: [[]], effort: '' };
+const circuitState = { open: false, members: null, touched: false, rounds: [{}], effort: '', done: new Set(), saved: null };
 
 function circuitCandidates() {
   return getExercises().filter((ex) => !ex.weighted);
@@ -4347,17 +4347,17 @@ function renderCircuit() {
     ${
       members.length
         ? `
-    <div class="circuit-grid" style="grid-template-columns: 56px repeat(${members.length}, minmax(0, 1fr));">
-      <span></span>${members.map((ex) => `<span class="circuit-head">${escHtml(ex.name)}</span>`).join('')}
+    <div class="circuit-grid" style="grid-template-columns: 50px repeat(${members.length}, minmax(0, 1fr)) 44px;">
+      <span></span>${members.map((ex) => `<span class="circuit-head">${escHtml(ex.name)}</span>`).join('')}<span class="circuit-head">완료</span>
       ${rounds
         .map(
           (row, ri) =>
-            `<span class="circuit-rn">${ri + 1}세트</span>${members
+            `<span class="circuit-rn${circuitState.done.has(ri) ? ' is-done' : ''}">${ri + 1}세트</span>${members
               .map(
                 (ex) =>
-                  `<input type="number" inputmode="numeric" min="0" max="999" data-cx-round="${ri}" data-cx-ex="${escHtml(ex.id)}" value="${row[ex.id] ?? ''}" aria-label="${ri + 1}세트 ${escHtml(ex.name)}">`,
+                  `<input type="number" inputmode="numeric" min="0" max="999" class="${circuitState.done.has(ri) ? 'is-done' : ''}" data-cx-round="${ri}" data-cx-ex="${escHtml(ex.id)}" value="${row[ex.id] ?? ''}" aria-label="${ri + 1}세트 ${escHtml(ex.name)}">`,
               )
-              .join('')}`,
+              .join('')}<button type="button" class="cx-check${circuitState.done.has(ri) ? ' is-done' : ''}" data-cx-done="${ri}" aria-label="${ri + 1}세트 완료" aria-pressed="${circuitState.done.has(ri)}">✓</button>`,
         )
         .join('')}
     </div>
@@ -4372,12 +4372,52 @@ function renderCircuit() {
         <button type="button" class="effort-btn" data-cx-effort="hard" aria-pressed="${circuitState.effort === 'hard'}"><strong>0–1회 더 가능</strong><span>현재 유지</span></button>
       </div>
     </div>
-    <div class="submit-row"><button type="button" class="primary-btn" data-cx-act="save">서킷 저장</button></div>`
+    <div class="submit-row"><button type="button" class="primary-btn" data-cx-act="save">서킷 저장</button></div>
+    ${circuitSavedPanel()}`
         : '<p class="empty">묶을 종목을 하나 이상 골라 주세요.</p>'
     }
     <p role="status" class="notice" id="circuitNotice"></p>
     <div class="circuit-history"><h3>최근 서킷 기록</h3>${renderCircuitHistory()}</div>
   `;
+}
+
+/* 서킷 저장 뒤 다음 할 일: 운동 끝내기 / 계속하기 */
+function circuitSavedPanel() {
+  const sv = circuitState.saved;
+  if (!sv) return '';
+  const run = getTimerRun();
+  const finished = Boolean(run.finished && run.date === today && !run.running);
+  return `<div class="cx-saved">
+    <div><strong>✓ 서킷 ${sv.rounds}세트 저장 완료</strong><span>오늘 운동 시간 ${formatHumanDuration(getTodayWorkoutSeconds())}${finished ? ' · 운동 끝냄' : ''}</span></div>
+    <div class="cx-saved-btns">
+      ${finished ? '' : '<button type="button" class="primary-btn" data-cx-act="finish">✓ 운동 끝내기</button>'}
+      <button type="button" class="soft-btn" data-cx-act="more">서킷 한 번 더</button>
+      <button type="button" class="soft-btn" data-cx-act="close">단일 세트로</button>
+    </div></div>`;
+}
+
+/* 서킷 한 세트 완료: 빈 칸은 앞 세트 값으로 채우고, 운동 타이머를 켜고, 휴식 타이머를 돌린다 */
+function completeCircuitRound(ri) {
+  const members = circuitMembers();
+  const row = circuitState.rounds[ri];
+  if (!row) return;
+  if (circuitState.done.has(ri)) {
+    circuitState.done.delete(ri);
+    renderCircuit();
+    return;
+  }
+  const prev = circuitState.rounds[ri - 1] || {};
+  for (const ex of members) if (row[ex.id] === undefined || row[ex.id] === '') row[ex.id] = prev[ex.id] ?? '';
+  if (!members.some((ex) => Number(row[ex.id]) > 0)) {
+    showNotice('이 세트의 횟수를 먼저 넣어 주세요.', true, $('circuitNotice'));
+    return;
+  }
+  circuitState.done.add(ri);
+  circuitState.saved = null;
+  if (!isWorkoutRunning()) $('timerToggle').click();
+  setGuide.rest = { endsAt: Date.now() + getRestSeconds() * 1000, total: getRestSeconds(), nextIdx: ri + 1, exId: '__circuit__', exName: '서킷', alerted: false };
+  renderRestBar();
+  renderCircuit();
 }
 
 async function saveCircuit() {
@@ -4420,16 +4460,29 @@ async function saveCircuit() {
     });
   }
   if (!(await persistMany(entries))) return;
-  circuitState.rounds = [[]];
+  const last = rows[rows.length - 1];
+  circuitState.rounds = [{ ...last }]; // 다음 서킷은 방금 마지막 세트 횟수로 미리 채움
+  circuitState.done = new Set();
   circuitState.effort = '';
+  circuitState.saved = { rounds: rows.length, at: Date.now() };
+  if (setGuide.rest?.exId === '__circuit__') {
+    setGuide.rest = null;
+    renderRestBar();
+  }
   render();
   showNotice(`서킷 ${rows.length}세트를 저장했어요. 종목별 기록에도 반영됐어요.`, false, $('circuitNotice'));
+  $('circuitCard').querySelector('.cx-saved')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 $('circuitCard').addEventListener('click', (event) => {
   const memberBtn = event.target.closest('[data-cx-member]');
   const effortBtn = event.target.closest('[data-cx-effort]');
   const actBtn = event.target.closest('[data-cx-act]');
+  const doneBtn = event.target.closest('[data-cx-done]');
+  if (doneBtn) {
+    completeCircuitRound(Number(doneBtn.dataset.cxDone));
+    return;
+  }
   if (memberBtn) {
     const exId = memberBtn.dataset.cxMember;
     const set = new Set(circuitState.members || []);
@@ -4447,10 +4500,20 @@ $('circuitCard').addEventListener('click', (event) => {
       circuitState.open = act === 'open';
       renderCircuit();
     } else if (act === 'add') {
-      circuitState.rounds.push({});
+      const last = circuitState.rounds[circuitState.rounds.length - 1] || {};
+      circuitState.rounds.push({ ...last }); // 세트 추가 = 바로 앞 세트와 같은 횟수
       renderCircuit();
     } else if (act === 'remove') {
-      if (circuitState.rounds.length > 1) circuitState.rounds.pop();
+      if (circuitState.rounds.length > 1) {
+        circuitState.rounds.pop();
+        circuitState.done.delete(circuitState.rounds.length);
+      }
+      renderCircuit();
+    } else if (act === 'finish') {
+      $('timerFinish').click();
+      renderCircuit();
+    } else if (act === 'more') {
+      circuitState.saved = null;
       renderCircuit();
     } else if (act === 'save') {
       saveCircuit();
