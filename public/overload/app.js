@@ -2,6 +2,17 @@ import * as cloud from './account.js';
 import * as liveBoard from './live-board.js?v=20261209-lv5';
 
 const PRESET_PARTS = ['등', '가슴', '어깨', '하체', '팔', '코어', '전신'];
+/* 부위별 운동 목록: 직접 입력하지 않아도 골라 담을 수 있게. w = 중량 운동 여부 */
+const EXERCISE_CATALOG = {
+  등: [['턱걸이', 0], ['친업', 0], ['인버티드 로우', 0], ['랫풀다운', 1], ['바벨 로우', 1], ['덤벨 로우', 1], ['시티드 케이블 로우', 1], ['데드리프트', 1], ['중량 풀업', 1]],
+  가슴: [['푸쉬업', 0], ['딥스', 0], ['다이아몬드 푸쉬업', 0], ['디클라인 푸쉬업', 0], ['벤치프레스', 1], ['인클라인 덤벨 프레스', 1], ['덤벨 플라이', 1], ['케이블 크로스오버', 1], ['중량 딥스', 1]],
+  어깨: [['파이크 푸쉬업', 0], ['핸드스탠드 푸쉬업', 0], ['오버헤드 프레스', 1], ['덤벨 숄더 프레스', 1], ['사이드 레터럴 레이즈', 1], ['리어 델트 플라이', 1], ['페이스 풀', 1]],
+  하체: [['스쿼트', 0], ['런지', 0], ['불가리안 스플릿 스쿼트', 0], ['카프 레이즈', 0], ['글루트 브릿지', 0], ['바벨 스쿼트', 1], ['레그 프레스', 1], ['루마니안 데드리프트', 1], ['레그 익스텐션', 1], ['레그 컬', 1], ['힙 쓰러스트', 1]],
+  팔: [['벤치 딥스', 0], ['친업', 0], ['바벨 컬', 1], ['덤벨 컬', 1], ['해머 컬', 1], ['트라이셉스 푸쉬다운', 1], ['오버헤드 트라이셉스 익스텐션', 1]],
+  코어: [['행잉 레그레이즈', 0], ['레그레이즈', 0], ['크런치', 0], ['플랭크', 0], ['러시안 트위스트', 0], ['마운틴 클라이머', 0], ['앱 롤아웃', 0], ['케이블 크런치', 1]],
+  전신: [['버피', 0], ['점프 스쿼트', 0], ['케틀벨 스윙', 1], ['클린 앤 프레스', 1], ['스러스터', 1]],
+};
+const normExName = (n) => String(n || '').toLowerCase().replace(/[\s\-_.·()]+/g, '');
 
 const DEFAULT_EXERCISES = [
   { id: 'pull', name: '턱걸이', base: 4, weighted: false, part: '등' },
@@ -934,6 +945,22 @@ async function persist(k, value, base) {
   return persistMany([{ fullKey: k, value, base }]);
 }
 
+/* 운동 종류별 '빠듯(0–1회)' 진행 규칙
+   - 고립·코어(컬·레이즈·레그레이즈 등): 무게보다 횟수로 늘리는 게 현실적 → 2번 연속이면 +1회
+     (Plotkin 2022: 횟수를 늘려도 무게를 늘린 것과 비슷한 근비대·근력 향상)
+   - 맨몸 복합(턱걸이·딥스·푸쉬업·스쿼트 등): 3번 연속이면 +1회 (근비대는 0–1회 남기고 끝내도 충분: Refalo 2023, Robinson 2024)
+   - 중량 복합(벤치·스쿼트·데드 등): 2번 연속이면 +1회, 목표+2회를 넘기면 무게 +단위 (ACSM 2009: 목표보다 1–2회 더 하면 2–10% 증량) */
+function progressionProfile(name, weighted) {
+  const n = normExName(name);
+  if (/(레그레이즈|크런치|플랭크|트위스트|롤아웃|컬|레터럴|레이즈|익스텐션|푸쉬다운|플라이|카프|브릿지|페이스풀|크로스오버)/.test(n)) {
+    return { kind: 'iso', n: 2, label: '고립·코어 운동', cite: 'Plotkin 2022(횟수를 늘려도 무게를 늘린 것과 비슷한 근비대 효과)' };
+  }
+  if (weighted) {
+    return { kind: 'wcomp', n: 2, label: '중량 복합 운동', cite: 'ACSM 2009(목표보다 1–2회 더 하면 2–10% 증량) · Helms 2016(RIR 기반 자동 조절)' };
+  }
+  return { kind: 'bw', n: 3, label: '맨몸 복합 운동', cite: 'Refalo 2023 · Robinson 2024(0–1회 남기고 끝내도 근비대 자극 충분) · Plotkin 2022(횟수 증가도 유효)' };
+}
+
 function recommend(config, history, weighted = isWeighted(), exObj = currentExercise()) {
   const last = history.at(-1);
   const initial = Array(config.count).fill(config.base);
@@ -983,7 +1010,19 @@ function recommend(config, history, weighted = isWeighted(), exObj = currentExer
     return { reps, kg, reason: '지난번에 남은 반복이 있어요. 같은 목표에 다시 도전해요.' };
   }
   if (last.effort !== 'room') {
-    // 정체 방지: 같은 목표를 '빠듯'으로 3번 연속 다 채웠으면, 몸이 적응한 것으로 보고 아주 조금(1회)만 올린다
+    // '0–1회 더 가능'(RIR 0–1): 근비대 자극은 이미 충분한 강도 (Refalo 2023 · Robinson 2024 메타분석).
+    // 다만 계속 같은 목표면 정체되므로 운동 종류별 규칙으로 천천히 올린다.
+    const prof = progressionProfile(exObj?.name, weighted);
+    // ① 빠듯했어도 모든 세트에서 목표보다 1회 이상 더 했으면 → 한 횟수를 새 목표로 (ACSM 2009: 목표보다 1–2회 더 하면 진행)
+    const over = last.reps.length === reps.length && reps.every((n, i) => (last.reps[i] ?? 0) >= n + 1);
+    if (over) {
+      const next = reps.map((n, i) => Math.min(100, last.reps[i]));
+      if (weighted && Math.min(...next) >= Math.max(8, config.base) + 2 && kg + config.stepKg <= 300) {
+        return { reps: initial, kg: Math.round((kg + config.stepKg) * 100) / 100, reason: `빠듯했지만 모든 세트에서 목표보다 2회 이상 더 했어요. ${prof.label}은 이럴 때 무게를 올려요(+${config.stepKg}kg). 근거: ${prof.cite}` };
+      }
+      return { reps: next, kg, reason: `빠듯했지만 모든 세트에서 목표보다 더 했어요. 실제 한 횟수를 새 목표로 잡아요. 근거: ACSM 2009(목표보다 1–2회 더 하면 진행)` };
+    }
+    // ② 같은 목표를 '빠듯'으로 연속 N번 다 채웠으면 1회만 올린다 (N은 운동 종류별)
     let streak = 0;
     for (let i = history.length - 1; i >= 0; i--) {
       const r = history[i];
@@ -991,15 +1030,19 @@ function recommend(config, history, weighted = isWeighted(), exObj = currentExer
       if (r.effort === 'hard' && sameGoal && achieved(r, r.goal)) streak++;
       else break;
     }
-    if (streak >= 3) {
+    if (streak >= prof.n) {
       const j = reps.indexOf(Math.min(...reps));
       if (reps[j] < 100) {
         reps[j]++;
-        return { reps, kg, reason: `같은 목표를 ${streak}번 연속 빠듯하게 다 채웠어요. 몸이 적응했을 가능성이 커서 ${j + 1}세트에만 1회를 살짝 더했어요. 힘들면 그 세트만 못 채워도 괜찮아요.` };
+        return { reps, kg, reason: `같은 목표를 ${streak}번 연속 빠듯하게 다 채웠어요. ${prof.label}은 ${prof.n}번이면 적응한 것으로 보고 ${j + 1}세트에 1회만 더해요. 근거: ${prof.cite}` };
       }
     }
-    const left = 3 - streak;
-    return { reps, kg, reason: `지난 운동은 마지막 세트가 빠듯했어요. 이번에도 같은 목표를 유지해요.${streak >= 1 ? ` 같은 목표를 ${left}번 더 다 채우면 1회를 살짝 올려요.` : ''}` };
+    const left = prof.n - streak;
+    return {
+      reps,
+      kg,
+      reason: `지난 운동은 마지막 세트가 빠듯했어요. 이번엔 같은 목표를 유지해요.${streak >= 1 && left > 0 ? ` (${prof.label}: 같은 목표를 ${left}번 더 다 채우면 1회 올려요)` : ''}`,
+    };
   }
   reps.forEach((n, i) => {
     reps[i] = Math.min(100, Math.max(n, last.reps[i]));
@@ -2424,7 +2467,7 @@ function renderRoutineWelcomeBody(list = getExercises()) {
   if (!body) return;
   const byId = new Map(list.map((ex) => [ex.id, ex]));
   routineDraftIds = filterValidUniqueIds(routineDraftIds, list);
-  const parts = ['ALL', ...allBodyParts(list)];
+  const parts = ['ALL', ...new Set([...allBodyParts(list), ...Object.keys(EXERCISE_CATALOG)])];
   if (!parts.includes(routineDraftPart)) routineDraftPart = 'ALL';
   const lastPreset = getLastRoutinePresetIds(list);
   const showLast = lastPreset.length > 0 && lastPreset.join(',') !== routineDraftIds.join(',');
@@ -2447,7 +2490,7 @@ function renderRoutineWelcomeBody(list = getExercises()) {
         .join('')}</div>`;
 
   const filterHtml =
-    parts.length > 2
+    parts.length > 1
       ? `<div class="rw-part-filter">${parts
           .map(
             (p) =>
@@ -2457,6 +2500,19 @@ function renderRoutineWelcomeBody(list = getExercises()) {
       : '';
 
   const filteredPool = routineDraftPart === 'ALL' ? list : list.filter((ex) => ex.part === routineDraftPart);
+  // 아직 내 목록에 없는 추천 운동 (부위별)
+  const haveNames = new Set(list.map((ex) => normExName(ex.name)));
+  const catParts = routineDraftPart === 'ALL' ? Object.keys(EXERCISE_CATALOG) : [routineDraftPart].filter((p) => EXERCISE_CATALOG[p]);
+  const seenCat = new Set();
+  const catalogHtml = catParts
+    .map((p) => {
+      const items = EXERCISE_CATALOG[p].filter(([n]) => !haveNames.has(normExName(n)) && !seenCat.has(normExName(n)) && seenCat.add(normExName(n)));
+      if (!items.length) return '';
+      return `<div class="rw-cat-group"><span class="rw-cat-part">${escHtml(p)}</span>${items
+        .map(([n, w]) => `<button type="button" class="rw-cat-chip" data-rw-catalog="${escHtml(n)}" data-part="${escHtml(p)}" data-w="${w}">＋ ${escHtml(n)}${w ? '<small>중량</small>' : ''}</button>`)
+        .join('')}</div>`;
+    })
+    .join('');
   const poolHtml = filteredPool
     .map((ex) => {
       const pickIdx = routineDraftIds.indexOf(ex.id);
@@ -2502,6 +2558,7 @@ function renderRoutineWelcomeBody(list = getExercises()) {
     <div class="rw-seq-box">${seqHtml}</div>
     ${filterHtml}
     <div class="rw-pool-grid">${poolHtml}</div>
+    ${catalogHtml ? `<details class="rw-catalog"${routineDraftPart !== 'ALL' || !list.length ? ' open' : ''}><summary>부위별 운동 더 보기 <small>눌러서 바로 담기</small></summary>${catalogHtml}</details>` : ''}
     <div class="rw-actions">
       <button type="button" class="rw-skip-btn" data-rw-skip="1">순서 없이 진행</button>
       <button type="button" class="rw-start-btn" data-rw-start="1" ${routineDraftIds.length ? '' : 'disabled'}>
@@ -3242,23 +3299,17 @@ $('nicknameForm').onsubmit = async (e) => {
 /* ---------- 난이도 선택이 다음 운동에 주는 영향 미리보기 팝업 ---------- */
 function explainEffortSingle(effort) {
   const ex = currentExercise();
-  const cfg = settings();
   const goals = [...(target.reps || [])];
+  if (!goals.length || !ex) return '';
   const reps = [...document.querySelectorAll('#sets input.rep-input')].map((el, i) => (el.value === '' ? goals[i] ?? 0 : Number(el.value) || 0));
-  const name = ex?.name || '이 운동';
-  if (!goals.length) return '';
+  const kgs = [...document.querySelectorAll('#sets input.set-kg-input')].map((el) => Number(el.value) || 0);
+  const past = sessionsFor().filter((r) => r.date < today);
+  const rec = { date: today, reps, goal: goals, kg: isWeighted() ? maxKg(kgs, target.kg) : 0, effort };
+  // 실제 다음 목표 계산과 똑같은 함수로 미리 계산해서 보여 준다
+  const next = recommend(settings(), [...past, rec]);
   const fmt = (arr) => arr.join('·') + '회';
-  const missed = goals.some((g, i) => (reps[i] ?? 0) < g);
-  if (missed) return `<b>${escHtml(name)}</b> 목표(${fmt(goals)})를 다 채우지 못해서, 다음에도 <b>같은 목표</b>에 다시 도전해요. 두 번 연속 못 채우면 실제 한 횟수로 낮춰요.`;
-  if (effort === 'hard') return `마지막이 빠듯했으니 다음 <b>${escHtml(name)}</b>도 <b>${fmt(goals)}</b> 그대로 유지해요. 단, 같은 목표를 <b>3번 연속</b> 빠듯하게라도 다 채우면 정체를 막으려고 <b>1회만 살짝</b> 올려요.`;
-  const next = goals.map((g, i) => Math.min(100, Math.max(g, reps[i] ?? g)));
-  const kg = Number(target.kg) || 0;
-  if (ex?.weighted && Math.min(...next) >= Math.max(8, cfg.base) && kg + cfg.stepKg <= 300) {
-    return `여유 있게 다 채웠어요. 다음 <b>${escHtml(name)}</b>는 <b>+${cfg.stepKg}kg 증량</b>하고 횟수는 기본으로 돌아가요.`;
-  }
-  const k = next.indexOf(Math.min(...next));
-  next[k] = Math.min(100, next[k] + 1);
-  return `여유가 있으니 다음 <b>${escHtml(name)}</b>는 <b>${k + 1}세트에 1회 추가</b> → <b>${fmt(next)}</b>로 올려요.`;
+  const kgTxt = isWeighted() ? ` · ${next.kg}kg` : '';
+  return `다음 <b>${escHtml(ex.name)}</b> 목표: <b>${fmt(next.reps)}${kgTxt}</b><br><span class="ep-why">${escHtml(next.reason)}</span>`;
 }
 function explainEffortCircuit(effort) {
   const names = circuitMembers().map((m) => escHtml(m.name)).join('·');
@@ -6669,6 +6720,25 @@ $('routineWelcomeBody')?.addEventListener('click', (e) => {
   const customAddBtn = e.target.closest('[data-rw-custom-add]');
   if (customAddBtn) {
     submitCustomWelcomeExercise();
+    return;
+  }
+
+  const catBtn = e.target.closest('[data-rw-catalog]');
+  if (catBtn) {
+    const st = { manualWeight: true, weighted: catBtn.dataset.w === '1', manualPart: true, part: catBtn.dataset.part };
+    catBtn.disabled = true;
+    addCustomNamesToRoutineDraft(catBtn.dataset.rwCatalog, st, {
+      onDone: () => {
+        rwCustomState.note = `'${catBtn.dataset.rwCatalog}'을(를) 담았어요.`;
+        renderRoutineWelcomeBody();
+      },
+      onError: (msg) => {
+        rwCustomState.note = msg;
+        renderRoutineWelcomeBody();
+      },
+    }).then((ok) => {
+      if (!ok) catBtn.disabled = false;
+    });
     return;
   }
 

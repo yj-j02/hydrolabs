@@ -6586,3 +6586,19 @@ body.has-action-bar .effort-pop { bottom: calc(150px + env(safe-area-inset-botto
 
 .cx-open-row { margin: -4px -4px 10px; }
 .cx-close-btn { margin-left: auto; }
+
+/* 부위별 운동 고르기 */
+.rw-catalog { margin-top: 10px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); }
+.rw-catalog summary { padding: 12px 14px; cursor: pointer; font-size: 14px; font-weight: 800; color: #fff; list-style: none; }
+.rw-catalog summary::-webkit-details-marker { display: none; }
+.rw-catalog summary::after { content: '⌄'; float: right; opacity: 0.7; }
+.rw-catalog[open] summary::after { content: '⌃'; }
+.rw-catalog summary small { margin-left: 6px; font-weight: 650; opacity: 0.65; font-size: 12px; }
+.rw-cat-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 14px 12px; }
+.rw-cat-part { width: 100%; font-size: 11.5px; font-weight: 850; color: rgba(255, 255, 255, 0.6); letter-spacing: 0.02em; }
+.rw-cat-chip { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px dashed rgba(255, 255, 255, 0.35); background: transparent; color: #fff; font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; }
+.rw-cat-chip:hover { background: rgba(255, 255, 255, 0.12); border-style: solid; }
+.rw-cat-chip small { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); }
+.rw-cat-chip:disabled { opacity: 0.4; }
+
+.effort-pop .ep-why { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; color: #3f5675; line-height: 1.5; }
