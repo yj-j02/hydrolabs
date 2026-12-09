@@ -1,5 +1,5 @@
 import * as cloud from './account.js';
-import * as liveBoard from './live-board.js?v=20261209-lv4';
+import * as liveBoard from './live-board.js?v=20261209-lv5';
 
 const PRESET_PARTS = ['등', '가슴', '어깨', '하체', '팔', '코어', '전신'];
 
@@ -671,16 +671,29 @@ function renderCommunity() {
   $('liveActiveBadge').textContent = `${activeCount}명 운동 중`;
   $('editNicknameBtn').textContent = `닉네임 · ${myNickname}`;
 
-  if (!activeCount) {
-    $('liveUsersList').innerHTML = `
-      <div class="empty">아직 운동 타이머를 켠 사람이 없어요. <strong>운동 시작</strong>을 누르면 실시간 목록에 표시돼요!</div>
-    `;
+  const rt = liveBoard.getRtStatus();
+  const rtNote = rt === 'SUBSCRIBED' ? '' : rt === 'connecting' ? '<div class="rt-note">실시간 서버에 연결하는 중…</div>' : `<div class="rt-note is-bad">실시간 서버에 연결되지 않았어요 (${escHtml(rt)}). 다른 사람과 접속·채팅이 안 보일 수 있어요. 새로고침해 보세요.</div>`;
+  $('liveActiveBadge').textContent = `${activeCount}명 운동 중 · ${allConnected.length}명 접속`;
+  if (!allConnected.length) {
+    $('liveUsersList').innerHTML = `${rtNote}<div class="empty">아직 접속한 사람이 없어요.</div>`;
   } else {
-    $('liveUsersList').innerHTML = activeWorkouts
-      .slice(0, 8)
+    // 운동 중인 사람 먼저, 그다음 접속만 한 사람
+    $('liveUsersList').innerHTML = rtNote + allConnected
+      .slice(0, 12)
       .map((u) => {
         const isMe = u.player_id === myPlayerId;
         const sec = computeLiveUserSeconds(u, 'accumulated_today');
+        if (!u.working_out) {
+          return `
+          <div class="live-user-row is-idle${isMe ? ' is-me' : ''}">
+            <div class="live-user-left">
+              <span class="live-user-dot is-idle"></span>
+              <span class="live-user-name">${escHtml(u.nickname)}${isMe ? ' (나)' : ''}</span>
+              <span class="live-user-ex">접속 중</span>
+            </div>
+            <span class="live-user-time is-idle">${sec > 0 ? `오늘 ${formatClock(sec)}` : '대기'}</span>
+          </div>`;
+        }
         return `
           <div class="live-user-row${isMe ? ' is-me' : ''}">
             <div class="live-user-left">

@@ -10,6 +10,8 @@ let sbClient = null;
 let sbInitPromise = null;
 let presenceChannel = null;
 let syncReplyT = null;
+let rtStatus = 'connecting'; // 'connecting' | 'SUBSCRIBED' | 'CHANNEL_ERROR' | 'TIMED_OUT' | 'CLOSED' | 'no_sdk'
+export const getRtStatus = () => rtStatus;
 // 기록 테이블이 있으면 몇 초마다 새 메시지를 한 번 더 읽어 온다 (실시간 수신을 놓쳐도 보이게)
 setInterval(() => {
   if (typeof document !== 'undefined' && !document.hidden && chatPersist === 'ok') loadChatHistory();
@@ -176,7 +178,11 @@ async function getClient() {
 export async function startPresence(myMeta) {
   if (typeof window === 'undefined') return;
   const sb = await getClient();
-  if (!sb) return;
+  if (!sb) {
+    rtStatus = 'no_sdk';
+    notify();
+    return;
+  }
   if (presenceChannel) {
     try {
       await presenceChannel.track(myMeta);
@@ -214,7 +220,10 @@ export async function startPresence(myMeta) {
       onlineUsers = list;
       notify();
     })
-    .subscribe(async (status) => {
+    .subscribe(async (status, err) => {
+      rtStatus = status;
+      if (err) console.warn('[overload-live] realtime:', status, err?.message || err);
+      notify();
       if (status === 'SUBSCRIBED') {
         try {
           await presenceChannel.track(myMeta);
