@@ -6508,3 +6508,8 @@ body.has-action-bar .rest-bar {
 .rs-wave-front path { fill: rgb(130, 175, 240); opacity: 0.38; }
 .rs-wave-back path { fill: rgb(170, 150, 240); opacity: 0.26; }
 .rs-water-wrap.is-over .rs-wave-front path { fill: rgb(90, 200, 150); }
+
+/* 세트 줄마다 완료 버튼 */
+.set-check-btn { flex-shrink: 0; margin-left: 8px; height: 36px; min-width: 40px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface, #fff); color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 850; cursor: pointer; white-space: nowrap; }
+.set-check-btn:hover { border-color: var(--blue); color: var(--blue); }
+.set-check-btn.is-next { border-color: transparent; background: var(--blue); color: #fff; box-shadow: 0 6px 14px rgba(49, 130, 246, 0.25); }
