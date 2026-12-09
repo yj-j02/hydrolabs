@@ -1440,7 +1440,60 @@ function renderTT() {
   const n = ttRows.filter((r) => r.on && r.title.trim() && r.days.length && r.start < r.end).length;
   $('ttCount').textContent = ttRows.length ? `${n}개 추가 가능` : '';
   $('ttApply').disabled = !n;
+  renderTTPreview();
 }
+/* 인식 결과를 시간표 모양으로 다시 그려서 원본 캡처와 나란히 보여준다 */
+let ttImgUrl = '';
+const TT_PAL = ['#ff8a80', '#ffb74d', '#ffd54f', '#aed581', '#4dd0e1', '#64b5f6', '#9575cd', '#f06292', '#a1887f', '#90a4ae'];
+const ttColor = (t) => TT_PAL[[...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % TT_PAL.length];
+function renderTTPreview() {
+  const el = $('ttPreview');
+  const toM = (t) => (/^\d\d:\d\d$/.test(t || '') ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null);
+  const rs = ttRows.map((r, i) => ({ r, i, s: toM(r.start), e: toM(r.end) })).filter((x) => x.r.title.trim() && x.r.days.length && x.s != null && x.e != null && x.e > x.s);
+  if (!rs.length && !ttImgUrl) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const used = new Set(rs.flatMap((x) => x.r.days));
+  const cols = order.filter((d) => d >= 1 && d <= 5 ? true : used.has(d));
+  const h0 = rs.length ? Math.min(9, Math.floor(Math.min(...rs.map((x) => x.s)) / 60)) : 9;
+  const h1 = rs.length ? Math.max(18, Math.ceil(Math.max(...rs.map((x) => x.e)) / 60)) : 18;
+  const PX = 30; // 1시간 높이
+  const hours = [];
+  for (let h = h0; h < h1; h++) hours.push(h);
+  const blocks = rs
+    .flatMap((x) =>
+      x.r.days
+        .filter((d) => cols.includes(d))
+        .map((d) => {
+          const ci = cols.indexOf(d);
+          const top = ((x.s - h0 * 60) / 60) * PX;
+          const ht = ((x.e - x.s) / 60) * PX;
+          return `<button type="button" class="ttp-b${x.r.on ? '' : ' is-off'}${x.r.unsure ? ' is-unsure' : ''}" data-ttp="${x.i}" style="left:calc(${ci} * 100% / ${cols.length} + 1px);width:calc(100% / ${cols.length} - 2px);top:${top}px;height:${ht - 1}px;background:${ttColor(x.r.title)}" title="${esc(x.r.title)} ${x.r.start}~${x.r.end}"><b>${esc(x.r.title)}</b>${ht > 34 ? `<small>${x.r.start}</small>` : ''}${ht > 52 && x.r.place ? `<small>${esc(x.r.place)}</small>` : ''}</button>`;
+        }),
+    )
+    .join('');
+  const grid = `<div class="ttp-grid">
+    <div class="ttp-head" style="grid-template-columns:22px repeat(${cols.length}, 1fr)"><span></span>${cols.map((d) => `<span>${WD[d]}</span>`).join('')}</div>
+    <div class="ttp-body" style="height:${hours.length * PX}px">
+      <div class="ttp-axis">${hours.map((h) => `<span style="height:${PX}px">${h > 12 ? h - 12 : h}</span>`).join('')}</div>
+      <div class="ttp-cols" style="background-size:100% ${PX}px, calc(100% / ${cols.length}) 100%">${blocks}</div>
+    </div></div>`;
+  el.innerHTML = `<div class="ttp-pane"><h4>인식한 시간표 <small>칸을 누르면 아래 줄로 이동</small></h4>${grid}</div>${ttImgUrl ? `<div class="ttp-pane"><h4>올린 캡처</h4><img class="ttp-img" src="${ttImgUrl}" alt="올린 시간표 캡처"></div>` : ''}`;
+}
+$('ttPreview').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ttp]');
+  if (!b) return;
+  const row = $('ttRows').querySelector(`.tt-row[data-i="${b.dataset.ttp}"]`);
+  if (!row) return;
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.remove('is-flash');
+  void row.offsetWidth;
+  row.classList.add('is-flash');
+  row.querySelector('.tt-title')?.focus({ preventScroll: true });
+});
 function applyTerm(x) {
   $('ttTerm').value = x.name;
   const t = new Date(now());
@@ -1464,6 +1517,8 @@ function renderTerms() {
 }
 function openTimetable() {
   ttRows = [];
+  if (ttImgUrl) URL.revokeObjectURL(ttImgUrl);
+  ttImgUrl = '';
   const t = new Date(now());
   const monday = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7));
   $('ttFrom').value = dayKey(monday.getTime());
@@ -1481,12 +1536,15 @@ function openTimetable() {
 }
 async function ttHandleFile(file) {
   if (!file || !file.type.startsWith('image/')) return toast('이미지 파일을 올려 주세요');
+  if (ttImgUrl) URL.revokeObjectURL(ttImgUrl);
+  ttImgUrl = URL.createObjectURL(file);
+  renderTTPreview();
   const st = $('ttStatus');
   st.hidden = false;
   st.classList.remove('is-err');
   st.textContent = '불러오는 중…';
   try {
-    const { recognizeTimetable } = await import('./timetable.js?v=20261209-g3');
+    const { recognizeTimetable } = await import('./timetable.js?v=20261209-g4');
     const { rows, warnings } = await recognizeTimetable(file, (m) => (st.textContent = m));
     const existing = ttRows.filter((r) => r.title.trim());
     ttRows = [...existing, ...rows.map((r) => ({ on: true, title: r.title, place: r.place, days: r.days, start: r.start, end: r.end, cat: /근로|알바/.test(r.title) ? 'work' : 'school', unsure: r.unsure }))];
