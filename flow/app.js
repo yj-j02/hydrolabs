@@ -79,6 +79,12 @@ let filter = load('filter', 'all');
 let warpH = 0;
 let showDone = false;
 let showAllVessels = false;
+let weekSel = null;
+let tab = load('tab', 'dash');
+let calCursor = null; // 보고 있는 달(그 달 1일 ms)
+let calSel = null; // 선택한 날(자정 ms)
+let statPeriod = load('statPeriod', '30');
+let statStatus = 'all';
 let editingId = null;
 let editKind = 'deadline';
 let pasteRows = [];
@@ -219,14 +225,29 @@ function render() {
   if (items === null) {
     $('welcome').hidden = false;
     $('dash').hidden = true;
+    $('calView').hidden = true;
+    $('statsView').hidden = true;
+    $('tabs').hidden = true;
     $('filters').hidden = true;
     return;
   }
   $('welcome').hidden = true;
-  $('dash').hidden = false;
   $('filters').hidden = false;
+  $('tabs').hidden = false;
+  $('dash').hidden = tab !== 'dash';
+  $('calView').hidden = tab !== 'cal';
+  $('statsView').hidden = tab !== 'stats';
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('is-on', b.dataset.tab === tab));
   $('sampleBanner').hidden = !items.some((it) => it.sample);
   renderFilters();
+  if (tab === 'cal') {
+    renderCalendar();
+    return renderTop();
+  }
+  if (tab === 'stats') {
+    renderStats();
+    return renderTop();
+  }
   renderHero();
   renderVessels();
   renderWeek();
@@ -378,6 +399,48 @@ function dayLoad(dayStart) {
   return { fixed: Math.min(fixed, 900), work, dues, trip, exam, occ };
 }
 
+const CAT_COLOR = { school: '#1c457a', job: '#5b5bd6', work: '#51707f', personal: '#9a5cc6', project: '#d9822b', routine: '#2f9e6b' };
+function weekDetail(d) {
+  const dayStart = d.t;
+  const dayEnd = addDays(dayStart, 1);
+  const parts = [];
+  for (const o of d.occ) {
+    const trip = isTrip(o);
+    const min = trip ? 480 : Math.round((Math.min(o.end, dayEnd) - Math.max(o.start, dayStart)) / 60000);
+    parts.push({ work: false, title: o.title, cat: o.cat, min, id: o.item?.id, sub: trip ? '여행·하루 8시간으로 계산' : `${fmtHM(Math.max(o.start, dayStart))}–${fmtHM(Math.min(o.end, dayEnd))}${o.gcal ? ' · 캘린더' : ''}` });
+  }
+  for (const it of d.dues) {
+    const min = Number(it.est) || 60;
+    parts.push({ work: true, title: it.title, cat: it.cat, min, id: it.id, sub: `${fmtHM(parseLocal(it.due))} 마감${it.est ? '' : ' · 예상 시간 없음→1시간'}` });
+  }
+  parts.sort((a, b) => b.min - a.min);
+  const sum = parts.reduce((a, p) => a + p.min, 0);
+  const scale = Math.max(sum, CAPACITY_MIN);
+  const over = sum - CAPACITY_MIN;
+  const bar = parts.map((p) => `<i class="${p.work ? 'is-work' : ''}" style="width:${(p.min / scale) * 100}%;background:${p.work ? '' : CAT_COLOR[p.cat] || '#1c457a'}" title="${esc(p.title)} ${fmtMin(p.min)}"></i>`).join('');
+  const rows = parts
+    .map(
+      (p) => `<div class="wd-row${p.id ? '' : ' is-static'}" ${p.id ? `data-edit="${p.id}"` : ''}>
+        <i class="sw${p.work ? ' is-work' : ''}" style="${p.work ? '' : `background:${CAT_COLOR[p.cat] || '#1c457a'}`}"></i>
+        <div><b>${catIcon(p.cat, 13)} ${esc(p.title)}</b><small>${p.work ? '마감 작업' : '고정 일정'} · ${p.sub}</small></div>
+        <em>${fmtMin(p.min)}<span>${Math.round((p.min / CAPACITY_MIN) * 100)}%</span></em>
+      </div>`,
+    )
+    .join('');
+  const top = parts[0];
+  const note = !parts.length
+    ? '이 날은 비어 있어요.'
+    : over > 0
+      ? `하루 10시간보다 <b>${fmtMin(over)}</b> 넘쳐요. 가장 큰 건 <b>${esc(top.title)}</b>(${fmtMin(top.min)})예요. 마감을 다른 날로 당기거나 예상 시간을 줄여 보세요.`
+      : `<b>${fmtMin(CAPACITY_MIN - sum)}</b> 여유가 있어요.`;
+  return `<div class="wd ${over > 0 ? 'is-over' : ''}">
+    <div class="wd-head"><h4>${fmtMD(d.t)}</h4><span>합계 <b>${fmtMin(sum)}</b> / 10시간</span><button type="button" class="ghost" data-wk-close="1">닫기</button></div>
+    <div class="wd-bar"><div class="wd-track">${bar}</div><u style="left:${(CAPACITY_MIN / scale) * 100}%"></u></div>
+    <p class="wd-note">${note}</p>
+    <div class="wd-list">${rows}</div>
+  </div>`;
+}
+
 function renderWeek() {
   const t0 = startOfDay(now());
   const days = Array.from({ length: 7 }, (_, i) => ({ t: addDays(t0, i), ...dayLoad(addDays(t0, i)) }));
@@ -403,7 +466,7 @@ function renderWeek() {
         .map((x) => `<i style="background:${STAGES[stageOf(leftMs(x) / HOUR)].c1}" title="${esc(x.title)}"></i>`)
         .join('');
       const wave = (yy) => `M-40 ${yy} q10 -3.5 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V${H} H-40Z`;
-      return `<div class="wcol${i === 0 ? ' is-today' : ''}${over ? ' is-over' : ''}" title="고정 일정 ${fmtMin(Math.round(d.fixed))} · 마감 작업 ${fmtMin(d.work)}">
+      return `<div class="wcol${i === 0 ? ' is-today' : ''}${over ? ' is-over' : ''}${weekSel === i ? ' is-sel' : ''}" data-wk="${i}" role="button" tabindex="0" aria-pressed="${weekSel === i}" title="눌러서 무엇이 쌓였는지 보기">
         <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
           <defs><clipPath id="${id}"><rect x="10" y="14" width="${W - 20}" height="${H - 22}" rx="16"/></clipPath></defs>
           <rect x="10" y="14" width="${W - 20}" height="${H - 22}" rx="16" fill="#eef2f8"/>
@@ -423,6 +486,7 @@ function renderWeek() {
     .join('');
   $('week').innerHTML = `<div class="wcols">${cols}</div>
     <div class="wlegend"><span><i style="background:#1c457a"></i>고정 일정(수업·근로·약속)</span><span><i style="background:#86bcff"></i>마감 작업(예상 소요)</span><span><i class="dash"></i>하루 10시간</span></div>
+    ${weekSel != null && days[weekSel] ? weekDetail(days[weekSel]) : '<p class="wk-hint">물통을 누르면 그날 무엇이 쌓였는지 볼 수 있어요.</p>'}
     ${warn.length ? `<ul class="warns">${warn.map((w) => `<li>⚠ ${esc(w)}</li>`).join('')}</ul>` : '<p class="ok-line">이번 주엔 넘치는 날이 없어요.</p>'}`;
 }
 
@@ -510,7 +574,9 @@ function renderToday() {
     .filter((it) => parseLocal(it.due) >= d0 && parseLocal(it.due) < d1);
   const firstH = Math.min(8, ...occ.map((o) => new Date(Math.max(o.start, d0)).getHours()), ...dues.map((x) => new Date(parseLocal(x.due)).getHours()));
   const nowH = new Date(t).getHours();
-  const startH = Math.max(firstH, Math.min(nowH - 1, 21)); // 지나간 시간은 접고 지금 1시간 전부터
+  // 지나간 시간은 접고 지금 1시간 전부터. 단 '지금'이 항상 범위 안에 들어오도록 nowH를 넘지 않게 한다
+  const startH = Math.max(0, Math.min(Math.max(firstH, Math.min(nowH - 1, 21)), nowH));
+  const baseT = d0 + startH * HOUR;
   const PX = 34;
   const Y = (ms) => ((ms - (d0 + startH * HOUR)) / HOUR) * PX;
   const totalH = (24 - startH) * PX;
@@ -533,8 +599,8 @@ function renderToday() {
     const mins = Math.round((b - a) / 60000);
     const pick = cands.find((it) => !used.has(it.id) && (Number(it.est) || 60) <= mins) || null;
     if (pick) used.add(pick.id);
-    const top = Y(a);
-    const hgt = Math.max(30, Y(b) - top - 4);
+    const top = Math.max(0, Y(Math.max(a, baseT)));
+    const hgt = Math.max(30, Math.min(Y(b), totalH) - top - 4);
     html += `<div class="tl-gap${hgt < 44 ? ' is-short' : ''}" style="top:${top + 2}px;height:${hgt}px">
       <span>빈 시간 ${fmtMin(mins)}</span>${pick ? `<b data-edit="${pick.id}">→ ${esc(pick.title)} <em>${fmtMin(Number(pick.est) || 60)}</em></b>` : ''}</div>`;
   });
@@ -543,22 +609,302 @@ function renderToday() {
     const top = Y(a);
     const hgt = Math.max(22, Y(o.end) - top - 3);
     const past = o.end < t;
-    html += `<div class="tl-ev cat-${o.cat}${past ? ' is-past' : ''}${o.gcal ? ' is-gcal' : ''}" style="top:${top + 1}px;height:${hgt}px" ${o.item ? `data-edit="${o.item.id}"` : ''}>
-      <b>${catIcon(o.cat, 12)} ${esc(o.title)}</b><small>${fmtHM(o.start)}–${fmtHM(o.end)}${o.gcal ? ' · 캘린더' : ''}</small></div>`;
+    const live = o.start <= t && t < o.end;
+    html += `<div class="tl-ev cat-${o.cat}${past ? ' is-past' : ''}${live ? ' is-live' : ''}${o.gcal ? ' is-gcal' : ''}" style="top:${Math.max(0, top) + 1}px;height:${hgt}px" ${o.item ? `data-edit="${o.item.id}"` : ''}>
+      <b>${live ? '<i class="live-dot"></i>' : ''}${catIcon(o.cat, 12)} ${esc(o.title)}</b><small>${fmtHM(o.start)}–${fmtHM(o.end)}${live ? ` · ${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음` : ''}${o.gcal ? ' · 캘린더' : ''}</small></div>`;
   });
   dues.forEach((it) => {
     const st = stageOf(leftMs(it) / HOUR);
     html += `<div class="tl-due is-${st}" style="top:${Math.max(0, Y(parseLocal(it.due))) - 9}px" data-edit="${it.id}"><i></i>${esc(it.title)} <em>${fmtHM(parseLocal(it.due))} 마감</em></div>`;
   });
   html += `<div class="tl-now" style="top:${Y(t)}px"><span>${fmtHM(t)}</span></div></div>`;
+  const liveNow = occAll.filter((o) => o.start <= t && t < o.end);
+  const liveLine = liveNow.length
+    ? `<div class="live-line"><i class="live-dot"></i><div><b>지금 진행 중</b><span>${liveNow.map((o) => `${esc(o.title)} · ${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음`).join(' / ')}</span></div></div>`
+    : '';
   const tripLine = trips.length ? `<p class="trip-line">✈ ${esc(trips[0].title)} 중이에요</p>` : '';
   const pastLine = hiddenPast.length ? `<p class="past-line">지나간 일정 ${hiddenPast.length}개 · ${hiddenPast.map((o) => esc(o.title)).slice(0, 3).join(', ')}</p>` : '';
-  $('today').innerHTML = tripLine + pastLine + html;
+  $('today').innerHTML = liveLine + tripLine + pastLine + html;
   $('todayStats').innerHTML = `<span><b>${dues.length}</b>마감</span><span><b>${occAll.length}</b>일정</span>`;
   const nowEl = $('today').querySelector('.tl-now');
   if (nowEl && !renderToday.scrolled) {
     renderToday.scrolled = true;
   }
+}
+
+
+/* ---------------- 탭 ---------------- */
+function setTab(k) {
+  tab = k;
+  save('tab', k);
+  window.scrollTo({ top: 0 });
+  render();
+}
+
+/* ---------------- 캘린더 탭 ---------------- */
+const STATUS_LABEL = { done: '완료', skip: '안 함', wait: '결과 대기', open: '진행' };
+function renderCalendar() {
+  const t = now();
+  if (calCursor == null) {
+    const d = new Date(t);
+    calCursor = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  }
+  if (calSel == null) calSel = startOfDay(t);
+  const first = new Date(calCursor);
+  const gridStart = addDays(calCursor, -first.getDay());
+  const rows = Math.ceil((first.getDay() + new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()) / 7);
+  const gridEnd = addDays(gridStart, rows * 7);
+  const occ = occurrences(gridStart, gridEnd).filter(passFilter);
+  const dls = deadlines().filter(passFilter).filter((it) => {
+    const due = parseLocal(it.due);
+    return due != null && due >= gridStart && due < gridEnd;
+  });
+  const byDay = {};
+  const push = (k, v) => (byDay[k] = byDay[k] || []).push(v);
+  for (const o of occ) {
+    // 여러 날에 걸친 일정은 걸친 날마다 표시
+    for (let d = startOfDay(o.start); d < o.end && d < gridEnd; d = addDays(d, 1)) push(dayKey(d), { type: 'ev', o, at: Math.max(o.start, d) });
+  }
+  for (const it of dls) push(dayKey(parseLocal(it.due)), { type: 'dl', it, at: parseLocal(it.due) });
+  Object.values(byDay).forEach((arr) => arr.sort((a, b) => a.at - b.at));
+
+  const chipHtml = (x) => {
+    if (x.type === 'ev') return `<span class="cc cat-${x.o.cat}${isTrip(x.o) ? ' is-trip' : ''}">${isTrip(x.o) ? '✈ ' : ''}${esc(x.o.title)}</span>`;
+    const st = x.it.status || 'open';
+    const stage = st === 'open' ? stageOf(leftMs(x.it) / HOUR) : null;
+    const bg = stage ? STAGES[stage].c1 : '#a7b2c1';
+    return `<span class="cc cd${st !== 'open' ? ' is-finished' : ''}"><i style="background:${bg}"></i>${esc(x.it.title)}</span>`;
+  };
+  const today = dayKey(t);
+  let cells = '';
+  for (let i = 0; i < rows * 7; i++) {
+    const d = addDays(gridStart, i);
+    const k = dayKey(d);
+    const dd = new Date(d);
+    const list = byDay[k] || [];
+    const out = dd.getMonth() !== first.getMonth();
+    const dlCount = list.filter((x) => x.type === 'dl' && (x.it.status || 'open') === 'open').length;
+    cells += `<button type="button" class="cday${out ? ' is-out' : ''}${k === today ? ' is-today' : ''}${startOfDay(d) === calSel ? ' is-sel' : ''}${dd.getDay() === 0 ? ' is-sun' : ''}${dd.getDay() === 6 ? ' is-sat' : ''}" data-cal-day="${startOfDay(d)}">
+      <b>${dd.getDate()}${dlCount ? `<em>${dlCount}</em>` : ''}</b>
+      <span class="cchips">${list.slice(0, 3).map(chipHtml).join('')}</span>
+      ${list.length > 3 ? `<small>+${list.length - 3}</small>` : ''}
+      <span class="cdots">${list.slice(0, 6).map((x) => `<i style="background:${x.type === 'ev' ? CAT_COLOR[x.o.cat] || '#1c457a' : (x.it.status || 'open') === 'open' ? STAGES[stageOf(leftMs(x.it) / HOUR)].c1 : '#a7b2c1'}"></i>`).join('')}</span>
+    </button>`;
+  }
+  // 선택한 날 상세
+  const selKey = dayKey(calSel);
+  const sel = byDay[selKey] || [];
+  const selRows = sel
+    .map((x) => {
+      if (x.type === 'ev') {
+        const live = x.o.start <= t && t < x.o.end;
+        return `<div class="cd-row cat-${x.o.cat}${live ? ' is-live' : ''}" ${x.o.item ? `data-edit="${x.o.item.id}"` : ''}><i class="bar"></i><div><b>${live ? '<i class="live-dot"></i>' : ''}${catIcon(x.o.cat, 13)} ${esc(x.o.title)}</b><small>${isTrip(x.o) ? '종일/여러 날' : `${fmtHM(x.o.start)}–${fmtHM(x.o.end)}`}${x.o.gcal ? ' · 구글 캘린더' : ''}${x.o.repeat ? ' · 반복' : ''}</small></div></div>`;
+      }
+      const it = x.it;
+      const st = it.status || 'open';
+      const stage = st === 'open' ? stageOf(leftMs(it) / HOUR) : null;
+      return `<div class="cd-row is-dl${st !== 'open' ? ' is-finished' : ''}" data-edit="${it.id}"><i class="bar" style="background:${stage ? STAGES[stage].c1 : '#a7b2c1'}"></i><div><b>${catIcon(it.cat, 13)} ${esc(it.title)}</b><small>${fmtHM(x.at)} 마감 · ${st === 'open' ? fmtLeft(leftMs(it)) : STATUS_LABEL[st]}${it.company ? ` · ${esc(it.company)}` : ''}</small></div>${st === 'open' ? `<button type="button" class="ghost" data-done="${it.id}">완료</button>` : `<button type="button" class="ghost" data-reopen="${it.id}">되돌리기</button>`}</div>`;
+    })
+    .join('');
+  const sd = new Date(calSel);
+  const dlN = sel.filter((x) => x.type === 'dl').length;
+  $('calView').innerHTML = `<div class="cal-layout">
+    <section class="card cal-card">
+      <div class="cal-head">
+        <div><p class="kicker">CALENDAR</p><h2>${first.getFullYear()}년 ${first.getMonth() + 1}월</h2></div>
+        <div class="cal-nav">
+          <button type="button" class="ghost" data-cal-nav="-1" aria-label="이전 달">‹</button>
+          <button type="button" class="ghost" data-cal-nav="0">오늘</button>
+          <button type="button" class="ghost" data-cal-nav="1" aria-label="다음 달">›</button>
+        </div>
+      </div>
+      <div class="cal-wd">${WD.map((w, i) => `<span class="${i === 0 ? 'is-sun' : i === 6 ? 'is-sat' : ''}">${w}</span>`).join('')}</div>
+      <div class="cal-grid" style="--rows:${rows}">${cells}</div>
+      <div class="cal-legend"><span><i style="background:#1c457a"></i>수업·일정</span><span><i style="background:#5b5bd6"></i>취활</span><span><i class="ring"></i>마감(색=급한 정도)</span><span><i style="background:#a7b2c1"></i>끝낸 마감</span></div>
+    </section>
+    <section class="card cal-detail">
+      <div class="card-head"><div><p class="kicker">${sd.getFullYear()}.${pad2(sd.getMonth() + 1)}.${pad2(sd.getDate())}</p><h2>${sd.getMonth() + 1}월 ${sd.getDate()}일 ${WD[sd.getDay()]}요일 <small>${sel.length ? `일정 ${sel.length - dlN}개 · 마감 ${dlN}개` : '비어 있는 날이에요'}</small></h2></div></div>
+      <div class="cd-list">${selRows || '<p class="empty">이 날은 아무것도 없어요.</p>'}</div>
+      <div class="cd-add"><button type="button" class="btn" data-cal-add="deadline">＋ 마감 추가</button><button type="button" class="btn" data-cal-add="event">＋ 일정 추가</button></div>
+    </section>
+  </div>`;
+}
+
+/* ---------------- 기록 탭 (완료 · 못한 것 · 비율) ---------------- */
+function statBuckets() {
+  const t = now();
+  const days = statPeriod === 'all' ? Infinity : Number(statPeriod);
+  const from = days === Infinity ? -Infinity : t - days * DAY;
+  const all = deadlines().filter(passFilter);
+  const rows = [];
+  let running = 0;
+  for (const it of all) {
+    const due = parseLocal(it.due);
+    if (due == null) continue;
+    const st = it.status || 'open';
+    let k;
+    if (st === 'done') k = 'done';
+    else if (st === 'skip') k = 'skip';
+    else if (st === 'wait') k = 'wait';
+    else if (due < t) k = 'missed';
+    else {
+      running++;
+      continue;
+    }
+    const rel = st === 'open' ? due : it.doneAt || due;
+    if (rel < from || rel > t + DAY) continue;
+    rows.push({ it, k, due, rel, late: k === 'done' && it.doneAt && it.doneAt > due });
+  }
+  return { rows, running };
+}
+const ST_META = {
+  done: { label: '완료', color: '#00c471' },
+  missed: { label: '놓침', color: '#e5484d' },
+  skip: { label: '안 함', color: '#a7b2c1' },
+  wait: { label: '결과 대기', color: '#f5a623' },
+};
+function donutSvg(counts, total, centerBig, centerSmall) {
+  const R = 54;
+  const C = 2 * Math.PI * R;
+  let off = 0;
+  const segs = ['done', 'wait', 'skip', 'missed']
+    .filter((k) => counts[k] > 0)
+    .map((k) => {
+      const len = (counts[k] / total) * C;
+      const el = `<circle class="dseg" cx="70" cy="70" r="${R}" fill="none" stroke="${ST_META[k].color}" stroke-width="18" stroke-dasharray="${Math.max(0, len - 2)} ${C - Math.max(0, len - 2)}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`;
+      off += len;
+      return el;
+    })
+    .join('');
+  return `<svg class="donut" viewBox="0 0 140 140" role="img" aria-label="${centerSmall} ${centerBig}">
+    <circle cx="70" cy="70" r="${R}" fill="none" stroke="#eef2f8" stroke-width="18"/>${segs}
+    <text x="70" y="68" text-anchor="middle" font-size="28" font-weight="900" fill="#0b1f3a">${centerBig}</text>
+    <text x="70" y="88" text-anchor="middle" font-size="11" font-weight="800" fill="#8b95a1">${centerSmall}</text>
+  </svg>`;
+}
+function renderStats() {
+  const t = now();
+  const { rows, running } = statBuckets();
+  const counts = { done: 0, missed: 0, skip: 0, wait: 0 };
+  rows.forEach((r) => counts[r.k]++);
+  const total = rows.length;
+  const onTime = rows.filter((r) => r.k === 'done' && !r.late).length;
+  const rate = total ? Math.round((counts.done / total) * 100) : 0;
+  const onRate = counts.done ? Math.round((onTime / counts.done) * 100) : 0;
+
+  // 카테고리별
+  const cats = ['school', 'job', 'work', 'personal', 'project'];
+  const catRows = cats
+    .map((c) => {
+      const rs = rows.filter((r) => r.it.cat === c);
+      if (!rs.length) return '';
+      const n = (k) => rs.filter((r) => r.k === k).length;
+      const seg = (k) => (n(k) ? `<i style="width:${(n(k) / rs.length) * 100}%;background:${ST_META[k].color}" title="${ST_META[k].label} ${n(k)}"></i>` : '');
+      return `<div class="cat-row"><span>${catIcon(c)} ${CATS[c].label}</span><div class="cat-bar">${seg('done')}${seg('wait')}${seg('skip')}${seg('missed')}</div><em>${Math.round((n('done') / rs.length) * 100)}%<small>${n('done')}/${rs.length}</small></em></div>`;
+    })
+    .join('');
+
+  // 주간 추이 (최근 8주, 마감일 기준)
+  const monday = (() => {
+    const d = new Date(startOfDay(t));
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d.getTime();
+  })();
+  const weeks = Array.from({ length: 8 }, (_, i) => monday - (7 - i) * 7 * DAY);
+  const allRows = (() => {
+    const keep = statPeriod;
+    statPeriod = 'all';
+    const r = statBuckets().rows;
+    statPeriod = keep;
+    return r;
+  })();
+  const wk = weeks.map((w0) => {
+    const rs = allRows.filter((r) => r.due >= w0 && r.due < w0 + 7 * DAY);
+    return { w0, d: rs.filter((r) => r.k === 'done').length, m: rs.filter((r) => r.k === 'missed').length, o: rs.filter((r) => r.k === 'skip' || r.k === 'wait').length };
+  });
+  const maxW = Math.max(3, ...wk.map((w) => w.d + w.m + w.o));
+  const wkBars = wk
+    .map((w, i) => {
+      const H = 110;
+      const hh = (n) => (n / maxW) * H;
+      const x = i * 44 + 8;
+      let y = 124;
+      const seg = (n, color) => {
+        if (!n) return '';
+        y -= hh(n);
+        return `<rect x="${x}" y="${y}" width="28" height="${hh(n)}" rx="4" fill="${color}"/>`;
+      };
+      const d0 = new Date(w.w0);
+      return `${seg(w.d, ST_META.done.color)}${seg(w.o, ST_META.skip.color)}${seg(w.m, ST_META.missed.color)}
+        <text x="${x + 14}" y="140" text-anchor="middle" font-size="10" font-weight="700" fill="#8b95a1">${d0.getMonth() + 1}/${d0.getDate()}</text>
+        ${w.d + w.m + w.o ? `<text x="${x + 14}" y="${y - 4}" text-anchor="middle" font-size="10" font-weight="800" fill="#3f5675">${w.d + w.m + w.o}</text>` : ''}`;
+    })
+    .join('');
+
+  // 루틴 최근 14일
+  const routines = items.filter((it) => it.kind === 'routine');
+  const rtRows = routines
+    .map((it) => {
+      const set = new Set(it.doneDates || []);
+      const cells = Array.from({ length: 14 }, (_, i) => {
+        const k = dayKey(addDays(t, i - 13));
+        return `<i class="${set.has(k) ? 'on' : ''}" title="${k}"></i>`;
+      }).join('');
+      const n = Array.from({ length: 14 }, (_, i) => set.has(dayKey(addDays(t, i - 13)))).filter(Boolean).length;
+      return `<div class="rt-stat"><span>${esc(it.title)}</span><div class="rt-cells">${cells}</div><em>${Math.round((n / 14) * 100)}%</em></div>`;
+    })
+    .join('');
+
+  // 목록
+  const shown = rows.filter((r) => statStatus === 'all' || r.k === statStatus).sort((a, b) => b.rel - a.rel).slice(0, 60);
+  const chip = (k, label, n) => `<button type="button" class="schip${statStatus === k ? ' is-on' : ''}" data-stat-status="${k}">${k !== 'all' ? `<i style="background:${ST_META[k].color}"></i>` : ''}${label}<em>${n}</em></button>`;
+  const list = shown
+    .map((r) => {
+      const it = r.it;
+      const badge = r.k === 'done' ? (r.late ? '<span class="bd late">지각 완료</span>' : '<span class="bd ok">기한 내</span>') : r.k === 'missed' ? `<span class="bd miss">${fmtLeft(t - r.due).replace(' 지남', '')} 지남</span>` : `<span class="bd">${ST_META[r.k].label}</span>`;
+      const act =
+        r.k === 'missed'
+          ? `<button type="button" class="ghost" data-done="${it.id}">지금 완료</button><button type="button" class="ghost" data-skip="${it.id}">안 함</button>`
+          : `<button type="button" class="ghost" data-reopen="${it.id}">되돌리기</button>`;
+      return `<div class="st-row"><i class="dot" style="background:${ST_META[r.k].color}"></i><div class="st-main" data-edit="${it.id}"><b>${catIcon(it.cat, 13)} ${esc(it.title)}</b><small>마감 ${fmtMD(r.due)} ${fmtHM(r.due)}${r.k === 'done' && it.doneAt ? ` · 완료 ${fmtMD(it.doneAt)} ${fmtHM(it.doneAt)}` : ''}${it.company ? ` · ${esc(it.company)}` : ''}</small></div>${badge}<div class="st-act">${act}</div></div>`;
+    })
+    .join('');
+
+  const periodBtn = (k, label) => `<button type="button" class="schip${statPeriod === k ? ' is-on' : ''}" data-stat-period="${k}">${label}</button>`;
+  $('statsView').innerHTML = `<div class="stats-top">
+      <div><p class="kicker">RECORD</p><h2>끝낸 것 · 놓친 것</h2></div>
+      <div class="stat-periods">${periodBtn('7', '7일')}${periodBtn('30', '30일')}${periodBtn('90', '90일')}${periodBtn('all', '전체')}</div>
+    </div>
+    ${
+      total
+        ? `<div class="stats-grid">
+      <section class="card stat-hero">
+        ${donutSvg(counts, total, `${rate}%`, '완료율')}
+        <div class="stat-legend">
+          ${['done', 'missed', 'skip', 'wait'].map((k) => `<div><i style="background:${ST_META[k].color}"></i><span>${ST_META[k].label}</span><b>${counts[k]}</b></div>`).join('')}
+          <p>마감이 지난 ${total}개 중 ${counts.done}개를 끝냈어요${running ? ` · 아직 진행 중 ${running}개` : ''}</p>
+        </div>
+      </section>
+      <section class="card stat-ontime">
+        <p class="kicker">ON TIME</p><h3>기한 안에 끝낸 비율</h3>
+        <div class="ot-big">${counts.done ? `${onRate}<small>%</small>` : '–'}</div>
+        <div class="ot-bar"><i style="width:${onRate}%"></i></div>
+        <p class="ot-sub">완료 ${counts.done}개 중 기한 내 <b>${onTime}</b>개 · 지각 <b>${counts.done - onTime}</b>개</p>
+      </section>
+      <section class="card stat-cat"><p class="kicker">BY CATEGORY</p><h3>카테고리별 완료율</h3>${catRows || '<p class="empty">데이터가 없어요.</p>'}</section>
+      <section class="card stat-weeks"><p class="kicker">WEEKLY</p><h3>주별 마감 결과 <small>최근 8주 · 마감일 기준</small></h3>
+        <svg viewBox="0 0 360 148" class="wk-svg" role="img" aria-label="주별 마감 결과">${wkBars}</svg>
+        <div class="stat-mini-legend"><span><i style="background:${ST_META.done.color}"></i>완료</span><span><i style="background:${ST_META.skip.color}"></i>안 함·대기</span><span><i style="background:${ST_META.missed.color}"></i>놓침</span></div>
+      </section>
+      ${rtRows ? `<section class="card stat-rt"><p class="kicker">ROUTINE</p><h3>루틴 최근 14일</h3>${rtRows}</section>` : ''}
+    </div>`
+        : `<section class="card"><p class="empty">이 기간에는 마감이 지난(또는 끝낸) 항목이 없어요.${running ? ` 진행 중인 마감은 ${running}개예요.` : ''}</p></section>`
+    }
+    <section class="card stat-list">
+      <div class="card-head"><div><p class="kicker">LOG</p><h2>작업 기록 <small>눌러서 수정 · 놓친 건 바로 완료 처리할 수 있어요</small></h2></div></div>
+      <div class="stat-chips">${chip('all', '전체', total)}${chip('done', '완료', counts.done)}${chip('missed', '놓침', counts.missed)}${chip('skip', '안 함', counts.skip)}${chip('wait', '결과 대기', counts.wait)}</div>
+      <div class="st-list">${list || '<p class="empty">해당하는 기록이 없어요.</p>'}</div>
+    </section>`;
 }
 
 /* 루틴 */
@@ -781,7 +1127,7 @@ function syncCatFields() {
   const cat = $('catSelect').value;
   document.querySelectorAll('#itemForm [data-show-cat]').forEach((el) => (el.hidden = !(el.dataset.showCat === cat && (editKind === 'deadline' || editKind === 'event'))));
 }
-function openItem(it, presetKind) {
+function openItem(it, presetKind, presetDay) {
   const f = $('itemForm');
   f.reset();
   editingId = it?.id || null;
@@ -812,6 +1158,12 @@ function openItem(it, presetKind) {
     f.start.value = toLocalIso(s);
     f.end.value = toLocalIso(new Date(s.getTime() + HOUR));
     if (filter !== 'all' && [...$('catSelect').options].some((o) => o.value === filter)) f.cat.value = filter;
+    if (presetDay) {
+      const k = dayKey(presetDay);
+      f.due.value = `${k}T23:59`;
+      f.start.value = `${k}T09:00`;
+      f.end.value = `${k}T10:00`;
+    }
   }
   syncCatFields();
   $('itemDialog').showModal();
@@ -935,6 +1287,46 @@ document.addEventListener('click', (e) => {
     close.closest('dialog')?.close();
     return;
   }
+  const tb = t.closest('[data-tab]');
+  if (tb) return setTab(tb.dataset.tab);
+  const cn = t.closest('[data-cal-nav]');
+  if (cn) {
+    const v = Number(cn.dataset.calNav);
+    const base = new Date(v === 0 ? now() : calCursor);
+    calCursor = new Date(base.getFullYear(), base.getMonth() + v, 1).getTime();
+    if (v === 0) calSel = startOfDay(now());
+    return renderCalendar();
+  }
+  const cdy = t.closest('[data-cal-day]');
+  if (cdy) {
+    calSel = Number(cdy.dataset.calDay);
+    const sd = new Date(calSel);
+    if (sd.getMonth() !== new Date(calCursor).getMonth()) calCursor = new Date(sd.getFullYear(), sd.getMonth(), 1).getTime();
+    return renderCalendar();
+  }
+  const cadd = t.closest('[data-cal-add]');
+  if (cadd) return openItem(null, cadd.dataset.calAdd, calSel);
+  const ssn = t.closest('[data-stat-status]');
+  if (ssn) {
+    statStatus = ssn.dataset.statStatus;
+    return renderStats();
+  }
+  const spd = t.closest('[data-stat-period]');
+  if (spd) {
+    statPeriod = spd.dataset.statPeriod;
+    save('statPeriod', statPeriod);
+    return renderStats();
+  }
+  if (t.closest('[data-wk-close]')) {
+    weekSel = null;
+    return renderWeek();
+  }
+  const wk = t.closest('[data-wk]');
+  if (wk) {
+    const i = Number(wk.dataset.wk);
+    weekSel = weekSel === i ? null : i;
+    return renderWeek();
+  }
   const done = t.closest('[data-done]');
   if (done) {
     e.stopPropagation();
@@ -976,7 +1368,7 @@ document.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.matches?.('.vcard[data-edit]')) e.target.click();
+  if (e.key === 'Enter' && e.target.matches?.('.vcard[data-edit], .wcol[data-wk]')) e.target.click();
 });
 
 function setStatus(id, status) {
