@@ -9,6 +9,11 @@ const CHANNEL_NAME = 'overload-workout-lobby';
 let sbClient = null;
 let sbInitPromise = null;
 let presenceChannel = null;
+let syncReplyT = null;
+// 기록 테이블이 있으면 몇 초마다 새 메시지를 한 번 더 읽어 온다 (실시간 수신을 놓쳐도 보이게)
+setInterval(() => {
+  if (typeof document !== 'undefined' && !document.hidden && chatPersist === 'ok') loadChatHistory();
+}, 6000);
 let onlineUsers = [];
 let cachedRows = [];
 let lastFetchAt = 0;
@@ -18,7 +23,24 @@ let sdkError = '';
 const listeners = new Set();
 /* ---- 채팅: 실시간(Realtime broadcast) + 테이블이 있으면 최근 기록도 저장 ---- */
 const CHAT_TABLE = 'overload_chat';
-let chatMsgs = [];
+// 새로고침해도 남도록 이 기기에 최근 메시지를 보관 (기록 테이블이 없어도 동작)
+const CHAT_CACHE = 'overload.chat.cache';
+const CHAT_KEEP_MS = 3 * 60 * 60 * 1000; // 3시간
+let chatMsgs = (() => {
+  try {
+    const arr = JSON.parse(localStorage.getItem(CHAT_CACHE) || '[]');
+    const cut = Date.now() - CHAT_KEEP_MS;
+    return Array.isArray(arr) ? arr.filter((m) => m && m.id && typeof m.body === 'string' && Date.parse(m.created_at) > cut) : [];
+  } catch {
+    return [];
+  }
+})();
+function saveChatCache() {
+  try {
+    const cut = Date.now() - CHAT_KEEP_MS;
+    localStorage.setItem(CHAT_CACHE, JSON.stringify(chatMsgs.filter((m) => Date.parse(m.created_at) > cut).slice(-80)));
+  } catch {}
+}
 let chatPersist = 'unknown'; // 'unknown' | 'ok' | 'missing'
 const chatListeners = new Set();
 function chatNotify() {
@@ -38,7 +60,12 @@ export function getChat() {
 }
 function pushChat(m) {
   if (!m || !m.id || chatMsgs.some((x) => x.id === m.id)) return;
+  // 실시간으로 받은 것과 기록(테이블)에서 다시 읽은 같은 메시지는 하나로
+  const t = Date.parse(m.created_at);
+  if (chatMsgs.some((x) => x.player_id === m.player_id && x.body === m.body && Math.abs(Date.parse(x.created_at) - t) < 15000)) return;
+  if (!(Date.parse(m.created_at) > Date.now() - CHAT_KEEP_MS)) return;
   chatMsgs = [...chatMsgs, m].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).slice(-80);
+  saveChatCache();
   chatNotify();
 }
 export async function loadChatHistory() {
@@ -165,6 +192,17 @@ export async function startPresence(myMeta) {
     .on('broadcast', { event: 'chat' }, ({ payload }) => {
       if (payload && typeof payload.body === 'string') pushChat({ ...payload, body: payload.body.slice(0, 200) });
     })
+    // 새로 들어온 사람이 '최근 메시지 주세요' 하면, 접속 중인 사람이 자기가 가진 최근 메시지를 보내 준다
+    .on('broadcast', { event: 'chat_sync_req' }, () => {
+      clearTimeout(syncReplyT);
+      syncReplyT = setTimeout(() => {
+        const recent = chatMsgs.filter((m) => Date.parse(m.created_at) > Date.now() - CHAT_KEEP_MS).slice(-40);
+        if (recent.length) presenceChannel?.send({ type: 'broadcast', event: 'chat_sync', payload: { msgs: recent } }).catch(() => {});
+      }, 300 + Math.random() * 1200);
+    })
+    .on('broadcast', { event: 'chat_sync' }, ({ payload }) => {
+      for (const m of (payload?.msgs || []).slice(-40)) if (m && typeof m.body === 'string' && m.id) pushChat({ ...m, body: m.body.slice(0, 200) });
+    })
     .on('presence', { event: 'sync' }, () => {
       const state = presenceChannel.presenceState();
       const list = [];
@@ -180,6 +218,9 @@ export async function startPresence(myMeta) {
       if (status === 'SUBSCRIBED') {
         try {
           await presenceChannel.track(myMeta);
+        } catch {}
+        try {
+          await presenceChannel.send({ type: 'broadcast', event: 'chat_sync_req', payload: {} });
         } catch {}
       }
     });
