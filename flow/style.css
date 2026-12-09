@@ -2911,7 +2911,7 @@ p {
 .ex-chip.is-calm { background: #e8f3ff; color: #1b64da; }
 .ex-chip.is-warm { background: #fff5d6; color: #a06d00; }
 .ex-chip.is-hot { background: #ffe6d3; color: #c4510a; }
-.ex-chip.is-crit { background: #ffe1e1; color: #d02a2f; animation: livebox 1.6s ease-in-out infinite; box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.25); }
+.ex-chip.is-crit { background: #ffe1e1; color: #d02a2f; animation: critbox 1.4s ease-in-out infinite; }
 .ex-chip.is-crit .ex-dd { animation: blink 1.4s ease-in-out infinite; }
 .ex-chip span, .ex-chip small { color: var(--text); }
 .ex-chip small { color: var(--muted); }
@@ -3009,4 +3009,9 @@ p {
 }
 .card.is-collapsed .card-head {
   margin-bottom: 0;
+}
+
+@keyframes critbox {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.2); }
+  50% { box-shadow: 0 0 0 5px rgba(229, 72, 77, 0.5); }
 }
