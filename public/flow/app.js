@@ -522,18 +522,30 @@ function renderRiver() {
   // 여행·시험 띠 (라벨은 두 줄로 엇갈려 겹치지 않게)
   const occ = occurrences(t0, t0 + span).filter(passFilter);
   const bands = occ.filter((o) => isTrip(o) || isExam(o)).map((o) => ({ ...o, kind: isTrip(o) ? 'trip' : 'exam' }));
-  let lastLabelEnd = [-999, -999];
+  const rowY = [38, 25, 12];
+  const rowEnd = rowY.map(() => -999);
+  const txtW = (str) => [...str].reduce((acc, ch) => acc + (ch.charCodeAt(0) > 255 ? 11.5 : 6.6), 0);
   bands.forEach((b) => {
     const a = Math.max(x0, X(b.start));
     const z = Math.min(x1, X(Math.max(b.end, b.start + 3 * HOUR)));
     const trip = b.kind === 'trip';
-    const label = `${trip ? '✈ ' : '📝 '}${b.title.slice(0, 12)}`;
-    const lw = label.length * 10;
-    const cx = (a + z) / 2;
-    const row = cx - lw / 2 > lastLabelEnd[0] ? 0 : 1;
-    lastLabelEnd[row] = cx + lw / 2;
-    svg += `<rect x="${a}" y="44" width="${Math.max(10, z - a)}" height="152" rx="10" fill="${trip ? '#0b1f3a' : '#e6a100'}" opacity="${trip ? 0.06 : 0.14}"/>
-      <text x="${cx}" y="${row ? 22 : 38}" text-anchor="middle" font-size="11" font-weight="800" fill="${trip ? '#6b7c93' : '#a06d00'}">${esc(label)}</text>`;
+    const icon = trip ? '✈ ' : '📝 ';
+    const title = b.title.length > 14 ? `${b.title.slice(0, 13)}…` : b.title;
+    const label = icon + title;
+    const lw = txtW(label) + 6;
+    // 띠 시작점에 맞춰 왼쪽 정렬, 앞 라벨과 겹치지 않는 가장 위쪽 줄에 놓는다
+    let lx = Math.min(a, x1 - lw);
+    let row = rowEnd.findIndex((end) => lx > end);
+    let shown = label;
+    if (row < 0) {
+      // 줄이 모두 찼으면 아이콘만 (이름은 마우스를 올리면 보여요)
+      shown = icon.trim();
+      row = rowEnd.indexOf(Math.min(...rowEnd));
+      lx = Math.max(lx, rowEnd[row] + 2);
+    }
+    rowEnd[row] = lx + txtW(shown) + 6;
+    svg += `<rect x="${a}" y="44" width="${Math.max(10, z - a)}" height="152" rx="10" fill="${trip ? '#0b1f3a' : '#e6a100'}" opacity="${trip ? 0.06 : 0.14}"><title>${esc(b.title)}</title></rect>
+      <text x="${lx}" y="${rowY[row]}" font-size="11" font-weight="800" fill="${trip ? '#6b7c93' : '#a06d00'}"><title>${esc(b.title)}</title>${esc(shown)}</text>`;
   });
   svg += `<line x1="${x0}" y1="44" x2="${x0}" y2="196" stroke="#0b1f3a" stroke-width="2.5"/><text x="${x0}" y="216" text-anchor="middle" font-size="11" font-weight="900" fill="#0b1f3a">지금</text>`;
   // 물방울: 라벨은 오른쪽, 라벨 길이까지 고려해 레인 배정
