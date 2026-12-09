@@ -16,6 +16,72 @@ let lastSyncHash = '';
 let dbState = 'unknown'; // 'unknown' | 'ok' | 'missing_table' | 'error'
 let sdkError = '';
 const listeners = new Set();
+/* ---- 채팅: 실시간(Realtime broadcast) + 테이블이 있으면 최근 기록도 저장 ---- */
+const CHAT_TABLE = 'overload_chat';
+let chatMsgs = [];
+let chatPersist = 'unknown'; // 'unknown' | 'ok' | 'missing'
+const chatListeners = new Set();
+function chatNotify() {
+  for (const fn of chatListeners) {
+    try {
+      fn(getChat());
+    } catch {}
+  }
+}
+export function onChat(fn) {
+  chatListeners.add(fn);
+  return () => chatListeners.delete(fn);
+}
+export const getChatPersist = () => chatPersist;
+export function getChat() {
+  return chatMsgs.map((m) => ({ ...m, nickname: cleanDisplayName(m.nickname), body: isBadName(m.body) ? '(가려진 메시지)' : m.body }));
+}
+function pushChat(m) {
+  if (!m || !m.id || chatMsgs.some((x) => x.id === m.id)) return;
+  chatMsgs = [...chatMsgs, m].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).slice(-80);
+  chatNotify();
+}
+export async function loadChatHistory() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${CHAT_TABLE}?select=id,player_id,nickname,body,created_at&order=created_at.desc&limit=50`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+    });
+    if (res.status === 404) {
+      chatPersist = 'missing';
+      chatNotify();
+      return;
+    }
+    if (!res.ok) return;
+    chatPersist = 'ok';
+    const rows = await res.json();
+    for (const r of rows.reverse()) pushChat({ ...r, id: String(r.id) });
+    chatNotify();
+  } catch {}
+}
+/** 메시지 보내기. 실패하면 이유 문자열, 성공하면 '' */
+export async function sendChat(me, text) {
+  const body = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!body) return '메시지를 입력해 주세요.';
+  if (isBadName(body)) return '욕설·성적 표현은 보낼 수 없어요.';
+  if (!presenceChannel) return '실시간 연결 중이에요. 잠시 후 다시 보내 주세요.';
+  const msg = { id: `${me.player_id}-${Date.now()}`, player_id: me.player_id, nickname: me.nickname, body, created_at: new Date().toISOString() };
+  pushChat(msg);
+  try {
+    await presenceChannel.send({ type: 'broadcast', event: 'chat', payload: msg });
+  } catch {}
+  if (chatPersist !== 'missing') {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${CHAT_TABLE}`, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ player_id: msg.player_id, nickname: msg.nickname, body: msg.body }),
+      });
+      if (res.status === 404) chatPersist = 'missing';
+      else if (res.ok) chatPersist = 'ok';
+    } catch {}
+  }
+  return '';
+}
 
 const EXCLUDED_NAME_RE = /^(무명|익명|temp|dummy)$/i;
 const EXCLUDED_CONTAINS_RE = /(테스터|테스트|tester|livetest|^test\d*$|^test[-_0-9]+|admin|관리자)/i;
@@ -92,10 +158,13 @@ export async function startPresence(myMeta) {
   }
 
   presenceChannel = sb.channel(CHANNEL_NAME, {
-    config: { presence: { key: myMeta.player_id || 'anon' } },
+    config: { presence: { key: myMeta.player_id || 'anon' }, broadcast: { self: false } },
   });
 
   presenceChannel
+    .on('broadcast', { event: 'chat' }, ({ payload }) => {
+      if (payload && typeof payload.body === 'string') pushChat({ ...payload, body: payload.body.slice(0, 200) });
+    })
     .on('presence', { event: 'sync' }, () => {
       const state = presenceChannel.presenceState();
       const list = [];

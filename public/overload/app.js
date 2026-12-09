@@ -525,12 +525,52 @@ function buildPresenceMeta() {
     player_id: myPlayerId,
     nickname: myNickname,
     exercise: ex?.name || '턱걸이',
+    ...livePhaseMeta(),
     working_out: Boolean(run.running && run.date === d),
     started_at: run.running && run.date === d ? run.startedAt : null,
     accumulated_today: todayAccumulated,
     accumulated_total: pastTotal + todayAccumulated,
     updated_at: new Date().toISOString(),
   };
+}
+
+/* 지금 무슨 운동을 몇 세트째 하는지 (실시간 목록용) */
+function livePhaseMeta() {
+  try {
+    let exercise;
+    let setDone;
+    let setTotal;
+    if (typeof circuitActive === 'function' && circuitActive()) {
+      exercise = `서킷 ${circuitMembers().map((m) => m.name).join('·')}`;
+      setTotal = circuitState.rounds.length;
+      setDone = [...circuitState.done].filter((k) => k < setTotal).length;
+    } else {
+      const rows = document.querySelectorAll('#sets .set-row').length;
+      setTotal = rows || (target?.reps?.length ?? 0);
+      setDone = [...guideDone()].filter((k) => k < setTotal).length;
+      exercise = currentExercise()?.name;
+    }
+    const r = setGuide.rest;
+    const resting = Boolean(r && r.endsAt > Date.now());
+    const out = { set_done: setDone, set_total: setTotal, resting, rest_ends: resting ? r.endsAt : null };
+    if (exercise) out.exercise = exercise;
+    return out;
+  } catch {
+    return {};
+  }
+}
+let livePushT = null;
+let livePushHash = '';
+function pushLivePresence() {
+  clearTimeout(livePushT);
+  livePushT = setTimeout(() => {
+    const m = buildPresenceMeta();
+    const h = JSON.stringify([m.exercise, m.set_done, m.set_total, m.resting, m.rest_ends, m.working_out]);
+    if (h === livePushHash) return;
+    livePushHash = h;
+    liveBoard.updatePresence(m);
+    renderCommunity();
+  }, 400);
 }
 
 function syncPresenceAndBoard({ forceScore = false } = {}) {
@@ -583,6 +623,15 @@ function computeLiveUserSeconds(u, field = 'accumulated_today') {
 
 function tickLiveClocksOnly() {
   rollTimerIfNewDay();
+  for (const el of document.querySelectorAll('[data-rest-ends]')) {
+    const left = (Number(el.dataset.restEnds) - Date.now()) / 1000;
+    if (left > 0) el.textContent = `휴식 ${fmtRest(left)}`;
+    else {
+      el.textContent = '세트 중';
+      el.className = 'live-user-phase is-set';
+      el.removeAttribute('data-rest-ends');
+    }
+  }
   renderTimerControls();
   tickRest();
   for (const el of document.querySelectorAll('[data-live-clock="1"]')) {
@@ -595,6 +644,7 @@ function tickLiveClocksOnly() {
 }
 
 function renderCommunity() {
+  if (!$('communitySection').hidden) renderChat();
   const onlineList = liveBoard.getOnlineUsers();
   const meOnline = buildPresenceMeta();
 
@@ -636,7 +686,8 @@ function renderCommunity() {
             <div class="live-user-left">
               <span class="live-user-dot"></span>
               <span class="live-user-name">${escHtml(u.nickname)}${isMe ? ' (나)' : ''}</span>
-              <span class="live-user-ex">${escHtml(u.exercise || '운동 중')}</span>
+              <span class="live-user-ex">${escHtml(u.exercise || '운동 중')}${Number(u.set_total) > 0 ? ` · <b>${Math.min(Number(u.set_total), (Number(u.set_done) || 0) + (u.resting ? 0 : 1))}/${Number(u.set_total)}세트</b>` : ''}</span>
+              ${u.resting && u.rest_ends && Number(u.rest_ends) > Date.now() ? `<span class="live-user-phase is-rest" data-rest-ends="${Number(u.rest_ends)}">휴식 ${fmtRest((Number(u.rest_ends) - Date.now()) / 1000)}</span>` : Number(u.set_total) > 0 ? '<span class="live-user-phase is-set">세트 중</span>' : ''}
             </div>
             <span class="live-user-time" data-live-clock="1" data-base="${Number(u.accumulated_today) || 0}" data-started="${u.started_at || ''}" data-running="${u.working_out ? '1' : '0'}">${formatClock(sec)}</span>
           </div>
@@ -3907,6 +3958,7 @@ function decorateSetRows() {
     }
   });
   renderActionBar();
+  pushLivePresence();
 }
 
 function removeSetAt(i) {
@@ -4077,11 +4129,13 @@ function startRest(nextIdx, sec = getRestSeconds()) {
   };
   renderRestBar();
   updateRestSheet();
+  pushLivePresence();
 }
 
 function stopRest(andGo = true) {
   const r = setGuide.rest;
   setGuide.rest = null;
+  pushLivePresence();
   renderRestBar();
   closeRestSheet();
   if (andGo && r && r.exId === id) goToNextSet(r.nextIdx);
@@ -4565,6 +4619,7 @@ function renderCircuit() {
     <div class="circuit-history"><h3>최근 서킷 기록</h3>${renderCircuitHistory()}</div>
   `;
   renderActionBar();
+  pushLivePresence();
 }
 
 /* 서킷 저장 뒤 다음 할 일: 운동 끝내기 / 계속하기 */
@@ -4621,6 +4676,7 @@ function startCircuitRest(nextIdx) {
   setGuide.rest = { endsAt: Date.now() + getRestSeconds() * 1000, total: getRestSeconds(), nextIdx, exId: '__circuit__', exName: `서킷 ${circuitLabel()}`, alerted: false };
   renderRestBar();
   updateRestSheet();
+  pushLivePresence();
 }
 function renderCircuitActionBar() {
   const n = circuitState.rounds.length;
@@ -6717,6 +6773,49 @@ $('routineForm')?.addEventListener('submit', (e) => {
   if (document.activeElement?.id === 'rtCustomName') return;
   applyRoutineModalOrder();
 });
+
+/* ---------- 실시간 채팅 ---------- */
+function renderChat(list = liveBoard.getChat()) {
+  const box = $('chatList');
+  if (!box) return;
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  box.innerHTML = list.length
+    ? list
+        .map((m) => {
+          const mine = m.player_id === myPlayerId;
+          const t = new Date(m.created_at);
+          const hm = Number.isFinite(t.getTime()) ? `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
+          return `<div class="chat-msg${mine ? ' is-me' : ''}">${mine ? '' : `<span class="chat-name">${escHtml(m.nickname)}</span>`}<div class="chat-bubble">${escHtml(m.body)}</div><span class="chat-time">${hm}</span></div>`;
+        })
+        .join('')
+    : '<p class="empty">아직 메시지가 없어요. 같이 운동하는 사람들에게 첫 인사를 건네 보세요 👋</p>';
+  if (nearBottom || list.at(-1)?.player_id === myPlayerId) box.scrollTop = box.scrollHeight;
+  $('chatNote').textContent =
+    liveBoard.getChatPersist() === 'missing' ? '지금 접속한 사람끼리만 보여요. 새로 들어온 사람은 이전 메시지를 못 봐요.' : '최근 3일 메시지가 보여요. 욕설·성적 표현은 보낼 수 없어요.';
+  // 실시간 탭을 안 보고 있을 때 새 메시지 수
+  const others = list.filter((m) => m.player_id !== myPlayerId).length;
+  const onCommunity = !$('communitySection').hidden;
+  if (onCommunity) renderChat.seen = others;
+  const unread = Math.max(0, others - (renderChat.seen || 0));
+  const badge = $('chatUnread');
+  if (badge) {
+    badge.hidden = !unread;
+    badge.textContent = unread > 9 ? '9+' : String(unread);
+  }
+}
+liveBoard.onChat((list) => renderChat(list));
+$('chatForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = $('chatInput');
+  const now = Date.now();
+  if (now - (renderChat.lastSent || 0) < 1500) return showNotice('조금 천천히 보내 주세요.', true, $('chatNotice'));
+  const err = await liveBoard.sendChat({ player_id: myPlayerId, nickname: myNickname }, input.value);
+  if (err) return showNotice(err, true, $('chatNotice'));
+  renderChat.lastSent = now;
+  showNotice('', false, $('chatNotice'));
+  input.value = '';
+});
+liveBoard.loadChatHistory();
 
 // Live 1s Clock & Realtime Presence Init
 liveBoard.onLiveBoardUpdate(() => renderCommunity());
