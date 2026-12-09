@@ -220,6 +220,7 @@
         <p class="hint">테스트 모드에서는 로그인할 때 "확인되지 않은 앱" 경고가 뜰 수 있어요. 내가 만든 앱이면 계속 진행하면 돼요. 접근 권한은 읽기 전용(캘린더·Gmail)만 요청해요.</p>
       </details>
       <label class="check-row"><input type="checkbox" id="useGmail" checked> Gmail에서 마감 메일 찾기</label>
+      <label class="field"><span>하루 가득 찬 기준 (시간) — 이번 주 수위에서 이 시간을 넘으면 "넘침"</span><input id="capacityInput" type="number" min="4" max="24" step="1" value="12"></label>
       <label class="field"><span>Gmail 검색어 (고급)</span><input id="gmailQuery"></label>
 
       <h4>알림</h4>
@@ -249,6 +250,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="app.js?v=20261209-f2"></script>
+  <script type="module" src="app.js?v=20261209-f3"></script>
 </body>
 </html>
