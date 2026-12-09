@@ -2911,7 +2911,9 @@ p {
 .ex-chip.is-calm { background: #e8f3ff; color: #1b64da; }
 .ex-chip.is-warm { background: #fff5d6; color: #a06d00; }
 .ex-chip.is-hot { background: #ffe6d3; color: #c4510a; }
-.ex-chip.is-crit { background: #ffe1e1; color: #d02a2f; animation: critpulse 1.2s ease-in-out infinite; }
+.ex-chip.is-crit { background: linear-gradient(135deg, #e5484d, #c22f37); color: #fff; box-shadow: 0 6px 16px -8px rgba(194, 47, 55, 0.7); }
+.ex-chip.is-crit span, .ex-chip.is-crit small { color: #fff !important; }
+.ex-chip.is-crit small { opacity: 0.8; }
 .ex-chip.is-crit .ex-dd { animation: none; }
 .ex-chip span, .ex-chip small { color: var(--text); }
 .ex-chip small { color: var(--muted); }
@@ -3021,7 +3023,10 @@ p {
   0%, 100% { background: #ffe1e1; box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.45); transform: scale(1); }
   50% { background: #ffc7c7; box-shadow: 0 0 0 6px rgba(229, 72, 77, 0); transform: scale(1.03); }
 }
-@media (prefers-reduced-motion: reduce) { .ex-chip.is-crit { animation: none; box-shadow: 0 0 0 2px #e5484d; } }
+/* 오늘인 시험: 글자 옆 작은 점만 조용히 숨쉬듯 */
+.ex-live { display: inline-block; width: 7px; height: 7px; margin: 0 7px 0 1px; vertical-align: 0.35em; border-radius: 50%; background: #fff; animation: exlive 2s ease-in-out infinite; }
+@keyframes exlive { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); } 60% { box-shadow: 0 0 0 6px rgba(255, 255, 255, 0); } }
+@media (prefers-reduced-motion: reduce) { .ex-live { animation: none; } }
 
 /* ---------- 시간표 인식 미리보기 ---------- */
 .tt-preview { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; margin: 10px 0 14px; }
@@ -3034,12 +3039,12 @@ p {
 .ttp-body { display: grid; grid-template-columns: 22px 1fr; }
 .ttp-axis span { display: block; font-size: 9.5px; font-weight: 700; color: var(--muted); text-align: center; padding-top: 1px; border-top: 1px solid #eef1f6; box-sizing: border-box; }
 .ttp-cols { position: relative; background-image: linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px); }
-.ttp-b { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 2px 3px; border: 0; border-radius: 5px; color: #1f2633; text-align: left; overflow: hidden; cursor: pointer; font: inherit; }
-.ttp-b b { font-size: 10px; font-weight: 800; line-height: 1.15; word-break: keep-all; overflow-wrap: anywhere; }
-.ttp-b small { font-size: 9px; font-weight: 700; opacity: 0.75; }
+.ttp-b { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 3px 4px 3px 6px; border: 0; border-left: 3px solid var(--ac); border-radius: 4px 6px 6px 4px; background: var(--bg); color: var(--tx); text-align: left; overflow: hidden; cursor: pointer; font: inherit; transition: box-shadow 0.15s, transform 0.15s; }
+.ttp-b b { font-size: 10px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; word-break: keep-all; overflow-wrap: anywhere; }
+.ttp-b small { font-size: 9px; font-weight: 700; color: var(--ac); }
 .ttp-b.is-off { opacity: 0.3; filter: grayscale(1); }
-.ttp-b.is-unsure { outline: 2px dashed #f59f00; outline-offset: -2px; }
-.ttp-b:hover { filter: brightness(1.06); box-shadow: 0 0 0 2px #1b64da inset; }
+.ttp-b.is-unsure { border-left-color: #f59f00; background: repeating-linear-gradient(135deg, #fff8e6 0 6px, #fff2cc 6px 12px); color: #7a5200; }
+.ttp-b:hover { box-shadow: 0 4px 12px -6px var(--ac); transform: translateY(-1px); z-index: 1; }
 .ttp-img { display: block; width: 100%; max-height: 520px; object-fit: contain; object-position: top; border-radius: 10px; background: #fff; }
 .tt-row.is-flash { animation: ttflash 1.2s ease-out; }
 @keyframes ttflash { 0% { box-shadow: 0 0 0 3px #1b64da; } 100% { box-shadow: 0 0 0 0 rgba(27, 100, 218, 0); } }
