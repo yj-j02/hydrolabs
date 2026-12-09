@@ -2866,7 +2866,7 @@ function render() {
   $('addSet').disabled = target.reps.length >= 100;
   $('removeSet').disabled = target.reps.length <= 1;
   syncEffortUI('effort', 'effortChoices', actual?.effort || '');
-  $('save').textContent = saved ? '오늘 기록 수정' : '오늘 기록 저장';
+  $('save').textContent = saved ? '기록 고치기' : `✓ ${ex.name} 완료`;
   $('deleteToday').hidden = !saved;
   showNotice('');
   renderPartTabs();
@@ -4061,7 +4061,8 @@ function renderActionBar() {
   const nextName = getExercises().find((e) => e.id === nextExerciseIdAfter(id))?.name || '';
   $('abEx').innerHTML = `<b>${escHtml(exName)}</b> · ${doneCount}/${rows.length}세트${nextName ? ` <span class="ab-next">→ 다음 ${escHtml(nextName)}</span>` : ''}`;
   const doneBtn = $('abDone');
-  doneBtn.textContent = idx === -1 ? '✓ 기록 저장하기' : `${idx + 1}세트 완료`;
+  const fin = idx === -1 ? finishStepAction() : null;
+  doneBtn.textContent = idx === -1 ? fin.label : `${idx + 1}세트 완료`;
   doneBtn.classList.toggle('is-save', idx === -1);
   const running = isWorkoutRunning();
   $('abPause').textContent = running ? '⏸' : '▶';
@@ -4093,6 +4094,26 @@ function completeSet(i) {
   }
 }
 
+/* 세트를 다 한 뒤 아래 버튼이 할 일:
+   - 아직 이 운동을 기록 안 했거나 고친 게 있으면 → '이 운동 완료'(기록에 남기고 다음 목표 계산)
+   - 이미 기록돼 있으면 → 다음 운동으로 / 마지막이면 운동 끝내기 */
+function finishStepAction() {
+  const ex = currentExercise();
+  const saved = sessionsFor().find((r) => r.date === today);
+  const v = values();
+  const same =
+    saved &&
+    JSON.stringify(v.reps.map((x) => Number(x) || 0)) === JSON.stringify(saved.reps) &&
+    (!v.effort || v.effort === saved.effort);
+  if (!same) return { kind: 'save', label: `✓ ${ex?.name || '이 운동'} 완료` };
+  const nextId = nextExerciseIdAfter(id);
+  const nextEx = nextId && nextId !== id ? getExercises().find((e) => e.id === nextId) : null;
+  if (nextEx && !isExerciseDoneToday(nextEx.id)) return { kind: 'next', label: `다음 운동 → ${nextEx.name}`, nextId: nextEx.id };
+  const run = getTimerRun();
+  if (run.finished && run.date === today && !run.running) return { kind: 'done', label: '✓ 오늘 운동 완료됨' };
+  return { kind: 'finish', label: '✓ 운동 끝내기' };
+}
+
 function onActionDone() {
   if (circuitActive()) return onCircuitActionDone();
   const idx = firstTodoSetIdx();
@@ -4100,6 +4121,21 @@ function onActionDone() {
     completeSet(idx);
     return;
   }
+  const fin = finishStepAction();
+  if (fin.kind === 'next') {
+    id = fin.nextId;
+    localStorage.setItem(prefix + 'selected', id);
+    const nextEx = getExercises().find((e) => e.id === id);
+    if (activePart !== 'ALL' && nextEx && nextEx.part !== activePart) {
+      activePart = 'ALL';
+      localStorage.setItem(prefix + 'part', 'ALL');
+    }
+    render();
+    scrollToWorkoutTop();
+    return;
+  }
+  if (fin.kind === 'finish') return $('timerFinish').click();
+  if (fin.kind === 'done') return;
   if (!['room', 'hard'].includes($('effort').value)) {
     openEffortSheet();
     return;
