@@ -4276,6 +4276,38 @@ $('abTimer').addEventListener('click', () => {
 /* ==================== CIRCUIT (BUNDLED SET) LOGGING ==================== */
 const circuitState = { open: false, members: null, touched: false, rounds: [{}], effort: '', done: new Set(), saved: null };
 
+/* 서킷 진행 상황도 단일 세트처럼 저장해서, 새로고침·앱 재실행 후에도 이어서 하게 한다 (오늘 날짜·계정별) */
+const circuitDraftKey = () => `overload.circuit.${cloud.name || 'guest'}.${today}`;
+function saveCircuitDraft() {
+  try {
+    const d = { open: circuitState.open, members: circuitState.members, touched: circuitState.touched, rounds: circuitState.rounds, effort: circuitState.effort, done: [...circuitState.done], saved: circuitState.saved };
+    localStorage.setItem(circuitDraftKey(), JSON.stringify(d));
+  } catch {}
+}
+function restoreCircuitDraft() {
+  const k = circuitDraftKey();
+  if (circuitState.loadedKey === k) return;
+  circuitState.loadedKey = k;
+  try {
+    const d = JSON.parse(localStorage.getItem(k) || 'null');
+    if (!d) return;
+    Object.assign(circuitState, {
+      open: Boolean(d.open),
+      members: Array.isArray(d.members) ? d.members : null,
+      touched: Boolean(d.touched),
+      rounds: Array.isArray(d.rounds) && d.rounds.length ? d.rounds.map((r) => (r && typeof r === 'object' && !Array.isArray(r) ? r : {})) : [{}],
+      effort: d.effort || '',
+      done: new Set(Array.isArray(d.done) ? d.done : []),
+      saved: d.saved || null,
+    });
+    // 지난 날짜 초안은 지운다
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const kk = localStorage.key(i);
+      if (kk && kk.startsWith(`overload.circuit.${cloud.name || 'guest'}.`) && kk !== k) localStorage.removeItem(kk);
+    }
+  } catch {}
+}
+
 function circuitCandidates() {
   return getExercises().filter((ex) => !ex.weighted);
 }
@@ -4328,6 +4360,8 @@ function renderCircuitHistory() {
 function renderCircuit() {
   const root = $('circuitCard');
   if (!root) return;
+  restoreCircuitDraft();
+  saveCircuitDraft();
   if (!circuitState.open) {
     root.classList.add('is-collapsed');
     root.innerHTML = `
@@ -4603,6 +4637,7 @@ $('circuitCard').addEventListener('input', (event) => {
   if (!input) return;
   const row = circuitState.rounds[Number(input.dataset.cxRound)];
   if (row) row[input.dataset.cxEx] = input.value;
+  saveCircuitDraft();
 });
 
 $('addSet').onclick = () => changeSets(true);
