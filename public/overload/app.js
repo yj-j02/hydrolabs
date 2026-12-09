@@ -4922,8 +4922,23 @@ $('circuitCard').addEventListener('click', (event) => {
 $('circuitCard').addEventListener('input', (event) => {
   const input = event.target.closest('[data-cx-round]');
   if (!input) return;
-  const row = circuitState.rounds[Number(input.dataset.cxRound)];
-  if (row) row[input.dataset.cxEx] = input.value;
+  const ri = Number(input.dataset.cxRound);
+  const row = circuitState.rounds[ri];
+  const k = input.dataset.cxEx;
+  if (row && k.endsWith('@kg')) {
+    // 같은 종목의 다른 세트도 같은 중량으로: 비어 있거나 0이거나, 방금까지 같은 값이던 칸만 따라 바뀐다
+    const old = row[k] ?? '';
+    circuitState.rounds.forEach((r, j) => {
+      if (j === ri || circuitState.done.has(j)) return; // 이미 완료한 세트는 그대로
+      const v = r[k] ?? '';
+      if (v === '' || Number(v) === 0 || v === old) {
+        r[k] = input.value;
+        const el = $('circuitCard').querySelector(`input[data-cx-round="${j}"][data-cx-ex="${CSS.escape(k)}"]`);
+        if (el) el.value = input.value;
+      }
+    });
+  }
+  if (row) row[k] = input.value;
   saveCircuitDraft();
 });
 
