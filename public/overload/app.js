@@ -540,13 +540,13 @@ function livePhaseMeta() {
     let exercise;
     let setDone;
     let setTotal;
-    if (typeof circuitActive === 'function' && circuitActive()) {
+    // 화면(탭)이 바뀌어도 '지금 하고 있는 운동'은 그대로: 보기 모드와 상관없이 판단
+    if (circuitState.open && !circuitState.saved && circuitMembers().length) {
       exercise = `서킷 ${circuitMembers().map((m) => m.name).join('·')}`;
       setTotal = circuitState.rounds.length;
       setDone = [...circuitState.done].filter((k) => k < setTotal).length;
     } else {
-      const rows = document.querySelectorAll('#sets .set-row').length;
-      setTotal = rows || (target?.reps?.length ?? 0);
+      setTotal = target?.reps?.length || document.querySelectorAll('#sets .set-row').length;
       setDone = [...guideDone()].filter((k) => k < setTotal).length;
       exercise = currentExercise()?.name;
     }
