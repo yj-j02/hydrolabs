@@ -191,7 +191,9 @@ function occurrences(from, to) {
   return out.sort((a, b) => a.start - b.start);
 }
 const isExam = (o) => o.cat === 'school' && /(시험|고사|exam|テスト|試験|퀴즈)/i.test(o.title);
-const isTrip = (o) => o.end - o.start >= 20 * HOUR;
+// 30시간 넘게 이어지면 여행(며칠짜리), 20~30시간이면 '종일' 일정(할 일 메모·기념일 등). 종일 일정은 작업 시간으로 계산하지 않는다
+const isTrip = (o) => o.end - o.start >= 30 * HOUR;
+const isAllDay = (o) => o.end - o.start >= 20 * HOUR && !isTrip(o);
 
 /* ---------------- 물통 SVG ---------------- */
 let svgSeq = 0;
@@ -391,6 +393,7 @@ function dayLoad(dayStart) {
       continue;
     }
     if (isExam(o)) exam = true;
+    if (isAllDay(o)) continue;
     fixed += (Math.min(o.end, dayEnd) - Math.max(o.start, dayStart)) / 60000;
   }
   const dues = openDeadlines()
@@ -410,8 +413,9 @@ function weekDetail(d) {
   const parts = [];
   for (const o of d.occ) {
     const trip = isTrip(o);
-    const min = trip ? 480 : Math.round((Math.min(o.end, dayEnd) - Math.max(o.start, dayStart)) / 60000);
-    parts.push({ work: false, title: o.title, cat: o.cat, min, id: o.item?.id, sub: trip ? '여행·하루 8시간으로 계산' : `${fmtHM(Math.max(o.start, dayStart))}–${fmtHM(Math.min(o.end, dayEnd))}${o.gcal ? ' · 캘린더' : ''}` });
+    const allDay = isAllDay(o);
+    const min = allDay ? 0 : trip ? 480 : Math.round((Math.min(o.end, dayEnd) - Math.max(o.start, dayStart)) / 60000);
+    parts.push({ work: false, title: o.title, cat: o.cat, min, id: o.item?.id, sub: allDay ? '종일 일정 · 시간 계산에 넣지 않아요' : trip ? '여행 · 하루 8시간으로 계산' : `${fmtHM(Math.max(o.start, dayStart))}–${fmtHM(Math.min(o.end, dayEnd))}${o.gcal ? ' · 캘린더' : ''}` });
   }
   for (const it of d.dues) {
     const min = Number(it.est) || 60;
@@ -427,7 +431,7 @@ function weekDetail(d) {
       (p) => `<div class="wd-row${p.id ? '' : ' is-static'}" ${p.id ? `data-edit="${p.id}"` : ''}>
         <i class="sw${p.work ? ' is-work' : ''}" style="${p.work ? '' : `background:${CAT_COLOR[p.cat] || '#1c457a'}`}"></i>
         <div><b>${catIcon(p.cat, 13)} ${esc(p.title)}</b><small>${p.work ? '마감 작업' : '고정 일정'} · ${p.sub}</small></div>
-        <em>${fmtMin(p.min)}<span>${Math.round((p.min / CAPACITY_MIN) * 100)}%</span></em>
+        <em>${p.min ? fmtMin(p.min) : '–'}<span>${p.min ? `${Math.round((p.min / CAPACITY_MIN) * 100)}%` : '계산 안 함'}</span></em>
       </div>`,
     )
     .join('');
@@ -581,7 +585,9 @@ function renderToday() {
   const t = now();
   const d0 = startOfDay(t);
   const d1 = addDays(d0, 1);
-  const occAll = occurrences(d0, d1).filter(passFilter).filter((o) => !isTrip(o));
+  const occAllRaw = occurrences(d0, d1).filter(passFilter).filter((o) => !isTrip(o));
+  const allDays = occAllRaw.filter(isAllDay);
+  const occAll = occAllRaw.filter((o) => !isAllDay(o));
   const hiddenPast = occAll.filter((o) => o.end <= d0 + Math.max(0, Math.min(new Date(t).getHours() - 1, 21)) * HOUR && o.end <= t);
   const occ = occAll.filter((o) => !hiddenPast.includes(o));
   const trips = occurrences(d0, d1).filter(isTrip);
@@ -638,10 +644,11 @@ function renderToday() {
   const liveLine = liveNow.length
     ? `<div class="live-line"><i class="live-dot"></i><div><b>지금 진행 중</b><span>${liveNow.map((o) => `${esc(o.title)} · ${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음`).join(' / ')}</span></div></div>`
     : '';
+  const allDayLine = allDays.length ? `<p class="allday-line"><b>종일</b>${allDays.map((o) => `<span data-edit="${o.item?.id || ''}">${esc(o.title)}</span>`).join('')}</p>` : '';
   const tripLine = trips.length ? `<p class="trip-line">✈ ${esc(trips[0].title)} 중이에요</p>` : '';
   const pastLine = hiddenPast.length ? `<p class="past-line">지나간 일정 ${hiddenPast.length}개 · ${hiddenPast.map((o) => esc(o.title)).slice(0, 3).join(', ')}</p>` : '';
-  $('today').innerHTML = liveLine + tripLine + pastLine + html;
-  $('todayStats').innerHTML = `<span><b>${dues.length}</b>마감</span><span><b>${occAll.length}</b>일정</span>`;
+  $('today').innerHTML = liveLine + tripLine + allDayLine + pastLine + html;
+  $('todayStats').innerHTML = `<span><b>${dues.length}</b>마감</span><span><b>${occAll.length + allDays.length}</b>일정</span>`;
   const nowEl = $('today').querySelector('.tl-now');
   if (nowEl && !renderToday.scrolled) {
     renderToday.scrolled = true;
@@ -714,7 +721,7 @@ function renderCalendar() {
     .map((x) => {
       if (x.type === 'ev') {
         const live = x.o.start <= t && t < x.o.end;
-        return `<div class="cd-row cat-${x.o.cat}${live ? ' is-live' : ''}" ${x.o.item ? `data-edit="${x.o.item.id}"` : ''}><i class="bar"></i><div><b>${live ? '<i class="live-dot"></i>' : ''}${catIcon(x.o.cat, 13)} ${esc(x.o.title)}</b><small>${isTrip(x.o) ? '종일/여러 날' : `${fmtHM(x.o.start)}–${fmtHM(x.o.end)}`}${x.o.gcal ? ' · 구글 캘린더' : ''}${x.o.repeat ? ' · 반복' : ''}</small></div></div>`;
+        return `<div class="cd-row cat-${x.o.cat}${live ? ' is-live' : ''}" ${x.o.item ? `data-edit="${x.o.item.id}"` : ''}><i class="bar"></i><div><b>${live ? '<i class="live-dot"></i>' : ''}${catIcon(x.o.cat, 13)} ${esc(x.o.title)}</b><small>${isTrip(x.o) ? '여러 날' : isAllDay(x.o) ? '종일' : `${fmtHM(x.o.start)}–${fmtHM(x.o.end)}`}${x.o.gcal ? ' · 구글 캘린더' : ''}${x.o.repeat ? ' · 반복' : ''}</small></div></div>`;
       }
       const it = x.it;
       const st = it.status || 'open';
