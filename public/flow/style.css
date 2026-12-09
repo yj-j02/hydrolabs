@@ -2560,3 +2560,25 @@ p {
     grid-template-columns: 70px minmax(0, 1fr) 54px;
   }
 }
+
+.allday-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 10px;
+}
+.allday-line b {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--muted);
+}
+.allday-line span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f1e9f8;
+  color: #6f3d96;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
