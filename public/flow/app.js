@@ -372,8 +372,9 @@ function renderVessels() {
   $('toggleDone').textContent = showDone ? '완료한 것 숨기기' : '완료한 것 보기';
 }
 
-/* 이번 주 수위: 하루 10시간을 가득으로 보고 고정 일정 + 마감 작업량을 쌓는다 */
-const CAPACITY_MIN = 600;
+/* 이번 주 수위: 하루 N시간(기본 12, 설정에서 변경)을 가득으로 보고 고정 일정 + 마감 작업량을 쌓는다 */
+let CAPACITY_MIN = (Number(settings.capacityH) || 12) * 60;
+const capLabel = () => `${CAPACITY_MIN / 60}시간`;
 function dayLoad(dayStart) {
   const dayEnd = addDays(dayStart, 1);
   const occ = occurrences(dayStart, dayEnd).filter(passFilter);
@@ -431,10 +432,10 @@ function weekDetail(d) {
   const note = !parts.length
     ? '이 날은 비어 있어요.'
     : over > 0
-      ? `하루 10시간보다 <b>${fmtMin(over)}</b> 넘쳐요. 가장 큰 건 <b>${esc(top.title)}</b>(${fmtMin(top.min)})예요. 마감을 다른 날로 당기거나 예상 시간을 줄여 보세요.`
+      ? `하루 ${capLabel()}보다 <b>${fmtMin(over)}</b> 넘쳐요. 가장 큰 건 <b>${esc(top.title)}</b>(${fmtMin(top.min)})예요. 마감을 다른 날로 당기거나 예상 시간을 줄여 보세요.`
       : `<b>${fmtMin(CAPACITY_MIN - sum)}</b> 여유가 있어요.`;
   return `<div class="wd ${over > 0 ? 'is-over' : ''}">
-    <div class="wd-head"><h4>${fmtMD(d.t)}</h4><span>합계 <b>${fmtMin(sum)}</b> / 10시간</span><button type="button" class="ghost" data-wk-close="1">닫기</button></div>
+    <div class="wd-head"><h4>${fmtMD(d.t)}</h4><span>합계 <b>${fmtMin(sum)}</b> / ${capLabel()}</span><button type="button" class="ghost" data-wk-close="1">닫기</button></div>
     <div class="wd-bar"><div class="wd-track">${bar}</div><u style="left:${(CAPACITY_MIN / scale) * 100}%"></u></div>
     <p class="wd-note">${note}</p>
     <div class="wd-list">${rows}</div>
@@ -485,7 +486,7 @@ function renderWeek() {
     })
     .join('');
   $('week').innerHTML = `<div class="wcols">${cols}</div>
-    <div class="wlegend"><span><i style="background:#1c457a"></i>고정 일정(수업·근로·약속)</span><span><i style="background:#86bcff"></i>마감 작업(예상 소요)</span><span><i class="dash"></i>하루 10시간</span></div>
+    <div class="wlegend"><span><i style="background:#1c457a"></i>고정 일정(수업·근로·약속)</span><span><i style="background:#86bcff"></i>마감 작업(예상 소요)</span><span><i class="dash"></i>하루 ${capLabel()}</span></div>
     ${weekSel != null && days[weekSel] ? weekDetail(days[weekSel]) : '<p class="wk-hint">물통을 누르면 그날 무엇이 쌓였는지 볼 수 있어요.</p>'}
     ${warn.length ? `<ul class="warns">${warn.map((w) => `<li>⚠ ${esc(w)}</li>`).join('')}</ul>` : '<p class="ok-line">이번 주엔 넘치는 날이 없어요.</p>'}`;
 }
@@ -1459,6 +1460,7 @@ function openSettings() {
   $('useGmail').checked = settings.useGmail !== false;
   $('gmailQuery').value = settings.gmailQuery || G.DEFAULT_QUERY;
   $('originHint').textContent = location.origin;
+  $('capacityInput').value = CAPACITY_MIN / 60;
   $('warpRange').value = warpH;
   $('warpLabel').textContent = `${warpH}시간`;
   $('settingsDialog').showModal();
@@ -1470,8 +1472,11 @@ $('saveSettings').onclick = () => {
     clientId: $('clientIdInput').value.trim(),
     useGmail: $('useGmail').checked,
     gmailQuery: $('gmailQuery').value.trim() || G.DEFAULT_QUERY,
+    capacityH: Math.min(24, Math.max(4, Number($('capacityInput').value) || 12)),
   };
+  CAPACITY_MIN = settings.capacityH * 60;
   save('settings', settings);
+  render();
   $('settingsDialog').close();
   toast('저장했어요');
 };
