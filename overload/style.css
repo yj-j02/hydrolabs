@@ -6566,3 +6566,15 @@ body.has-action-bar .effort-pop { bottom: calc(150px + env(safe-area-inset-botto
 .cx-cell { display: grid; gap: 4px; min-width: 0; }
 .cx-kg { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 6px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface, #fff); font-size: 11px; font-weight: 800; color: var(--text-muted); }
 .cx-kg input { flex: 1; min-width: 0; width: 100%; height: 26px !important; padding: 0 !important; border: 0 !important; background: transparent !important; text-align: center; font-size: 13px !important; font-weight: 800; color: var(--text); }
+
+/* 서킷: 완료한 세트는 회색 */
+.circuit-grid input.is-done { opacity: 1; background: #eceff3 !important; border-color: transparent !important; color: #98a2b3 !important; }
+.cx-kg.is-done { background: #eceff3; border-color: transparent; color: #a7b0bd; }
+.cx-kg.is-done input { color: #98a2b3 !important; }
+.circuit-rn.is-done { color: #a7b0bd; text-decoration: line-through; }
+/* 서킷: 종목 이름 끌어서 순서 바꾸기 */
+.circuit-head.is-draggable { cursor: grab; touch-action: none; user-select: none; padding: 4px 6px; border-radius: 8px; transition: background 0.15s; }
+.circuit-head.is-draggable:hover { background: var(--surface-subtle, #eef2f8); }
+.circuit-head.is-dragging { cursor: grabbing; position: relative; z-index: 3; background: #fff; box-shadow: 0 6px 16px rgba(11, 31, 58, 0.18); transition: none; }
+.circuit-head.is-drop { box-shadow: inset 0 0 0 2px var(--blue, #3182f6); }
+.cx-grip { font-style: normal; font-size: 11px; opacity: 0.45; margin-right: 3px; }

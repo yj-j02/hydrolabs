@@ -4651,7 +4651,7 @@ function renderCircuit() {
       <span></span>${members
         .map(
           (ex, mi) =>
-            `<span class="circuit-head">${members.length > 1 ? `<button type="button" class="cx-mv" data-cx-move="${mi}" data-dir="-1" ${mi === 0 ? 'disabled' : ''} aria-label="${escHtml(ex.name)} 앞으로">‹</button>` : ''}<em>${escHtml(ex.name)}</em>${members.length > 1 ? `<button type="button" class="cx-mv" data-cx-move="${mi}" data-dir="1" ${mi === members.length - 1 ? 'disabled' : ''} aria-label="${escHtml(ex.name)} 뒤로">›</button>` : ''}</span>`,
+            `<span class="circuit-head${members.length > 1 ? ' is-draggable' : ''}" data-cx-col="${mi}" title="끌어서 순서 바꾸기">${members.length > 1 ? '<i class="cx-grip" aria-hidden="true">⠿</i>' : ''}<em>${escHtml(ex.name)}</em></span>`,
         )
         .join('')}<span class="circuit-head">완료</span>
       ${rounds
@@ -4662,7 +4662,7 @@ function renderCircuit() {
                 (ex) =>
                   `<div class="cx-cell"><input type="number" inputmode="numeric" min="0" max="999" class="${circuitState.done.has(ri) ? 'is-done' : ''}" data-cx-round="${ri}" data-cx-ex="${escHtml(ex.id)}" value="${row[ex.id] ?? ''}" aria-label="${ri + 1}세트 ${escHtml(ex.name)} 횟수">${
                     circuitState.kgOn
-                      ? `<label class="cx-kg"><span>+</span><input type="number" inputmode="decimal" min="0" max="300" step="0.5" data-cx-round="${ri}" data-cx-ex="${escHtml(ex.id)}@kg" value="${row[ex.id + '@kg'] ?? ''}" placeholder="0" aria-label="${ri + 1}세트 ${escHtml(ex.name)} 추가 중량"><span>kg</span></label>`
+                      ? `<label class="cx-kg${circuitState.done.has(ri) ? ' is-done' : ''}"><span>+</span><input type="number" inputmode="decimal" min="0" max="300" step="0.5" data-cx-round="${ri}" data-cx-ex="${escHtml(ex.id)}@kg" value="${row[ex.id + '@kg'] ?? ''}" placeholder="0" aria-label="${ri + 1}세트 ${escHtml(ex.name)} 추가 중량"><span>kg</span></label>`
                       : ''
                   }</div>`,
               )
@@ -4919,6 +4919,46 @@ $('circuitCard').addEventListener('click', (event) => {
   }
 });
 
+/* 서킷 종목 순서: 이름 칸을 끌어서 좌우로 옮긴다 (마우스·터치 모두) */
+{
+  let drag = null;
+  const card = $('circuitCard');
+  card.addEventListener('pointerdown', (e) => {
+    const head = e.target.closest('.circuit-head.is-draggable');
+    if (!head) return;
+    e.preventDefault();
+    drag = { from: Number(head.dataset.cxCol), to: Number(head.dataset.cxCol), head, x0: e.clientX };
+    head.setPointerCapture?.(e.pointerId);
+    head.classList.add('is-dragging');
+  });
+  card.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    drag.head.style.transform = `translateX(${e.clientX - drag.x0}px)`;
+    const heads = [...card.querySelectorAll('.circuit-head[data-cx-col]')];
+    let to = drag.from;
+    heads.forEach((h) => {
+      const r = h.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right) to = Number(h.dataset.cxCol);
+    });
+    drag.to = to;
+    heads.forEach((h) => h.classList.toggle('is-drop', Number(h.dataset.cxCol) === to && to !== drag.from));
+  });
+  const end = () => {
+    if (!drag) return;
+    const { from, to } = drag;
+    drag = null;
+    if (from === to) return renderCircuit();
+    const ids = circuitMembers().map((m) => m.id);
+    const [moved] = ids.splice(from, 1);
+    ids.splice(to, 0, moved);
+    circuitState.members = [...ids, ...(circuitState.members || []).filter((x) => !ids.includes(x))];
+    circuitState.touched = true;
+    renderCircuit();
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+}
+
 $('circuitCard').addEventListener('input', (event) => {
   const input = event.target.closest('[data-cx-round]');
   if (!input) return;
@@ -4926,9 +4966,9 @@ $('circuitCard').addEventListener('input', (event) => {
   const row = circuitState.rounds[ri];
   const k = input.dataset.cxEx;
   if (row && k.endsWith('@kg')) {
-    // 같은 종목은 모든 세트가 같은 중량으로 (완료한 세트 포함)
+    // 같은 종목은 아직 안 한 세트도 같은 중량으로 (완료한 세트는 그때 든 무게 그대로)
     circuitState.rounds.forEach((r, j) => {
-      if (j === ri) return;
+      if (j === ri || circuitState.done.has(j)) return;
       {
         r[k] = input.value;
         const el = $('circuitCard').querySelector(`input[data-cx-round="${j}"][data-cx-ex="${CSS.escape(k)}"]`);
