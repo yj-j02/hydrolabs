@@ -4926,12 +4926,10 @@ $('circuitCard').addEventListener('input', (event) => {
   const row = circuitState.rounds[ri];
   const k = input.dataset.cxEx;
   if (row && k.endsWith('@kg')) {
-    // 같은 종목의 다른 세트도 같은 중량으로: 비어 있거나 0이거나, 방금까지 같은 값이던 칸만 따라 바뀐다
-    const old = row[k] ?? '';
+    // 같은 종목은 모든 세트가 같은 중량으로 (완료한 세트 포함)
     circuitState.rounds.forEach((r, j) => {
-      if (j === ri || circuitState.done.has(j)) return; // 이미 완료한 세트는 그대로
-      const v = r[k] ?? '';
-      if (v === '' || Number(v) === 0 || v === old) {
+      if (j === ri) return;
+      {
         r[k] = input.value;
         const el = $('circuitCard').querySelector(`input[data-cx-round="${j}"][data-cx-ex="${CSS.escape(k)}"]`);
         if (el) el.value = input.value;
