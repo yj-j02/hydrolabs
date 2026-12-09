@@ -133,6 +133,7 @@ function inkCrop(canvas, b) {
   og.fillRect(0, 0, out.width, out.height);
   og.imageSmoothingEnabled = true;
   og.drawImage(src, P, P, Math.round(sw * K), Math.round(sh * K));
+  out.bg = bg;
   return out;
 }
 
@@ -209,24 +210,48 @@ export async function recognizeTimetable(file, onStatus = () => {}) {
     const d = res.data;
     words = d.words || (d.blocks || []).flatMap((b) => (b.paragraphs || []).flatMap((p) => (p.lines || []).flatMap((l) => l.words || [])));
     words = words.filter((w) => w.text && w.text.trim());
-    // 수업 블록은 한 칸씩 따로 읽으면 훨씬 정확하다
+    // 수업 블록은 한 칸씩 따로 읽으면 훨씬 정확하다. 같은 과목(같은 색·같은 높이)이 여러 요일에 있으면 다수결로 고른다
     await worker.setParameters({ tessedit_pageseg_mode: '6' });
+    const readBlock = async (b) => {
+      const crop = inkCrop(canvas, b);
+      b.bg = crop.bg;
+      try {
+        const r = await worker.recognize(crop, {}, { blocks: true });
+        const dd = r.data;
+        let ls = dd.lines || (dd.blocks || []).flatMap((bl) => (bl.paragraphs || []).flatMap((p) => p.lines || []));
+        ls = ls.map((l) => ({ t: tidyLine(l.text || '') })).filter((l) => l.t.replace(/[^가-힣A-Za-z0-9]/g, '').length >= 1);
+        if (!ls.length) ls = (dd.text || '').split('\n').map((t) => ({ t: tidyLine(t) })).filter((l) => l.t.replace(/[^가-힣A-Za-z0-9]/g, '').length >= 1);
+        return ls;
+      } catch {
+        return [];
+      }
+    };
+    const results = new Map();
     let i = 0;
     for (const b of blocksRaw) {
       i++;
       onStatus(`수업 이름을 읽는 중… ${i}/${blocksRaw.length}`);
-      try {
-        const r = await worker.recognize(inkCrop(canvas, b), {}, { blocks: true });
-        const dd = r.data;
-        let ls = dd.lines || (dd.blocks || []).flatMap((bl) => (bl.paragraphs || []).flatMap((p) => p.lines || []));
-        ls = ls
-          .map((l) => ({ t: tidyLine(l.text || ''), h: l.bbox ? l.bbox.y1 - l.bbox.y0 : 0 }))
-          .filter((l) => l.t.replace(/[^가-힣A-Za-z0-9]/g, '').length >= 1);
-        if (!ls.length) ls = (dd.text || '').split('\n').map((t) => ({ t: tidyLine(t), h: 0 })).filter((l) => l.t.replace(/[^가-힣A-Za-z0-9]/g, '').length >= 1);
-        blockTexts.set(b, ls);
-      } catch {
-        blockTexts.set(b, []);
+      results.set(b, await readBlock(b));
+    }
+    // 그룹: 배경색이 비슷하고 시간대(높이)가 같은 블록
+    const keyOf = (b) => `${b.bg.map((v) => Math.round(v / 24)).join(',')}|${Math.round(b.y0 / 10)}|${Math.round(b.y1 / 10)}`;
+    const groups = new Map();
+    for (const b of blocksRaw) {
+      const k = keyOf(b);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(b);
+    }
+    for (const g of groups.values()) {
+      const tally = new Map();
+      for (const b of g) {
+        const sig = results.get(b).map((l) => l.t).join('\n');
+        if (sig) tally.set(sig, (tally.get(sig) || 0) + 1);
       }
+      if (!tally.size) continue;
+      // 가장 많이 나온 결과(동률이면 글자가 더 많은 쪽)
+      const best = [...tally.entries()].sort((a, c) => c[1] - a[1] || c[0].length - a[0].length)[0][0];
+      const lines = best.split('\n').map((t) => ({ t }));
+      for (const b of g) blockTexts.set(b, lines);
     }
   } finally {
     await worker.terminate();
@@ -284,18 +309,19 @@ export async function recognizeTimetable(file, onStatus = () => {}) {
   // ---- 시각 변환 ----
   let toHour;
   if (axis) {
-    // 눈금 숫자가 줄의 위쪽에 있는지 가운데에 있는지 몰라서, 블록 가장자리가 :00/:30에 가장 잘 맞는 보정값을 고른다
-    const edges = blocks.flatMap((b) => [b.y0, b.y1]);
+    // 눈금 숫자는 줄보다 조금 아래(약 9분 지점)에 찍혀 있어서 숫자 기준 시각보다 실제가 늦다., 블록 가장자리가 15분 눈금(:00/:15/:30/:45)에 가장 잘 맞는 보정값을 고른다
+    // 수업 시작은 보통 :00/:15/:30/:45인데 끝(예: 17:50)은 아닐 때가 많아서 시작선만 기준으로 삼는다
+    const edges = blocks.map((b) => b.y0);
     let bestD = 0;
     let bestErr = Infinity;
-    for (let d = -15; d <= 15; d += 1) {
+    for (let d = -6; d <= 23; d += 1) {
       const err = edges.reduce((a, y) => {
         const h = axis.a * y + axis.b + d / 60;
-        const frac = (h * 2) % 1;
-        const dist = Math.min(frac, 1 - frac) / 2; // 시간 단위(30분 눈금까지 거리)
+        const frac = (h * 4) % 1;
+        const dist = Math.min(frac, 1 - frac) / 4;
         return a + dist * dist;
-      }, 0);
-      if (err < bestErr - 1e-9) {
+      }, 0) + 1e-6 * (d - 8) * (d - 8);
+      if (err < bestErr - 1e-12) {
         bestErr = err;
         bestD = d;
       }
@@ -318,9 +344,8 @@ export async function recognizeTimetable(file, onStatus = () => {}) {
     let place = '';
     if (lns.length >= 2) {
       const last = lns[lns.length - 1];
-      const first = lns[0];
-      const smaller = last.h && first.h && last.h < first.h * 0.88;
-      if (last.t.length <= 16 && (smaller || /(\d|관|호|실|강의동)/.test(last.t))) place = lns.pop().t;
+      // 강의실은 보통 숫자(14-115, 12-108)나 관·호·실이 들어간다. 숫자 없는 마지막 줄은 줄바꿈된 과목명으로 본다
+      if (last.t.length <= 16 && /(\d|관|호|실|강의동)/.test(last.t)) place = lns.pop().t;
     }
     // 좁은 칸에서 이름이 글자 단위로 줄바꿈되므로, 한글끼리 이어지는 줄은 공백 없이 붙인다
     let title = lns.reduce((acc, l) => (acc && /[가-힣]$/.test(acc) && /^[가-힣]/.test(l.t) ? acc + l.t : acc ? `${acc} ${l.t}` : l.t), '').trim();

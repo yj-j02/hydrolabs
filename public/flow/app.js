@@ -76,6 +76,8 @@ let items = load('items', null);
 const DEFAULT_CLIENT_ID = '887841056596-38uspm2ckuoiqe1e4jbu037kqqiaekpo.apps.googleusercontent.com';
 let settings = { clientId: '', useGmail: true, gmailQuery: G.DEFAULT_QUERY, notify: false, ...load('settings', {}) };
 if (!settings.clientId) settings.clientId = DEFAULT_CLIENT_ID;
+// 시간표 학기 기간 (예준 님이 알려준 값으로 시작, 시간표 창에서 추가·삭제)
+if (!Array.isArray(settings.terms)) settings.terms = [{ name: '2026-2학기', from: '2026-09-01', until: '2026-12-21' }, { name: '계절학기', from: '2026-12-22', until: '2027-01-13' }];
 let gcal = load('gcal', { fetchedAt: 0, events: [] });
 let inbox = load('inbox', { items: [], dismissed: [] });
 let filter = load('filter', 'all');
@@ -83,6 +85,9 @@ let warpH = 0;
 let showDone = false;
 let showAllVessels = false;
 let weekSel = null;
+let agendaDays = Number(load('agendaDays', 14)) || 14;
+let agendaAll = false;
+let collapsed = load('collapsed', {});
 let tab = load('tab', 'dash');
 let calCursor = null; // 보고 있는 달(그 달 1일 ms)
 let calSel = null; // 선택한 날(자정 ms)
@@ -190,7 +195,8 @@ function occurrences(from, to) {
   }
   return out.sort((a, b) => a.start - b.start);
 }
-const isExam = (o) => o.cat === 'school' && /(시험|고사|exam|テスト|試験|퀴즈)/i.test(o.title);
+const EXAM_RE = /(시험|고사|기말|중간|exam|midterm|final|テスト|試験|퀴즈|quiz)/i;
+const isExam = (o) => o.cat === 'school' && EXAM_RE.test(o.title);
 // 30시간 넘게 이어지면 여행(며칠짜리), 20~30시간이면 '종일' 일정(할 일 메모·기념일 등). 종일 일정은 작업 시간으로 계산하지 않는다
 const isTrip = (o) => o.end - o.start >= 30 * HOUR;
 const isAllDay = (o) => o.end - o.start >= 20 * HOUR && !isTrip(o);
@@ -262,9 +268,12 @@ function render() {
     return renderTop();
   }
   renderHero();
+  renderExams();
+  renderAgenda();
   renderVessels();
   renderWeek();
   renderRiver();
+  applyCollapse();
   renderToday();
   renderRoutines();
   renderInbox();
@@ -511,6 +520,111 @@ function renderWeek() {
     <div class="wlegend"><span><i style="background:#1c457a"></i>고정 일정(수업·근로·약속)</span><span><i style="background:#86bcff"></i>마감 작업(예상 소요)</span><span><i class="dash"></i>하루 ${capLabel()}</span></div>
     ${weekSel != null && days[weekSel] ? weekDetail(days[weekSel]) : '<p class="wk-hint">물통을 누르면 그날 무엇이 쌓였는지 볼 수 있어요.</p>'}
     ${warn.length ? `<ul class="warns">${warn.map((w) => `<li>⚠ ${esc(w)}</li>`).join('')}</ul>` : '<p class="ok-line">이번 주엔 넘치는 날이 없어요.</p>'}`;
+}
+
+
+/* ---------------- 시험 D-day · 다가오는 일정 ---------------- */
+const dday = (t) => Math.round((startOfDay(t) - startOfDay(now())) / DAY);
+const ddLabel = (n) => (n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : `D+${-n}`);
+const ddTone = (n) => (n <= 1 ? 'crit' : n <= 3 ? 'hot' : n <= 7 ? 'warm' : n <= 14 ? 'calm' : 'far');
+function upcomingExams(days = 90) {
+  const t0 = startOfDay(now());
+  const seen = new Set();
+  const out = [];
+  for (const o of occurrences(t0, t0 + days * DAY).filter(passFilter)) {
+    if (!isExam(o) || isTrip(o)) continue;
+    const k = `${o.title}|${dayKey(o.start)}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ title: o.title, at: o.start, id: o.item?.id });
+  }
+  for (const it of openDeadlines().filter(passFilter)) {
+    if (it.cat !== 'school' || !EXAM_RE.test(it.title)) continue;
+    const at = parseLocal(it.due);
+    if (at < t0 || at > t0 + days * DAY) continue;
+    const k = `${it.title}|${dayKey(at)}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ title: it.title, at, id: it.id, dl: true });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+function renderExams() {
+  const ex = upcomingExams();
+  const el = $('examStrip');
+  el.hidden = !ex.length;
+  if (!ex.length) return;
+  el.innerHTML = `<div class="ex-head"><b>시험 D-day</b><small>시험은 미리미리 · 가까울수록 빨개져요</small></div>
+    <div class="ex-list">${ex
+      .slice(0, 8)
+      .map((e) => {
+        const n = dday(e.at);
+        return `<div class="ex-chip is-${ddTone(n)}" ${e.id ? `data-edit="${e.id}"` : ''}><b class="ex-dd">${ddLabel(n)}</b><span>${esc(e.title)}</span><small>${fmtMD(e.at)}${e.dl ? ` ${fmtHM(e.at)}` : new Date(e.at).getHours() || new Date(e.at).getMinutes() ? ` ${fmtHM(e.at)}` : ''}</small></div>`;
+      })
+      .join('')}</div>`;
+}
+function renderAgenda() {
+  const t0 = startOfDay(now());
+  const end = t0 + agendaDays * DAY;
+  const entries = [];
+  for (const o of occurrences(now() - 0, end).filter(passFilter)) {
+    const stay = isStay(o);
+    if (o.end <= now() && !isTrip(o)) continue; // 이미 끝난 오늘 일정은 뺀다
+    const trip = isTrip(o);
+    const at = Math.max(o.start, startOfDay(now()));
+    entries.push({ at, kind: trip ? 'trip' : stay ? 'stay' : 'ev', o });
+  }
+  for (const it of openDeadlines().filter(passFilter)) {
+    const due = parseLocal(it.due);
+    if (due >= now() && due < end) entries.push({ at: due, kind: 'dl', it });
+  }
+  entries.sort((a, b) => a.at - b.at || (a.kind === 'dl') - (b.kind === 'dl'));
+  const days = new Map();
+  entries.forEach((e) => {
+    const k = dayKey(e.at);
+    if (!days.has(k)) days.set(k, []);
+    days.get(k).push(e);
+  });
+  $('agRange').innerHTML = [7, 14, 30].map((n) => `<button type="button" class="schip${agendaDays === n ? ' is-on' : ''}" data-ag-days="${n}">${n}일</button>`).join('');
+  if (!entries.length) {
+    $('agenda').innerHTML = '<p class="empty">이 기간에는 일정도 마감도 없어요. 푹 쉬세요 🌊</p>';
+    return;
+  }
+  const LIMIT = 9;
+  let count = 0;
+  let html = '';
+  for (const [k, list] of days) {
+    if (!agendaAll && count >= LIMIT) break;
+    const d = new Date(`${k}T00:00`);
+    const n = dday(d.getTime());
+    const label = n === 0 ? '오늘' : n === 1 ? '내일' : n === 2 ? '모레' : `${WD[d.getDay()]}요일`;
+    html += `<div class="ag-day"><h4><b>${label}</b><small>${fmtMD(d.getTime())}${n > 1 ? ` · ${n}일 뒤` : ''}</small></h4>`;
+    for (const e of list) {
+      if (!agendaAll && count >= LIMIT) break;
+      count++;
+      if (e.kind === 'dl') {
+        const st = stageOf(leftMs(e.it) / HOUR);
+        const exam = e.it.cat === 'school' && EXAM_RE.test(e.it.title);
+        html += `<div class="ag-row is-dl" data-edit="${e.it.id}"><span class="ag-t"><i class="ag-dot" style="background:${STAGES[st].c1}"></i>${fmtHM(e.at)}</span><b>${esc((e.it.company ? `${e.it.company} ` : '') + e.it.title)}</b>${exam ? `<em class="ag-dd is-${ddTone(n)}">${ddLabel(n)}</em>` : '<em class="ag-tag">마감</em>'}</div>`;
+      } else {
+        const o = e.o;
+        const exam = isExam(o);
+        const when = e.kind === 'trip' ? '여행' : e.kind === 'stay' ? '종일' : fmtHM(o.start);
+        const extra = e.kind === 'trip' ? ` <small>${fmtMD(o.start)}~${fmtMD(o.end - 1)}</small>` : e.kind === 'ev' ? ` <small>~${fmtHM(o.end)}</small>` : '';
+        html += `<div class="ag-row cat-${o.cat}${e.kind === 'stay' || e.kind === 'trip' ? ' is-stay' : ''}" ${o.item ? `data-edit="${o.item.id}"` : ''}><span class="ag-t">${when}</span><b>${catIcon(o.cat, 12)} ${esc(o.title)}${extra}</b>${exam ? `<em class="ag-dd is-${ddTone(dday(o.start))}">${ddLabel(dday(o.start))}</em>` : ''}</div>`;
+      }
+    }
+    html += '</div>';
+  }
+  if (!agendaAll && entries.length > count) html += `<button type="button" class="vmore ag-more" data-ag-more="1">＋ ${entries.length - count}개 더 보기</button>`;
+  else if (agendaAll && entries.length > LIMIT) html += '<button type="button" class="vmore ag-more" data-ag-more="0">접기</button>';
+  $('agenda').innerHTML = html;
+}
+function applyCollapse() {
+  const r = Boolean(collapsed.river);
+  $('river').hidden = r;
+  $('riverToggle').textContent = r ? '보이기' : '숨기기';
+  $('riverToggle').closest('.card').classList.toggle('is-collapsed', r);
 }
 
 /* 14일 강 */
@@ -1327,12 +1441,38 @@ function renderTT() {
   $('ttCount').textContent = ttRows.length ? `${n}개 추가 가능` : '';
   $('ttApply').disabled = !n;
 }
+function applyTerm(x) {
+  $('ttTerm').value = x.name;
+  const t = new Date(now());
+  const monday = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7));
+  $('ttFrom').value = x.from || dayKey(monday.getTime());
+  $('ttUntil').value = x.until || '';
+}
+function renderTerms() {
+  const terms = settings.terms || [];
+  const name = $('ttTerm').value.trim();
+  $('ttTerms').innerHTML =
+    terms
+      .map((x, i) => `<span class="tt-term${x.name === name ? ' on' : ''}"><button type="button" data-term="${i}"><b>${esc(x.name)}</b><small>${x.from ? x.from.slice(5).replace('-', '/') : '지금'} ~ ${x.until ? x.until.slice(2).replace(/-/g, '.') : '계속'}</small></button><i data-term-del="${i}" role="button" aria-label="${esc(x.name)} 기간 삭제">✕</i></span>`)
+      .join('') || '<small class="hint">아직 저장된 학기가 없어요. 이름과 기간을 넣고 추가하면 다음에 한 번에 고를 수 있어요.</small>';
+  // 이미 등록한 시간표
+  const groups = new Map();
+  (items || []).filter((it) => it.source === 'timetable').forEach((it) => groups.set(it.term || '시간표', (groups.get(it.term || '시간표') || 0) + 1));
+  $('ttSaved').innerHTML = groups.size
+    ? `<h4>등록된 시간표</h4>${[...groups].map(([n, c]) => `<div class="tt-saved-row"><span><b>${esc(n)}</b> · 일정 ${c}개</span><button type="button" class="ghost" data-term-clear="${esc(n)}">전부 지우기</button></div>`).join('')}`
+    : '';
+}
 function openTimetable() {
   ttRows = [];
   const t = new Date(now());
   const monday = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7));
   $('ttFrom').value = dayKey(monday.getTime());
   $('ttUntil').value = '';
+  $('ttTerm').value = '';
+  const today = dayKey(now());
+  const cur = (settings.terms || []).find((x) => (!x.from || x.from <= today) && (!x.until || x.until >= today));
+  if (cur) applyTerm(cur);
+  renderTerms();
   $('ttStatus').hidden = true;
   $('ttWarns').hidden = true;
   ttRows.push(ttBlank());
@@ -1361,6 +1501,36 @@ async function ttHandleFile(file) {
   }
 }
 $('ttBtn').onclick = openTimetable;
+$('ttTerm').addEventListener('input', renderTerms);
+$('ttTerms').addEventListener('click', (e) => {
+  const del = e.target.closest('[data-term-del]');
+  if (del) {
+    settings = { ...settings, terms: settings.terms.filter((_, i) => i !== Number(del.dataset.termDel)) };
+    save('settings', settings);
+    return renderTerms();
+  }
+  const b = e.target.closest('[data-term]');
+  if (b) {
+    applyTerm(settings.terms[Number(b.dataset.term)]);
+    renderTerms();
+  }
+});
+$('ttSaved').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-term-clear]');
+  if (!b) return;
+  if (b.dataset.armed !== '1') {
+    b.dataset.armed = '1';
+    b.textContent = '정말 지울까요? 한 번 더';
+    return;
+  }
+  const n = b.dataset.termClear;
+  const before = items.length;
+  items = items.filter((it) => !(it.source === 'timetable' && (it.term || '시간표') === n));
+  persist();
+  render();
+  renderTerms();
+  toast(`${n} 일정 ${before - items.length}개를 지웠어요`);
+});
 $('ttDrop').addEventListener('click', () => $('ttFile').click());
 $('ttDrop').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' || e.key === ' ') $('ttFile').click();
@@ -1422,6 +1592,7 @@ $('ttRows').addEventListener('click', (e) => {
 $('ttApply').onclick = () => {
   const from = parseLocal($('ttFrom').value) ?? startOfDay(now());
   const until = $('ttUntil').value ? `${$('ttUntil').value}T23:59` : undefined;
+  const termName = $('ttTerm').value.trim();
   const add = ttRows
     .filter((r) => r.on && r.title.trim() && r.days.length && r.start < r.end && !ttDup(r))
     .map((r) => {
@@ -1431,12 +1602,22 @@ $('ttApply').onclick = () => {
       const k = dayKey(d);
       const it = { id: uid(), createdAt: now(), kind: 'event', cat: r.cat, title: r.title.trim(), start: `${k}T${r.start}`, end: `${k}T${r.end}`, repeat: [...r.days].sort(), source: 'timetable' };
       if (until) it.until = until;
+      if (termName) it.term = termName;
       if (r.place?.trim()) it.note = r.place.trim();
       return it;
     });
   if (!add.length) return toast('추가할 새 일정이 없어요 (이미 있는 건 건너뛰어요)');
   items = [...(items || []), ...add];
   persist();
+  if (termName) {
+    const rec = { name: termName, from: $('ttFrom').value, until: $('ttUntil').value };
+    const rest = (settings.terms || []).filter((x) => x.name !== termName);
+    // 기존 학기를 다시 쓰는 경우 시작일을 '이번 주 월요일'로 덮어쓰지 않는다
+    const old = (settings.terms || []).find((x) => x.name === termName);
+    if (old && !old.from) rec.from = '';
+    settings = { ...settings, terms: [...rest, rec].sort((a, b) => (a.until || '9').localeCompare(b.until || '9')) };
+    save('settings', settings);
+  }
   $('ttDialog').close();
   render();
   toast(`고정 일정 ${add.length}개를 추가했어요`);
@@ -1449,6 +1630,23 @@ document.addEventListener('click', (e) => {
   if (close) {
     close.closest('dialog')?.close();
     return;
+  }
+  const col = t.closest('[data-collapse]');
+  if (col) {
+    collapsed = { ...collapsed, [col.dataset.collapse]: !collapsed[col.dataset.collapse] };
+    save('collapsed', collapsed);
+    return applyCollapse();
+  }
+  const agd = t.closest('[data-ag-days]');
+  if (agd) {
+    agendaDays = Number(agd.dataset.agDays);
+    save('agendaDays', agendaDays);
+    return renderAgenda();
+  }
+  const agm = t.closest('[data-ag-more]');
+  if (agm) {
+    agendaAll = agm.dataset.agMore === '1';
+    return renderAgenda();
   }
   const nl = t.closest('[data-noload]');
   if (nl) {
@@ -1593,8 +1791,8 @@ async function syncGoogle(interactive) {
   try {
     $('googleBtn').classList.add('is-busy');
     await G.connect(settings.clientId, { gmail: settings.useGmail, interactive });
-    const from = startOfDay(Date.now()) - DAY;
-    const events = await G.fetchCalendar(from, from + 31 * DAY);
+    const from = startOfDay(Date.now()) - 180 * DAY; // 지난 6개월 기록도 가져와서 달력·기록에서 볼 수 있게
+    const events = await G.fetchCalendar(from, startOfDay(Date.now()) + 120 * DAY);
     gcal = { fetchedAt: Date.now(), events };
     save('gcal', gcal);
     let found = 0;

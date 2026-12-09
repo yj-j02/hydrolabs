@@ -94,7 +94,7 @@ export async function fetchCalendar(fromMs, toMs) {
     timeMax: new Date(toMs).toISOString(),
     singleEvents: 'true',
     orderBy: 'startTime',
-    maxResults: '250',
+    maxResults: '2500',
   });
   const data = await api(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${p}`);
   return (data.items || [])

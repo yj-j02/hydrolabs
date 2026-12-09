@@ -7,7 +7,7 @@
   <title>flow · hydro labs</title>
   <link rel="icon" href="../logos/flow_app_icon.svg?v=20261208-flow">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261209-f5">
+  <link rel="stylesheet" href="style.css?v=20261209-g1">
 </head>
 <body>
   <header class="topbar">
@@ -55,6 +55,15 @@
     <div class="layout" id="dash">
       <div class="col-main">
         <section id="hero" class="hero" data-o="1"></section>
+        <section id="examStrip" class="exam-strip" data-o="1" hidden></section>
+
+        <section class="card" data-o="2" id="agendaCard">
+          <div class="card-head">
+            <div><p class="kicker">UPCOMING</p><h2>다가오는 일정 <small>급한 마감이 없어도 앞으로를 한눈에</small></h2></div>
+            <div class="ag-range" id="agRange"></div>
+          </div>
+          <div id="agenda"></div>
+        </section>
 
         <section class="card" data-o="3">
           <div class="card-head">
@@ -78,6 +87,7 @@
         <section class="card" data-o="5">
           <div class="card-head">
             <div><p class="kicker">TIME RIVER</p><h2>앞으로 14일 <small>마감이 물방울처럼 '지금' 쪽으로 흘러와요</small></h2></div>
+            <button type="button" class="ghost" id="riverToggle" data-collapse="river">숨기기</button>
           </div>
           <div class="river-wrap" id="river"></div>
         </section>
@@ -215,10 +225,14 @@
       <ul class="warns tt-warns" id="ttWarns" hidden></ul>
       <div class="tt-head"><h4>추가할 고정 일정</h4><button type="button" class="ghost" id="ttAddRow">＋ 직접 한 줄 추가</button></div>
       <div class="tt-rows" id="ttRows"></div>
+      <h4>학기·기간</h4>
+      <div class="tt-terms" id="ttTerms"></div>
+      <label class="field"><span>학기 이름 (선택 · 예: 2026-2학기, 계절학기)</span><input id="ttTerm" placeholder="학기 이름"></label>
       <div class="row2">
         <label class="field"><span>시작일 (이 날부터 반복)</span><input type="date" id="ttFrom"></label>
         <label class="field"><span>종료일 (선택 · 학기 마지막 날)</span><input type="date" id="ttUntil"></label>
       </div>
+      <div id="ttSaved" class="tt-saved"></div>
     </div>
     <div class="modal-foot">
       <span class="hint" id="ttCount"></span>
@@ -281,6 +295,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="app.js?v=20261209-f8"></script>
+  <script type="module" src="app.js?v=20261209-g1"></script>
 </body>
 </html>
