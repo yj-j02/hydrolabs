@@ -559,7 +559,7 @@ function renderExams() {
       .slice(0, 8)
       .map((e) => {
         const n = dday(e.at);
-        return `<div class="ex-chip is-${ddTone(n)}" ${e.id ? `data-edit="${e.id}"` : ''}><b class="ex-dd">${ddLabel(n)}</b><span>${esc(e.title)}</span><small>${fmtMD(e.at)}${e.dl ? ` ${fmtHM(e.at)}` : new Date(e.at).getHours() || new Date(e.at).getMinutes() ? ` ${fmtHM(e.at)}` : ''}</small></div>`;
+        return `<div class="ex-chip is-${ddTone(n)}" ${e.id ? `data-edit="${e.id}"` : ''}><b class="ex-dd">${n <= 0 ? '<i class="ex-live"></i>' : ''}${ddLabel(n)}</b><span>${esc(e.title)}</span><small>${fmtMD(e.at)}${e.dl ? ` ${fmtHM(e.at)}` : new Date(e.at).getHours() || new Date(e.at).getMinutes() ? ` ${fmtHM(e.at)}` : ''}</small></div>`;
       })
       .join('')}</div>`;
 }
@@ -1444,7 +1444,17 @@ function renderTT() {
 }
 /* 인식 결과를 시간표 모양으로 다시 그려서 원본 캡처와 나란히 보여준다 */
 let ttImgUrl = '';
-const TT_PAL = ['#ff8a80', '#ffb74d', '#ffd54f', '#aed581', '#4dd0e1', '#64b5f6', '#9575cd', '#f06292', '#a1887f', '#90a4ae'];
+// hydro 톤: 물빛 계열(파랑·남색·청록)만 쓰고, 연한 바탕 + 진한 왼쪽 선 + 남색 글씨로 정돈
+const TT_PAL = [
+  ['#e7f0ff', '#1b64da', '#0e3a80'],
+  ['#e4f6f8', '#1a9aa8', '#0c4a52'],
+  ['#ecebff', '#5b5bd6', '#2d2a7a'],
+  ['#e6f4ff', '#3a8fd9', '#123f66'],
+  ['#e3f3ee', '#2a9d7c', '#0f4a3a'],
+  ['#eef2f8', '#4a5d7a', '#1f2a3d'],
+  ['#e9eefc', '#2f4fb5', '#152a66'],
+  ['#e2f2fb', '#1789c2', '#0b3d58'],
+];
 const ttColor = (t) => TT_PAL[[...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % TT_PAL.length];
 function renderTTPreview() {
   const el = $('ttPreview');
@@ -1471,7 +1481,7 @@ function renderTTPreview() {
           const ci = cols.indexOf(d);
           const top = ((x.s - h0 * 60) / 60) * PX;
           const ht = ((x.e - x.s) / 60) * PX;
-          return `<button type="button" class="ttp-b${x.r.on ? '' : ' is-off'}${x.r.unsure ? ' is-unsure' : ''}" data-ttp="${x.i}" style="left:calc(${ci} * 100% / ${cols.length} + 1px);width:calc(100% / ${cols.length} - 2px);top:${top}px;height:${ht - 1}px;background:${ttColor(x.r.title)}" title="${esc(x.r.title)} ${x.r.start}~${x.r.end}"><b>${esc(x.r.title)}</b>${ht > 34 ? `<small>${x.r.start}</small>` : ''}${ht > 52 && x.r.place ? `<small>${esc(x.r.place)}</small>` : ''}</button>`;
+          return `<button type="button" class="ttp-b${x.r.on ? '' : ' is-off'}${x.r.unsure ? ' is-unsure' : ''}" data-ttp="${x.i}" style="left:calc(${ci} * 100% / ${cols.length} + 1px);width:calc(100% / ${cols.length} - 2px);top:${top}px;height:${ht - 1}px;--bg:${ttColor(x.r.title)[0]};--ac:${ttColor(x.r.title)[1]};--tx:${ttColor(x.r.title)[2]}" title="${esc(x.r.title)} ${x.r.start}~${x.r.end}"><b>${esc(x.r.title)}</b>${ht > 34 ? `<small>${x.r.start}</small>` : ''}${ht > 52 && x.r.place ? `<small>${esc(x.r.place)}</small>` : ''}</button>`;
         }),
     )
     .join('');
