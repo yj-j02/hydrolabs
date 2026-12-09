@@ -3669,7 +3669,27 @@ $('firstRunForm').onsubmit = async (event) => {
 const REST_SEC_KEY = prefix + 'restSeconds';
 const REST_PRESETS = [30, 60, 90, 120, 150, 180];
 const RING_LEN = 2 * Math.PI * 88;
-const setGuide = { doneByKey: {}, rest: null, sheetOpen: false, customOpen: false };
+const setGuide = { doneByKey: {}, sheetOpen: false, customOpen: false };
+// 휴식 타이머도 새로고침 후 이어지게 저장
+{
+  const RK = 'overload.rest';
+  let rest = null;
+  try {
+    const r = JSON.parse(localStorage.getItem(RK) || 'null');
+    if (r && r.endsAt && Date.now() - r.endsAt < 10 * 60 * 1000) rest = r;
+  } catch {}
+  Object.defineProperty(setGuide, 'rest', {
+    get: () => rest,
+    set: (v) => {
+      rest = v;
+      try {
+        if (v) localStorage.setItem(RK, JSON.stringify(v));
+        else localStorage.removeItem(RK);
+      } catch {}
+    },
+    enumerable: true,
+  });
+}
 
 function getRestSeconds() {
   const n = Number(localStorage.getItem(REST_SEC_KEY));
@@ -3691,9 +3711,52 @@ function guideKey() {
   return id + ':' + today;
 }
 
+/* 세트 완료 표시도 저장: 새로고침해도 '1세트 완료'가 남아 있게 (종목·날짜·계정별) */
+const doneStoreKey = (k) => `overload.setdone.${cloud.name || 'guest'}.${k}`;
+class SavedSet extends Set {
+  constructor(storeKey, init) {
+    super(init);
+    this.storeKey = storeKey;
+  }
+  persist() {
+    try {
+      if (this.size) localStorage.setItem(this.storeKey, JSON.stringify([...this]));
+      else localStorage.removeItem(this.storeKey);
+    } catch {}
+  }
+  add(v) {
+    super.add(v);
+    if (this.storeKey) this.persist();
+    return this;
+  }
+  delete(v) {
+    const r = super.delete(v);
+    if (this.storeKey) this.persist();
+    return r;
+  }
+  clear() {
+    super.clear();
+    if (this.storeKey) this.persist();
+  }
+}
 function guideDone() {
-  if (!setGuide.doneByKey[guideKey()]) setGuide.doneByKey[guideKey()] = new Set();
-  return setGuide.doneByKey[guideKey()];
+  const gk = guideKey();
+  if (!setGuide.doneByKey[gk]) {
+    const sk = doneStoreKey(gk);
+    let init = [];
+    try {
+      init = JSON.parse(localStorage.getItem(sk) || '[]');
+    } catch {}
+    setGuide.doneByKey[gk] = new SavedSet(sk, Array.isArray(init) ? init.filter(Number.isInteger) : []);
+    // 지난 날짜 기록은 정리
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const kk = localStorage.key(i);
+        if (kk && kk.startsWith('overload.setdone.') && !kk.endsWith(':' + today)) localStorage.removeItem(kk);
+      }
+    } catch {}
+  }
+  return setGuide.doneByKey[gk];
 }
 
 function fmtRest(sec) {
@@ -3979,6 +4042,7 @@ function tickRest() {
   const left = restLeftSec();
   if (left <= 0 && !r.alerted) {
     r.alerted = true;
+    setGuide.rest = r;
     playRestDone();
     if (r.exId === id) goToNextSet(r.nextIdx);
   }
