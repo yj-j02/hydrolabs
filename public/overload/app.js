@@ -3712,7 +3712,13 @@ function syncTopNav() {
 /* ==================== FIRST RUN (EMPTY START) ==================== */
 const FIRST_RUN_SUGGESTIONS = ['턱걸이', '푸쉬업', '딥스', '스쿼트', '벤치프레스', '데드리프트'];
 let firstRunNames = [];
-let firstRunDismissed = false;
+let firstRunDismissed = (() => {
+  try {
+    return sessionStorage.getItem('overload.firstRunBrowse') === '1';
+  } catch {
+    return false;
+  }
+})();
 
 function hasAnyExerciseData() {
   const shortKeys = cloud.name
@@ -3778,14 +3784,12 @@ $('firstRunDialog').addEventListener('click', (event) => {
     renderFirstRun();
   }
 });
-$('firstRunDefaults').onclick = async () => {
-  const ok = await persist(META_KEY, { items: DEFAULT_EXERCISES.map((d) => ({ ...d })) }, read(META_KEY));
-  if (!ok) {
-    showNotice('저장하지 못했어요. 잠시 후 다시 시도해 주세요.', true, $('firstRunNotice'));
-    return;
-  }
-  id = DEFAULT_EXERCISES[0].id;
-  localStorage.setItem(prefix + 'selected', id);
+$('firstRunDefaults').onclick = () => {
+  // 그냥 둘러보기: 아무것도 저장하지 않고 창만 닫는다 (기본 운동으로 화면을 구경할 수 있어요)
+  firstRunDismissed = true;
+  try {
+    sessionStorage.setItem('overload.firstRunBrowse', '1');
+  } catch {}
   $('firstRunDialog').close();
   render();
 };
