@@ -7,7 +7,7 @@
   <title>flow · hydro labs</title>
   <link rel="icon" href="../logos/flow_app_icon.svg?v=20261208-flow">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261209-f4">
+  <link rel="stylesheet" href="style.css?v=20261209-f5">
 </head>
 <body>
   <header class="topbar">
@@ -22,6 +22,7 @@
         <button type="button" class="chip" id="googleBtn"><i class="dot"></i><span>Google 연결</span></button>
         <button type="button" class="chip" id="notifyBtn">🔔<span class="hide-sm"> 알림</span></button>
         <button type="button" class="chip" id="settingsBtn" aria-label="설정">⚙</button>
+        <button type="button" class="chip" id="ttBtn">🗓<span class="hide-sm"> 시간표</span></button>
         <button type="button" class="chip is-dark" id="pasteBtn">📋<span class="hide-sm"> 붙여넣기</span></button>
         <button type="button" class="chip is-blue" id="addBtn">＋ 추가</button>
       </div>
@@ -197,6 +198,36 @@
     </div>
   </dialog>
 
+  <!-- 시간표(고정 일정) -->
+  <dialog id="ttDialog" class="modal wide">
+    <div class="modal-head">
+      <h3>시간표 · 고정 일정 추가</h3>
+      <button type="button" class="x" data-close>✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tt-drop" id="ttDrop" tabindex="0">
+        <b>에브리타임 시간표 캡처를 여기에 올리세요</b>
+        <span>클릭해서 고르거나, 끌어다 놓거나, 캡처 후 <kbd>Ctrl</kbd>+<kbd>V</kbd></span>
+        <small>글자 인식은 이 브라우저 안에서만 돼요. 이미지는 어디로도 올라가지 않아요. 처음 한 번은 인식 엔진(약 2MB)을 내려받느라 몇 초 걸려요.</small>
+        <input type="file" id="ttFile" accept="image/*" hidden>
+      </div>
+      <p class="tt-status" id="ttStatus" hidden></p>
+      <ul class="warns tt-warns" id="ttWarns" hidden></ul>
+      <div class="tt-head"><h4>추가할 고정 일정</h4><button type="button" class="ghost" id="ttAddRow">＋ 직접 한 줄 추가</button></div>
+      <div class="tt-rows" id="ttRows"></div>
+      <div class="row2">
+        <label class="field"><span>시작일 (이 날부터 반복)</span><input type="date" id="ttFrom"></label>
+        <label class="field"><span>종료일 (선택 · 학기 마지막 날)</span><input type="date" id="ttUntil"></label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="hint" id="ttCount"></span>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>취소</button>
+      <button type="button" class="btn primary" id="ttApply" disabled>선택한 것 추가</button>
+    </div>
+  </dialog>
+
   <!-- 설정 -->
   <dialog id="settingsDialog" class="modal">
     <div class="modal-head">
@@ -250,6 +281,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="app.js?v=20261209-f7"></script>
+  <script type="module" src="app.js?v=20261209-f8"></script>
 </body>
 </html>
