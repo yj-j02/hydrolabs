@@ -313,11 +313,20 @@ function renderHero() {
   const el = $('hero');
   const it = upcoming[0];
   if (!it) {
-    const next = occurrences(now(), now() + 7 * DAY).filter(passFilter)[0];
+    const t = now();
+    const occ = occurrences(t - DAY, t + 14 * DAY).filter(passFilter).filter((o) => !isTrip(o) && !isStay(o));
+    const live = occ.filter((o) => o.start <= t && t < o.end);
+    const next = occ.filter((o) => o.start > t).sort((a, b) => a.start - b.start)[0];
     el.className = 'hero is-far';
-    el.innerHTML = `<div class="hero-body"><p class="kicker">지금 급한 마감</p>
-      <div class="hero-title">급한 마감이 없어요 🌊</div>
-      <p class="hero-sub">${next ? `다음 일정: ${esc(next.title)} · ${fmtMD(next.start)} ${fmtHM(next.start)}` : '＋ 추가나 📋 붙여넣기로 마감을 넣어 보세요.'}</p>
+    el.innerHTML = `<div class="hero-body"><p class="kicker">급한 마감 없음 🌊 · 다음 일정까지</p>
+      ${
+        next
+          ? `<div class="hero-title">${catIcon(next.cat)} ${esc(next.title)}</div>
+      <div class="hero-clock" data-cd="${next.start}">${fmtClock(next.start - t)}</div>
+      <p class="hero-sub">${dday(next.start) === 0 ? '오늘' : dday(next.start) === 1 ? '내일' : fmtMD(next.start)} ${fmtHM(next.start)} 시작${next.item?.note ? ` · ${esc(next.item.note)}` : ''}</p>`
+          : '<div class="hero-title">앞으로 2주 동안 일정이 없어요</div><p class="hero-sub">＋ 추가나 📋 붙여넣기로 일정·마감을 넣어 보세요.</p>'
+      }
+      ${live.length ? `<p class="hero-live"><i class="live-dot"></i>지금 ${live.map((o) => `${esc(o.title)} <b>${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음</b>`).join(' · ')}</p>` : ''}
       ${overdue.length ? `<p class="hero-over">지난 마감 ${overdue.length}개 정리 필요</p>` : ''}</div>`;
     return;
   }
@@ -734,13 +743,39 @@ function renderToday() {
   const totalH = (24 - startH) * PX;
   let html = `<div class="tl" style="height:${totalH + 8}px">`;
   for (let h = startH; h <= 24; h++) html += `<div class="tl-hour" style="top:${(h - startH) * PX}px"><span>${pad2(h % 24)}</span></div>`;
+  // 겹치는 일정은 나란히(레인) 배치
+  const minDur = (26 / PX) * HOUR; // 화면에서 최소 높이만큼은 차지한다고 보고 겹침 판단
+  const lay = [...occ].sort((x, y) => x.start - y.start || y.end - x.end).map((o) => ({ o, s: Math.max(o.start, baseT), e: Math.max(o.end, Math.max(o.start, baseT) + minDur) }));
+  let cluster = [];
+  let clusterEnd = -Infinity;
+  const flush = () => {
+    const n = Math.max(1, ...cluster.map((x) => x.lane + 1));
+    cluster.forEach((x) => (x.n = n));
+    cluster = [];
+  };
+  for (const x of lay) {
+    if (x.s >= clusterEnd) {
+      flush();
+      clusterEnd = -Infinity;
+    }
+    const used = new Set(cluster.filter((y) => y.e > x.s).map((y) => y.lane));
+    let lane = 0;
+    while (used.has(lane)) lane++;
+    x.lane = lane;
+    cluster.push(x);
+    clusterEnd = Math.max(clusterEnd, x.e);
+  }
+  flush();
+  const laneOf = new Map(lay.map((x) => [x.o, x]));
   occ.forEach((o) => {
     const a = Math.max(o.start, d0 + startH * HOUR);
     const top = Y(a);
     const hgt = Math.max(22, Y(o.end) - top - 3);
+    const L = laneOf.get(o) || { lane: 0, n: 1 };
+    const pos = L.n > 1 ? `left:calc(4px + (100% - 8px) * ${L.lane} / ${L.n});right:auto;width:calc((100% - 8px) / ${L.n} - 3px);` : '';
     const past = o.end < t;
     const live = o.start <= t && t < o.end;
-    html += `<div class="tl-ev cat-${o.cat}${past ? ' is-past' : ''}${live ? ' is-live' : ''}${o.gcal ? ' is-gcal' : ''}" style="top:${Math.max(0, top) + 1}px;height:${hgt}px" ${o.item ? `data-edit="${o.item.id}"` : ''}>
+    html += `<div class="tl-ev cat-${o.cat}${past ? ' is-past' : ''}${live ? ' is-live' : ''}${o.gcal ? ' is-gcal' : ''}${hgt < 38 ? ' is-short' : ''}${L.n > 1 ? ' is-split' : ''}" style="${pos}top:${Math.max(0, top) + 1}px;height:${hgt}px" ${o.item ? `data-edit="${o.item.id}"` : ''}>
       <b>${live ? '<i class="live-dot"></i>' : ''}${catIcon(o.cat, 12)} ${esc(o.title)}</b><small>${fmtHM(o.start)}–${fmtHM(o.end)}${live ? ` · ${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음` : ''}${o.gcal ? ' · 캘린더' : ''}</small></div>`;
   });
   dues.forEach((it) => {
@@ -750,7 +785,7 @@ function renderToday() {
   html += `<div class="tl-now" style="top:${Y(t)}px"><span>${fmtHM(t)}</span></div></div>`;
   const liveNow = occAll.filter((o) => o.start <= t && t < o.end);
   const liveLine = liveNow.length
-    ? `<div class="live-line"><i class="live-dot"></i><div><b>지금 진행 중</b><span>${liveNow.map((o) => `${esc(o.title)} · ${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음`).join(' / ')}</span></div></div>`
+    ? `<div class="live-line"><i class="live-dot"></i><div><b>지금 진행 중</b>${liveNow.map((o) => `<span>${esc(o.title)} <em>${fmtMin(Math.max(1, Math.round((o.end - t) / 60000)))} 남음</em></span>`).join('')}</div></div>`
     : '';
   const allDayLine = allDays.length ? `<p class="allday-line"><b>머무는 일정·종일</b>${allDays.map((o) => `<span data-edit="${o.item?.id || ''}">${esc(o.title)}</span>`).join('')}</p>` : '';
   const tripLine = trips.length ? `<p class="trip-line">✈ ${esc(trips[0].title)} 중이에요</p>` : '';
@@ -1444,18 +1479,24 @@ function renderTT() {
 }
 /* 인식 결과를 시간표 모양으로 다시 그려서 원본 캡처와 나란히 보여준다 */
 let ttImgUrl = '';
-// hydro 톤: 물빛 계열(파랑·남색·청록)만 쓰고, 연한 바탕 + 진한 왼쪽 선 + 남색 글씨로 정돈
+// 과목마다 확실히 다른 색. 채도는 낮추고(연한 바탕 + 진한 왼쪽 선 + 진한 글씨) hydro의 파랑을 첫 색으로
 const TT_PAL = [
   ['#e7f0ff', '#1b64da', '#0e3a80'],
-  ['#e4f6f8', '#1a9aa8', '#0c4a52'],
-  ['#ecebff', '#5b5bd6', '#2d2a7a'],
-  ['#e6f4ff', '#3a8fd9', '#123f66'],
-  ['#e3f3ee', '#2a9d7c', '#0f4a3a'],
-  ['#eef2f8', '#4a5d7a', '#1f2a3d'],
-  ['#e9eefc', '#2f4fb5', '#152a66'],
-  ['#e2f2fb', '#1789c2', '#0b3d58'],
+  ['#e2f6f4', '#0f9b8e', '#0a4a44'],
+  ['#efeaff', '#6e56cf', '#33246e'],
+  ['#fff0e6', '#e07a2e', '#6b330a'],
+  ['#e6f6ea', '#2f9e55', '#144a27'],
+  ['#ffe9f0', '#d6457a', '#6b1636'],
+  ['#fff7dc', '#c99a00', '#5e4700'],
+  ['#e3f4fb', '#0b8fc4', '#06415c'],
+  ['#eef0f5', '#4a5d7a', '#1f2a3d'],
 ];
-const ttColor = (t) => TT_PAL[[...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % TT_PAL.length];
+let ttColorMap = new Map();
+const ttColor = (t) => {
+  const k = t.trim();
+  if (!ttColorMap.has(k)) ttColorMap.set(k, TT_PAL[ttColorMap.size % TT_PAL.length]);
+  return ttColorMap.get(k);
+};
 function renderTTPreview() {
   const el = $('ttPreview');
   const toM = (t) => (/^\d\d:\d\d$/.test(t || '') ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null);
@@ -1465,6 +1506,8 @@ function renderTTPreview() {
     return;
   }
   el.hidden = false;
+  ttColorMap = new Map(); // 목록 순서대로 과목마다 다른 색
+  ttRows.forEach((r) => r.title.trim() && ttColor(r.title));
   const order = [1, 2, 3, 4, 5, 6, 0];
   const used = new Set(rs.flatMap((x) => x.r.days));
   const cols = order.filter((d) => d >= 1 && d <= 5 ? true : used.has(d));
