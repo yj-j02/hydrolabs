@@ -36,33 +36,47 @@ async function loadBitmap(file) {
   }
 }
 
-/* 연결된 색 영역(수업 블록) 찾기: 작은 캔버스에서 채도 있는 픽셀을 묶는다 */
-function findBlocks(canvas) {
-  const SW = 480;
-  const scale = SW / canvas.width;
-  const SH = Math.round(canvas.height * scale);
+/* 연결된 색 영역(수업 블록) 찾기.
+   원본 이미지에서 바로 (확대하지 않고) 찾는다. 작은 캡처를 키우면 블록 사이 1px 틈이 뭉개져서 옆 칸과 붙어 버리기 때문.
+   또 '비슷한 색끼리만' 묶어서, 붙어 있는 다른 과목(다른 색) 블록이 하나로 합쳐지지 않게 한다. */
+function findBlocks(img, outW) {
+  const nw = img.naturalWidth || img.width;
+  const nh = img.naturalHeight || img.height;
+  const SW = Math.min(nw, 720);
+  const scale = SW / nw;
+  const SH = Math.round(nh * scale);
   const c = document.createElement('canvas');
   c.width = SW;
   c.height = SH;
   const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(canvas, 0, 0, SW, SH);
+  g.drawImage(img, 0, 0, SW, SH);
   const { data } = g.getImageData(0, 0, SW, SH);
-  const mask = new Uint8Array(SW * SH);
-  for (let i = 0; i < SW * SH; i++) {
-    const r = data[i * 4];
-    const gg = data[i * 4 + 1];
-    const b = data[i * 4 + 2];
-    const chroma = Math.max(r, gg, b) - Math.min(r, gg, b);
-    mask[i] = chroma >= 20 ? 1 : 0;
+  const N = SW * SH;
+  const mask = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    const r = data[i * 4], gg = data[i * 4 + 1], b = data[i * 4 + 2];
+    mask[i] = Math.max(r, gg, b) - Math.min(r, gg, b) >= 18 ? 1 : 0;
   }
-  const dil = mask; // 글자 구멍이 있어도 블록 바깥 테두리는 이어져 있어서 그대로 묶는다 (옆 열 블록과 붙지 않게 부풀리지 않음)
-  const seen = new Uint8Array(SW * SH);
+  const seen = new Uint8Array(N);
   const out = [];
   const stack = [];
+  const toOut = outW / SW; // 찾은 좌표 → OCR 캔버스 좌표
   for (let y = 0; y < SH; y++)
     for (let x = 0; x < SW; x++) {
       const idx = y * SW + x;
-      if (!dil[idx] || seen[idx]) continue;
+      if (!mask[idx] || seen[idx]) continue;
+      // 씨앗 주변 3x3 평균을 기준색으로
+      let mr = 0, mg = 0, mb = 0, k = 0;
+      for (let dy = 0; dy < 3 && y + dy < SH; dy++)
+        for (let dx = 0; dx < 3 && x + dx < SW; dx++) {
+          const q = ((y + dy) * SW + x + dx) * 4;
+          mr += data[q]; mg += data[q + 1]; mb += data[q + 2]; k++;
+        }
+      mr /= k; mg /= k; mb /= k;
+      const near = (p) => {
+        const q = p * 4;
+        return Math.abs(data[q] - mr) + Math.abs(data[q + 1] - mg) + Math.abs(data[q + 2] - mb) < 60;
+      };
       let x0 = x, x1 = x, y0 = y, y1 = y, area = 0;
       stack.push(idx);
       seen[idx] = 1;
@@ -75,22 +89,46 @@ function findBlocks(canvas) {
         if (px > x1) x1 = px;
         if (py < y0) y0 = py;
         if (py > y1) y1 = py;
-        if (px > 0 && dil[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack.push(p - 1); }
-        if (px < SW - 1 && dil[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack.push(p + 1); }
-        if (py > 0 && dil[p - SW] && !seen[p - SW]) { seen[p - SW] = 1; stack.push(p - SW); }
-        if (py < SH - 1 && dil[p + SW] && !seen[p + SW]) { seen[p + SW] = 1; stack.push(p + SW); }
+        const nb = [px > 0 ? p - 1 : -1, px < SW - 1 ? p + 1 : -1, py > 0 ? p - SW : -1, py < SH - 1 ? p + SW : -1];
+        for (const q of nb) if (q >= 0 && mask[q] && !seen[q] && near(q)) { seen[q] = 1; stack.push(q); }
       }
-      const bx0 = x0 / scale;
-      const bx1 = (x1 + 1) / scale;
-      const by0 = y0 / scale;
-      const by1 = (y1 + 1) / scale;
-      const w = bx1 - bx0;
-      const h = by1 - by0;
-      if (area >= 30 && w > canvas.width * 0.05 && h > canvas.height * 0.018) out.push({ x0: bx0, x1: bx1, y0: by0, y1: by1, w, h });
+      const w = (x1 + 1 - x0) / SW;
+      const h = (y1 + 1 - y0) / SH;
+      // 블록은 꽉 찬 사각형이다: 넓이 대비 채움 비율로 글자·아이콘 조각을 거른다
+      const fill = area / ((x1 + 1 - x0) * (y1 + 1 - y0));
+      if (w > 0.05 && h > 0.012 && fill > 0.45) out.push({ x0: x0 * toOut, x1: (x1 + 1) * toOut, y0: y0 * toOut, y1: (y1 + 1) * toOut, w: (x1 + 1 - x0) * toOut, h: (y1 + 1 - y0) * toOut });
     }
   return out;
 }
 
+/* 머리글(요일)·눈금(시간) 영역만 잘라 흑백으로 키워서 다시 읽는다 (작은 캡처에서 전체 OCR이 놓칠 때) */
+async function readStrip(worker, canvas, sx, sy, sw, sh, psm) {
+  sx = Math.max(0, Math.floor(sx)); sy = Math.max(0, Math.floor(sy));
+  sw = Math.max(8, Math.floor(Math.min(sw, canvas.width - sx))); sh = Math.max(8, Math.floor(Math.min(sh, canvas.height - sy)));
+  const c = document.createElement('canvas');
+  c.width = sw; c.height = sh;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+  const im = g.getImageData(0, 0, sw, sh);
+  const d = im.data;
+  // 배경 밝기(중앙값)와 많이 다른 픽셀 = 글씨. 다크 모드(검은 배경 흰 글씨)도 같은 방식으로 검은 글씨/흰 바탕으로 바꾼다
+  const lum = (i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+  const ls = [];
+  for (let i = 0; i < d.length; i += 4 * 7) ls.push(lum(i));
+  const bgL = median(ls);
+  for (let i = 0; i < d.length; i += 4) {
+    const v = Math.abs(lum(i) - bgL) > 55 ? 0 : 255;
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  g.putImageData(im, 0, 0);
+  await worker.setParameters({ tessedit_pageseg_mode: String(psm) });
+  const r = await worker.recognize(c, {}, { blocks: true });
+  const dd = r.data;
+  let ws = dd.words || (dd.blocks || []).flatMap((b) => (b.paragraphs || []).flatMap((p) => (p.lines || []).flatMap((l) => l.words || [])));
+  return ws
+    .filter((w) => w.text && w.text.trim())
+    .map((w) => ({ text: w.text.trim(), bbox: { x0: w.bbox.x0 + sx, x1: w.bbox.x1 + sx, y0: w.bbox.y0 + sy, y1: w.bbox.y1 + sy } }));
+}
 
 /* 블록 한 칸을 잘라서 '배경색과 다른 픽셀 = 글씨'로 흑백 변환 (흰 글씨든 검은 글씨든 읽히게) */
 function inkCrop(canvas, b) {
@@ -150,7 +188,8 @@ function fitHourAxis(words, W, leftLimit) {
     .filter((w) => /^\d{1,2}$/.test(w.text.trim()) && (w.bbox.x0 + w.bbox.x1) / 2 < leftLimit)
     .map((w) => ({ y: (w.bbox.y0 + w.bbox.y1) / 2, n: Number(w.text.trim()) }))
     .filter((p) => p.n >= 1 && p.n <= 24)
-    .sort((a, b) => a.y - b.y);
+    .sort((a, b) => a.y - b.y)
+    .filter((p, i, arr) => !arr.slice(0, i).some((q) => q.n === p.n && Math.abs(q.y - p.y) < 20)); // 두 번 읽힌 같은 숫자 제거
   if (nums.length < 2) return null;
   let prev = -1;
   const pts = nums.map((p) => {
@@ -191,7 +230,7 @@ export async function recognizeTimetable(file, onStatus = () => {}) {
   const H = canvas.height;
 
   onStatus('수업 블록을 찾는 중…');
-  const blocksRaw = findBlocks(canvas);
+  const blocksRaw = findBlocks(img, W);
 
   onStatus('글자 인식 엔진을 불러오는 중… (처음 한 번만 몇 초 걸려요)');
   const Tesseract = (await import(/* @vite-ignore */ TESS_URL)).default || (await import(/* @vite-ignore */ TESS_URL));
@@ -210,6 +249,25 @@ export async function recognizeTimetable(file, onStatus = () => {}) {
     const d = res.data;
     words = d.words || (d.blocks || []).flatMap((b) => (b.paragraphs || []).flatMap((p) => (p.lines || []).flatMap((l) => l.words || [])));
     words = words.filter((w) => w.text && w.text.trim());
+    // 요일 머리글·시간 눈금을 따로 한 번 더 읽어서 보탠다
+    if (blocksRaw.length) {
+      const top = Math.min(...blocksRaw.map((b) => b.y0));
+      const left = Math.min(...blocksRaw.map((b) => b.x0));
+      const hdrH = Math.min(top, H * 0.12);
+      try {
+        const hw = await readStrip(worker, canvas, 0, Math.max(0, top - hdrH), W, hdrH, 11);
+        const tw = await readStrip(worker, canvas, 0, Math.max(0, top - hdrH * 0.5), Math.max(left, W * 0.06), H, 11);
+        // 머리글: 한 단어에 요일이 여러 개 붙어 읽히면(월화수) 글자 폭으로 나눈다
+        for (const w of hw) {
+          const ch = [...w.text].filter((t) => DAYS.includes(t));
+          if (ch.length >= 2 && ch.length === w.text.replace(/[^가-힣]/g, '').length) {
+            const step = (w.bbox.x1 - w.bbox.x0) / ch.length;
+            ch.forEach((t, i) => words.push({ text: t, bbox: { x0: w.bbox.x0 + i * step, x1: w.bbox.x0 + (i + 1) * step, y0: w.bbox.y0, y1: w.bbox.y1 }, extra: 1 }));
+          } else words.push({ ...w, extra: 1 });
+        }
+        for (const w of tw) if (/^\d{1,2}$/.test(w.text)) words.push({ ...w, extra: 1 });
+      } catch {}
+    }
     // 수업 블록은 한 칸씩 따로 읽으면 훨씬 정확하다. 같은 과목(같은 색·같은 높이)이 여러 요일에 있으면 다수결로 고른다
     await worker.setParameters({ tessedit_pageseg_mode: '6' });
     const readBlock = async (b) => {
@@ -260,7 +318,7 @@ export async function recognizeTimetable(file, onStatus = () => {}) {
   const warnings = [];
   // ---- 요일 머리글 ----
   const headers = words
-    .filter((w) => /^[월화수목금토일]$/.test(w.text.trim()) && w.bbox.y1 < H * 0.22)
+    .filter((w) => /^[월화수목금토일]$/.test(w.text.trim()) && (w.extra || w.bbox.y1 < H * 0.22))
     .map((w) => ({ idx: DAYS.indexOf(w.text.trim()), x: (w.bbox.x0 + w.bbox.x1) / 2, y: (w.bbox.y0 + w.bbox.y1) / 2 }));
   // 같은 줄(y)에 있는 것만
   let hdr = [];
@@ -270,7 +328,7 @@ export async function recognizeTimetable(file, onStatus = () => {}) {
   }
 
   // ---- 눈금 ----
-  const leftLimit = W * 0.15;
+  const leftLimit = Math.max(W * 0.15, blocksRaw.length ? Math.min(...blocksRaw.map((b) => b.x0)) : 0);
   const axis = fitHourAxis(words, W, leftLimit);
 
   // 블록 거르기: 가장 흔한 너비의 0.55~1.4배
@@ -353,6 +411,10 @@ export async function recognizeTimetable(file, onStatus = () => {}) {
       place = title; // 숫자뿐이면 이름이 아니라 강의실
       title = '';
     }
+    // 같은 글자가 두 번 붙어 읽힌 경우(국제통상법국제통상법, 14-11514-115) 한 번으로
+    const undup = (t) => { const m = t.match(/^(.{2,})\s*\1$/); return m ? m[1] : t; };
+    title = undup(title);
+    place = undup(place);
     const day = colOf(b);
     rows.push({
       title: title || '(과목명 확인)',

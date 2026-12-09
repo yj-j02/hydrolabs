@@ -1486,7 +1486,7 @@ async function ttHandleFile(file) {
   st.classList.remove('is-err');
   st.textContent = '불러오는 중…';
   try {
-    const { recognizeTimetable } = await import('./timetable.js?v=20261209-g2');
+    const { recognizeTimetable } = await import('./timetable.js?v=20261209-g3');
     const { rows, warnings } = await recognizeTimetable(file, (m) => (st.textContent = m));
     const existing = ttRows.filter((r) => r.title.trim());
     ttRows = [...existing, ...rows.map((r) => ({ on: true, title: r.title, place: r.place, days: r.days, start: r.start, end: r.end, cat: /근로|알바/.test(r.title) ? 'work' : 'school', unsure: r.unsure }))];
