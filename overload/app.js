@@ -3811,11 +3811,14 @@ function renderActionBar() {
   const bar = $('actionBar');
   if (!bar) return;
   const rows = document.querySelectorAll('#sets .set-row');
+  const cx = circuitActive();
   const show =
-    viewMode === 'exercise' && rows.length > 0 && getExercises().length > 0 && !$('currentPanel').hidden && !$('workoutPlan').hidden;
+    cx || (viewMode === 'exercise' && rows.length > 0 && getExercises().length > 0 && !$('currentPanel').hidden && !$('workoutPlan').hidden);
   bar.hidden = !show;
   document.body.classList.toggle('has-action-bar', show);
+  bar.classList.toggle('is-circuit', cx);
   if (!show) return;
+  if (cx) return renderCircuitActionBar();
   const done = guideDone();
   const doneCount = [...done].filter((k) => k < rows.length).length;
   const idx = firstTodoSetIdx();
@@ -3856,6 +3859,7 @@ function completeSet(i) {
 }
 
 function onActionDone() {
+  if (circuitActive()) return onCircuitActionDone();
   const idx = firstTodoSetIdx();
   if (idx !== -1) {
     completeSet(idx);
@@ -4196,8 +4200,11 @@ $('restSheet').addEventListener('click', (event) => {
   } else if (act === 'main') {
     const r = setGuide.rest;
     if (!r) {
-      const idx = firstTodoSetIdx();
-      startRest(idx === -1 ? 0 : idx);
+      if (circuitActive()) startCircuitRest(circuitNextRound());
+      else {
+        const idx = firstTodoSetIdx();
+        startRest(idx === -1 ? 0 : idx);
+      }
     } else {
       stopRest(true);
     }
@@ -4322,6 +4329,7 @@ function renderCircuit() {
         </div>
         <button type="button" class="soft-btn" data-cx-act="open">묶음 세트로 기록</button>
       </div>`;
+    renderActionBar();
     return;
   }
   root.classList.remove('is-collapsed');
@@ -4379,6 +4387,7 @@ function renderCircuit() {
     <p role="status" class="notice" id="circuitNotice"></p>
     <div class="circuit-history"><h3>최근 서킷 기록</h3>${renderCircuitHistory()}</div>
   `;
+  renderActionBar();
 }
 
 /* 서킷 저장 뒤 다음 할 일: 운동 끝내기 / 계속하기 */
@@ -4415,10 +4424,65 @@ function completeCircuitRound(ri) {
   circuitState.done.add(ri);
   circuitState.saved = null;
   if (!isWorkoutRunning()) $('timerToggle').click();
-  setGuide.rest = { endsAt: Date.now() + getRestSeconds() * 1000, total: getRestSeconds(), nextIdx: ri + 1, exId: '__circuit__', exName: '서킷', alerted: false };
-  renderRestBar();
   renderCircuit();
+  startCircuitRest(ri + 1);
+  openRestSheet(); // 단일 세트처럼 세트 끝나면 휴식 타이머 시트가 바로 뜬다
 }
+
+/* ---------- 서킷도 '하나의 운동'처럼: 아래 고정 바 · 휴식 시트 ---------- */
+function circuitActive() {
+  return circuitState.open && viewMode === 'exercise' && circuitMembers().length > 0 && !circuitState.saved;
+}
+function circuitLabel() {
+  return circuitMembers().map((ex) => ex.name).join('·');
+}
+function circuitNextRound() {
+  const i = circuitState.rounds.findIndex((_, k) => !circuitState.done.has(k));
+  return i === -1 ? circuitState.rounds.length : i;
+}
+function startCircuitRest(nextIdx) {
+  setGuide.rest = { endsAt: Date.now() + getRestSeconds() * 1000, total: getRestSeconds(), nextIdx, exId: '__circuit__', exName: `서킷 ${circuitLabel()}`, alerted: false };
+  renderRestBar();
+  updateRestSheet();
+}
+function renderCircuitActionBar() {
+  const n = circuitState.rounds.length;
+  const doneCount = [...circuitState.done].filter((k) => k < n).length;
+  const next = circuitNextRound();
+  $('abEx').innerHTML = `<b>🔗 서킷</b> · ${doneCount}/${n}세트 <span class="ab-next">${escHtml(circuitLabel())}</span>`;
+  const doneBtn = $('abDone');
+  const allDone = next >= n && doneCount > 0;
+  doneBtn.textContent = allDone ? '✓ 서킷 저장하기' : `${next + 1}세트 완료`;
+  doneBtn.classList.toggle('is-save', allDone);
+  $('abMore').hidden = !allDone;
+  const running = isWorkoutRunning();
+  $('abPause').textContent = running ? '⏸' : '▶';
+  $('abTimer').classList.toggle('is-running', running);
+  $('abTime').textContent = $('timerDisplay')?.textContent || '00:00';
+}
+function onCircuitActionDone() {
+  const n = circuitState.rounds.length;
+  const next = circuitNextRound();
+  if (next < n) return completeCircuitRound(next);
+  // 다 했으면 저장. 난이도를 아직 안 골랐으면 고르는 곳으로
+  if (!['room', 'hard'].includes(circuitState.effort)) {
+    const blk = $('circuitCard').querySelector('.effort-block');
+    blk?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    blk?.classList.remove('is-ask');
+    void blk?.offsetWidth;
+    blk?.classList.add('is-ask');
+    showNotice('마지막 세트가 어땠는지 고르면 저장돼요.', true, $('circuitNotice'));
+    circuitState.saveAfterEffort = true;
+    return;
+  }
+  saveCircuit();
+}
+$('abMore')?.addEventListener('click', () => {
+  // 세트 하나 더: 앞 세트와 같은 횟수로 추가하고 바로 완료
+  const last = circuitState.rounds[circuitState.rounds.length - 1] || {};
+  circuitState.rounds.push({ ...last });
+  completeCircuitRound(circuitState.rounds.length - 1);
+});
 
 async function saveCircuit() {
   const members = circuitMembers();
@@ -4494,6 +4558,10 @@ $('circuitCard').addEventListener('click', (event) => {
   } else if (effortBtn) {
     circuitState.effort = effortBtn.dataset.cxEffort;
     renderCircuit();
+    if (circuitState.saveAfterEffort) {
+      circuitState.saveAfterEffort = false;
+      saveCircuit();
+    }
   } else if (actBtn) {
     const act = actBtn.dataset.cxAct;
     if (act === 'open' || act === 'close') {
