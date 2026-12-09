@@ -983,7 +983,23 @@ function recommend(config, history, weighted = isWeighted(), exObj = currentExer
     return { reps, kg, reason: '지난번에 남은 반복이 있어요. 같은 목표에 다시 도전해요.' };
   }
   if (last.effort !== 'room') {
-    return { reps, kg, reason: '지난 운동은 마지막 세트가 빠듯했어요. 이번에도 같은 목표를 유지해요.' };
+    // 정체 방지: 같은 목표를 '빠듯'으로 3번 연속 다 채웠으면, 몸이 적응한 것으로 보고 아주 조금(1회)만 올린다
+    let streak = 0;
+    for (let i = history.length - 1; i >= 0; i--) {
+      const r = history[i];
+      const sameGoal = JSON.stringify(r.goal) === JSON.stringify(last.goal) && (Number(r.kg) || 0) === (Number(last.kg) || 0);
+      if (r.effort === 'hard' && sameGoal && achieved(r, r.goal)) streak++;
+      else break;
+    }
+    if (streak >= 3) {
+      const j = reps.indexOf(Math.min(...reps));
+      if (reps[j] < 100) {
+        reps[j]++;
+        return { reps, kg, reason: `같은 목표를 ${streak}번 연속 빠듯하게 다 채웠어요. 몸이 적응했을 가능성이 커서 ${j + 1}세트에만 1회를 살짝 더했어요. 힘들면 그 세트만 못 채워도 괜찮아요.` };
+      }
+    }
+    const left = 3 - streak;
+    return { reps, kg, reason: `지난 운동은 마지막 세트가 빠듯했어요. 이번에도 같은 목표를 유지해요.${streak >= 1 ? ` 같은 목표를 ${left}번 더 다 채우면 1회를 살짝 올려요.` : ''}` };
   }
   reps.forEach((n, i) => {
     reps[i] = Math.min(100, Math.max(n, last.reps[i]));
@@ -3234,7 +3250,7 @@ function explainEffortSingle(effort) {
   const fmt = (arr) => arr.join('·') + '회';
   const missed = goals.some((g, i) => (reps[i] ?? 0) < g);
   if (missed) return `<b>${escHtml(name)}</b> 목표(${fmt(goals)})를 다 채우지 못해서, 다음에도 <b>같은 목표</b>에 다시 도전해요. 두 번 연속 못 채우면 실제 한 횟수로 낮춰요.`;
-  if (effort === 'hard') return `마지막이 빠듯했으니 다음 <b>${escHtml(name)}</b>도 <b>${fmt(goals)}</b> 그대로 유지해요. 여유가 생기면 그때 늘려요.`;
+  if (effort === 'hard') return `마지막이 빠듯했으니 다음 <b>${escHtml(name)}</b>도 <b>${fmt(goals)}</b> 그대로 유지해요. 단, 같은 목표를 <b>3번 연속</b> 빠듯하게라도 다 채우면 정체를 막으려고 <b>1회만 살짝</b> 올려요.`;
   const next = goals.map((g, i) => Math.min(100, Math.max(g, reps[i] ?? g)));
   const kg = Number(target.kg) || 0;
   if (ex?.weighted && Math.min(...next) >= Math.max(8, cfg.base) && kg + cfg.stepKg <= 300) {
