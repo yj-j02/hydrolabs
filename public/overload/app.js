@@ -405,6 +405,7 @@ const settings = (exerciseId = id) => {
 };
 
 function showNotice(text, isError = false, targetEl = $('notice')) {
+  if (!targetEl) return;
   targetEl.textContent = text;
   targetEl.classList.toggle('is-error', isError && Boolean(text));
 }
@@ -4560,7 +4561,7 @@ const circuitDraftKey = () => `overload.circuit.${cloud.name || 'guest'}.${today
 function saveCircuitDraft() {
   if (!loaded) return; // 기록을 다 불러오기 전에 빈 상태로 덮어쓰지 않게
   try {
-    const d = { folded: Boolean(circuitState.folded), kgOn: circuitState.kgOn, open: circuitState.open, members: circuitState.members, touched: circuitState.touched, rounds: circuitState.rounds, effort: circuitState.effort, done: [...circuitState.done], saved: circuitState.saved };
+    const d = { runId: circuitState.runId || null, folded: Boolean(circuitState.folded), kgOn: circuitState.kgOn, open: circuitState.open, members: circuitState.members, touched: circuitState.touched, rounds: circuitState.rounds, effort: circuitState.effort, done: [...circuitState.done], saved: circuitState.saved };
     localStorage.setItem(circuitDraftKey(), JSON.stringify(d));
   } catch {}
 }
@@ -4581,6 +4582,7 @@ function restoreCircuitDraft() {
       saved: d.saved || null,
       kgOn: Boolean(d.kgOn),
       folded: Boolean(d.folded),
+      runId: d.runId || null,
     });
     // 지난 날짜 초안은 지운다
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -4754,7 +4756,6 @@ function renderCircuit() {
         : '<p class="empty">묶을 종목을 하나 이상 골라 주세요.</p>'
     }
     <p role="status" class="notice" id="circuitNotice"></p>
-    <div class="circuit-history"><h3>최근 서킷 기록</h3>${renderCircuitHistory()}</div>
   `;
   renderActionBar();
   pushLivePresence();
@@ -4870,7 +4871,9 @@ async function saveCircuit() {
     showNotice('마지막 세트 체감 난이도를 선택해 주세요.', true, noticeEl);
     return;
   }
-  const circuitId = 'c-' + today;
+  // 서킷 한 판마다 고유 id: 같은 판을 다시 저장하면 그 판만 고쳐지고, '한 번 더'는 새 판으로 이어 붙는다
+  if (!circuitState.runId || !String(circuitState.runId).startsWith('c-' + today)) circuitState.runId = `c-${today}-${Date.now().toString(36)}`;
+  const circuitId = circuitState.runId;
   const entries = [];
   for (const ex of members) {
     const fullKey = key('log.' + today, ex.id);
@@ -4903,10 +4906,9 @@ async function saveCircuit() {
     });
   }
   if (!(await persistMany(entries))) return;
-  const last = rows[rows.length - 1];
-  circuitState.rounds = [{ ...last }]; // 다음 서킷은 방금 마지막 세트 횟수로 미리 채움
-  circuitState.done = new Set();
-  circuitState.effort = '';
+  // 방금 한 세트들은 그대로 (완료 표시) 남겨 둔다. 새로 하려면 '서킷 한 번 더'
+  circuitState.rounds = rows.map((r) => ({ ...r }));
+  circuitState.done = new Set(rows.map((_, i) => i));
   circuitState.saved = { rounds: rows.length, at: Date.now() };
   circuitState.folded = true; // 끝낸 서킷은 접어 둔다
   if (setGuide.rest?.exId === '__circuit__') {
@@ -4982,6 +4984,11 @@ $('circuitCard').addEventListener('click', (event) => {
       $('timerFinish').click();
       renderCircuit();
     } else if (act === 'more') {
+      const last = circuitState.rounds[circuitState.rounds.length - 1] || {};
+      circuitState.rounds = [{ ...last }]; // 새 판은 방금 마지막 세트 횟수로 미리 채움
+      circuitState.done = new Set();
+      circuitState.effort = '';
+      circuitState.runId = null;
       circuitState.saved = null;
       circuitState.folded = false;
       renderCircuit();
