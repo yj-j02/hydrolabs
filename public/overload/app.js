@@ -4487,7 +4487,7 @@ function renderCircuit() {
         <button type="button" class="effort-btn" data-cx-effort="hard" aria-pressed="${circuitState.effort === 'hard'}"><strong>0–1회 더 가능</strong><span>현재 유지</span></button>
       </div>
     </div>
-    <div class="submit-row"><button type="button" class="primary-btn" data-cx-act="save">서킷 저장</button></div>
+    <div class="submit-row"><button type="button" class="primary-btn" data-cx-act="save">✓ 서킷 완료</button></div>
     ${circuitSavedPanel()}`
         : '<p class="empty">묶을 종목을 하나 이상 골라 주세요.</p>'
     }
@@ -4504,7 +4504,7 @@ function circuitSavedPanel() {
   const run = getTimerRun();
   const finished = Boolean(run.finished && run.date === today && !run.running);
   return `<div class="cx-saved">
-    <div><strong>✓ 서킷 ${sv.rounds}세트 저장 완료</strong><span>오늘 운동 시간 ${formatHumanDuration(getTodayWorkoutSeconds())}${finished ? ' · 운동 끝냄' : ''}</span></div>
+    <div><strong>✓ 서킷 ${sv.rounds}세트 완료 · 기록에 저장됨</strong><span>오늘 운동 시간 ${formatHumanDuration(getTodayWorkoutSeconds())}${finished ? ' · 운동 끝냄' : ''}</span></div>
     <div class="cx-saved-btns">
       ${finished ? '' : '<button type="button" class="primary-btn" data-cx-act="finish">✓ 운동 끝내기</button>'}
       <button type="button" class="soft-btn" data-cx-act="more">서킷 한 번 더</button>
@@ -4559,7 +4559,7 @@ function renderCircuitActionBar() {
   $('abEx').innerHTML = `<b>🔗 서킷</b> · ${doneCount}/${n}세트 <span class="ab-next">${escHtml(circuitLabel())}</span>`;
   const doneBtn = $('abDone');
   const allDone = next >= n && doneCount > 0;
-  doneBtn.textContent = allDone ? '✓ 서킷 저장하기' : `${next + 1}세트 완료`;
+  doneBtn.textContent = allDone ? '✓ 서킷 완료' : `${next + 1}세트 완료`;
   doneBtn.classList.toggle('is-save', allDone);
   $('abMore').hidden = !allDone;
   const running = isWorkoutRunning();
@@ -4578,7 +4578,7 @@ function onCircuitActionDone() {
     blk?.classList.remove('is-ask');
     void blk?.offsetWidth;
     blk?.classList.add('is-ask');
-    showNotice('마지막 세트가 어땠는지 고르면 저장돼요.', true, $('circuitNotice'));
+    showNotice('마지막 세트가 어땠는지 고르면 서킷이 완료돼요.', true, $('circuitNotice'));
     circuitState.saveAfterEffort = true;
     return;
   }
@@ -4641,7 +4641,7 @@ async function saveCircuit() {
     renderRestBar();
   }
   render();
-  showNotice(`서킷 ${rows.length}세트를 저장했어요. 종목별 기록에도 반영됐어요.`, false, $('circuitNotice'));
+  showNotice(`서킷 ${rows.length}세트 완료! 종목별 기록에도 들어갔어요. 오늘 운동을 마쳤으면 "운동 끝내기"를 눌러 주세요.`, false, $('circuitNotice'));
   $('circuitCard').querySelector('.cx-saved')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
