@@ -6491,3 +6491,20 @@ body.has-action-bar .rest-bar {
 .ab-more[hidden] { display: none; }
 .effort-block.is-ask { animation: cxask 1.2s ease-out; border-radius: 14px; }
 @keyframes cxask { 0% { box-shadow: 0 0 0 3px var(--blue, #3182f6); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* ===== 휴식 타이머 원: 아래 휴식 바와 같은 파스텔 톤 ===== */
+.rs-water-wrap { filter: drop-shadow(0 12px 24px rgba(60, 100, 170, 0.18)); }
+.rs-vessel { fill: url(#rsVesselGrad); }
+.rs-vessel-rim { stroke: rgba(120, 160, 220, 0.45); stroke-width: 1.5; opacity: 1; }
+.rs-wave path { fill: url(#rsWaterGrad); }
+.rs-wave-front path { opacity: 0.55; }
+.rs-wave-back path { fill: #c9bdf5; opacity: 0.45; }
+.rs-bubble { fill: rgba(255, 255, 255, 0.75); }
+.rs-water-wrap .rs-ring-center strong { color: var(--navy, #0b1f3a); text-shadow: none; }
+.rs-water-wrap .rs-ring-center span { color: #3f5675; text-shadow: none; }
+.rs-water-wrap.is-over .rs-vessel { fill: url(#rsVesselOver); }
+.rs-water-wrap.is-over .rs-vessel-rim { stroke: rgba(70, 180, 130, 0.45); }
+.rs-water-wrap.is-over::after { border-color: rgba(70, 180, 130, 0.6); border-width: 2px; }
+.rs-wave-front path { fill: rgb(130, 175, 240); opacity: 0.38; }
+.rs-wave-back path { fill: rgb(170, 150, 240); opacity: 0.26; }
+.rs-water-wrap.is-over .rs-wave-front path { fill: rgb(90, 200, 150); }

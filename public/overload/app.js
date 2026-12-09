@@ -4043,9 +4043,18 @@ function buildRestSheet() {
         <defs>
           <clipPath id="rsClip"><circle cx="100" cy="100" r="92"></circle></clipPath>
           <linearGradient id="rsWaterGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#3d7bd1"></stop>
-            <stop offset="0.55" stop-color="#2a63b0"></stop>
-            <stop offset="1" stop-color="#1c4a8c"></stop>
+            <stop offset="0" stop-color="#9ec3f5"></stop>
+            <stop offset="1" stop-color="#b9b0f2"></stop>
+          </linearGradient>
+          <linearGradient id="rsVesselGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#dbeafe"></stop>
+            <stop offset="0.55" stop-color="#e6efff"></stop>
+            <stop offset="1" stop-color="#ece6ff"></stop>
+          </linearGradient>
+          <linearGradient id="rsVesselOver" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#d6f5e6"></stop>
+            <stop offset="0.55" stop-color="#e4f8ee"></stop>
+            <stop offset="1" stop-color="#e3f4ff"></stop>
           </linearGradient>
         </defs>
         <circle class="rs-vessel" cx="100" cy="100" r="92"></circle>
