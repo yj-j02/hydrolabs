@@ -6554,3 +6554,9 @@ body.has-action-bar .effort-pop { bottom: calc(150px + env(safe-area-inset-botto
 .chat-unread { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 10.5px; font-weight: 900; vertical-align: 1px; }
 .chat-unread[hidden] { display: none; }
 .chat-block + .rank-block { margin-top: 18px; }
+
+.live-user-dot.is-idle { background: #b8c2d0 !important; box-shadow: none !important; animation: none !important; }
+.live-user-row.is-idle .live-user-name { color: var(--text-muted); }
+.live-user-time.is-idle { color: var(--text-muted) !important; font-weight: 700; font-size: 12px; }
+.rt-note { padding: 8px 12px; border-radius: 12px; background: #eef4ff; color: #3f5675; font-size: 12px; font-weight: 700; }
+.rt-note.is-bad { background: #fff1f0; color: #c4320a; }
