@@ -377,6 +377,26 @@ function currentExercise() {
 }
 
 const isWeighted = () => Boolean(currentExercise()?.weighted);
+/* 맨몸 운동에도 '중량+'로 추가 중량(조끼·덤벨 등)을 넣을 수 있게. 종목·날짜별로 켜짐 상태를 기억 */
+const extraKgState = {};
+function extraOn(exId = id) {
+  const k = exId + ':' + today;
+  if (k in extraKgState) return extraKgState[k];
+  try {
+    const v = localStorage.getItem('overload.extrakg.' + k);
+    if (v != null) return (extraKgState[k] = v === '1');
+  } catch {}
+  const rec = read(key('log.' + today, exId)) || read(key('draft.' + today, exId));
+  return (extraKgState[k] = Boolean(rec && (Number(rec.kg) > 0 || (rec.kgs || []).some((x) => Number(x) > 0))));
+}
+function setExtraOn(on, exId = id) {
+  const k = exId + ':' + today;
+  extraKgState[k] = on;
+  try {
+    localStorage.setItem('overload.extrakg.' + k, on ? '1' : '0');
+  } catch {}
+}
+const usesKg = () => isWeighted() || extraOn();
 
 const settings = (exerciseId = id) => {
   const ex = getExercises().find((item) => item.id === exerciseId) || { base: 8, weighted: false };
@@ -1005,7 +1025,7 @@ function renderSetRows(container, goals, actualReps, kgOpts) {
       const kgVal = wk ? kgOpts.kgs?.[i] ?? kgOpts.base ?? 0 : '';
       const kgLine = wk
         ? `<div class="set-kg-line">
-            <span class="set-kg-label">중량</span>
+            <span class="set-kg-label">${kgOpts.extra ? '추가 중량' : '중량'}</span>
             <div class="stepper">
               <button type="button" class="step-btn" data-step="-2.5" aria-label="${i + 1}세트 중량 2.5kg 줄이기">−</button>
               <input class="set-kg-input" data-prev="${kgVal}" aria-label="${i + 1}세트 중량" type="number" min="0" max="300" step="0.25" inputmode="decimal" required value="${kgVal}">
@@ -1147,7 +1167,7 @@ function drawProgress(logs) {
                     ${r.effort === 'room' ? '여유 2+' : '빠듯 0–1'}
                   </span>
                 </div>
-                <p class="history-sub">${weighted ? fmtKgs(r) : '맨몸'} · ${r.reps.length}세트${r.restSec ? ' · 휴식 ' + fmtRest(r.restSec) : ''}</p>
+                <p class="history-sub">${weighted || Number(r.kg) > 0 ? fmtKgs(r) : '맨몸'} · ${r.reps.length}세트${r.restSec ? ' · 휴식 ' + fmtRest(r.restSec) : ''}</p>
               </div>
               <div class="history-reps">
                 <strong>${r.reps.join(' · ')}회</strong>
@@ -2826,15 +2846,23 @@ function render() {
 
   const actual = draft || saved;
   renderWeightControl($('load'), 'kg', actual?.kg ?? target.kg);
+  const extra = !weighted && extraOn();
   renderSetRows($('sets'), target.reps, actual?.reps, {
-    weighted,
-    base: actual?.kg ?? target.kg,
+    weighted: weighted || extra,
+    extra,
+    base: extra ? actual?.kg ?? 0 : actual?.kg ?? target.kg,
     kgs: actual?.reps ? (actual.kgs?.length === actual.reps.length ? actual.kgs : null) : null,
   });
   renderRestSetting();
   decorateSetRows();
   updateSessionVolume();
 
+  const xb = $('extraKgBtn');
+  if (xb) {
+    xb.hidden = weighted;
+    xb.setAttribute('aria-pressed', String(extra));
+    xb.textContent = extra ? '중량+ 켜짐' : '중량+';
+  }
   $('addSet').disabled = target.reps.length >= 100;
   $('removeSet').disabled = target.reps.length <= 1;
   syncEffortUI('effort', 'effortChoices', actual?.effort || '');
@@ -2862,6 +2890,10 @@ function values() {
   };
 }
 
+function editUsesKg() {
+  return isWeighted() || Number(editingLog?.kg) > 0 || (editingLog?.kgs || []).some((x) => Number(x) > 0);
+}
+
 function openEditModal(record) {
   clearDeleteConfirmations();
   const ex = currentExercise();
@@ -2877,7 +2909,7 @@ function openEditModal(record) {
   };
   $('editLogMeta').textContent = `${record.date} · ${ex.name}`;
   renderWeightControl($('editLogLoad'), 'editKg', editingLog.kg);
-  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps, { weighted: isWeighted(), base: editingLog.kg, kgs: editingLog.kgs });
+  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps, { weighted: editUsesKg(), extra: !isWeighted(), base: editingLog.kg, kgs: editingLog.kgs });
   $('editAddSet').disabled = editingLog.goal.length >= 100;
   $('editRemoveSet').disabled = editingLog.goal.length <= 1;
   syncEffortUI('editEffort', 'editEffortChoices', editingLog.effort);
@@ -3015,7 +3047,7 @@ function setLoadKg(ex, kgVal) {
   const bw = getBodyProfile().weight || 70;
   const ext = Number(kgVal) || 0;
   const calis = CALISTHENICS_NAME_RE.test(String(ex.name).replace(/\s+/g, ''));
-  if (!ex.weighted) return Math.round(bw * bwFactorForExercise(ex.name) * 10) / 10;
+  if (!ex.weighted) return Math.round((bw * bwFactorForExercise(ex.name) + ext) * 10) / 10; // 맨몸 + 중량+
   return calis ? Math.round((bw * bwFactorForExercise(ex.name) + ext) * 10) / 10 : ext;
 }
 
@@ -3120,7 +3152,7 @@ function openWorkoutSummary(finalSecArg) {
         <div class="sum-ex-row">
           <div>
             <strong>${escHtml(it.ex.name)}</strong>
-            <small>${it.ex.weighted ? fmtKgs(it.rec) + ' · ' : ''}${it.rec.reps.join('·')}회</small>
+            <small>${it.ex.weighted || Number(it.rec.kg) > 0 ? fmtKgs(it.rec) + ' · ' : ''}${it.rec.reps.join('·')}회</small>
           </div>
           <span class="sum-delta ${it.volDelta == null ? 'is-new' : it.volDelta >= 0 ? 'is-up' : 'is-down'}">${
             it.volDelta == null ? '첫 기록' : `지난번 대비 ${it.volDelta >= 0 ? '+' : ''}${it.volDelta}%`
@@ -3305,6 +3337,19 @@ $('session').oninput = (event) => {
   updateSessionVolume();
   write(key('draft.' + today), values());
 };
+
+$('extraKgBtn')?.addEventListener('click', () => {
+  const on = !extraOn();
+  setExtraOn(on);
+  if (!on) {
+    // 끄면 추가 중량은 0으로
+    const d = values();
+    d.kgs = d.kgs.map(() => 0);
+    d.kg = 0;
+    write(key('draft.' + today), d);
+  } else write(key('draft.' + today), values());
+  render();
+});
 
 $('fillGoal').onclick = () => {
   const inputs = [...document.querySelectorAll('#sets input.rep-input')];
@@ -3551,7 +3596,7 @@ function renderCalendar() {
             <span class="cal-rec-dot" style="background:${partColor(ex.part)}"></span>
             <div>
               <strong>${escHtml(ex.name)}</strong>
-              <small>${escHtml(ex.part)} · ${ex.weighted ? fmtKgs(rec) + ' · ' : ''}${rec.reps.length}세트${rec.restSec ? ' · 휴식 ' + fmtRest(rec.restSec) : ''}</small>
+              <small>${escHtml(ex.part)} · ${ex.weighted || Number(rec.kg) > 0 ? fmtKgs(rec) + ' · ' : ''}${rec.reps.length}세트${rec.restSec ? ' · 휴식 ' + fmtRest(rec.restSec) : ''}</small>
               <b>${rec.reps.join(' · ')}회 <em>(총 ${total(rec.reps)})</em></b>
             </div>
           </div>
@@ -4468,14 +4513,14 @@ $('abTimer').addEventListener('click', () => {
 });
 
 /* ==================== CIRCUIT (BUNDLED SET) LOGGING ==================== */
-const circuitState = { open: false, members: null, touched: false, rounds: [{}], effort: '', done: new Set(), saved: null };
+const circuitState = { open: false, members: null, touched: false, rounds: [{}], effort: '', done: new Set(), saved: null, kgOn: false };
 
 /* 서킷 진행 상황도 단일 세트처럼 저장해서, 새로고침·앱 재실행 후에도 이어서 하게 한다 (오늘 날짜·계정별) */
 const circuitDraftKey = () => `overload.circuit.${cloud.name || 'guest'}.${today}`;
 function saveCircuitDraft() {
   if (!loaded) return; // 기록을 다 불러오기 전에 빈 상태로 덮어쓰지 않게
   try {
-    const d = { open: circuitState.open, members: circuitState.members, touched: circuitState.touched, rounds: circuitState.rounds, effort: circuitState.effort, done: [...circuitState.done], saved: circuitState.saved };
+    const d = { kgOn: circuitState.kgOn, open: circuitState.open, members: circuitState.members, touched: circuitState.touched, rounds: circuitState.rounds, effort: circuitState.effort, done: [...circuitState.done], saved: circuitState.saved };
     localStorage.setItem(circuitDraftKey(), JSON.stringify(d));
   } catch {}
 }
@@ -4494,6 +4539,7 @@ function restoreCircuitDraft() {
       effort: d.effort || '',
       done: new Set(Array.isArray(d.done) ? d.done : []),
       saved: d.saved || null,
+      kgOn: Boolean(d.kgOn),
     });
     // 지난 날짜 초안은 지운다
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -4614,7 +4660,11 @@ function renderCircuit() {
             `<span class="circuit-rn${circuitState.done.has(ri) ? ' is-done' : ''}">${ri + 1}세트</span>${members
               .map(
                 (ex) =>
-                  `<input type="number" inputmode="numeric" min="0" max="999" class="${circuitState.done.has(ri) ? 'is-done' : ''}" data-cx-round="${ri}" data-cx-ex="${escHtml(ex.id)}" value="${row[ex.id] ?? ''}" aria-label="${ri + 1}세트 ${escHtml(ex.name)}">`,
+                  `<div class="cx-cell"><input type="number" inputmode="numeric" min="0" max="999" class="${circuitState.done.has(ri) ? 'is-done' : ''}" data-cx-round="${ri}" data-cx-ex="${escHtml(ex.id)}" value="${row[ex.id] ?? ''}" aria-label="${ri + 1}세트 ${escHtml(ex.name)} 횟수">${
+                    circuitState.kgOn
+                      ? `<label class="cx-kg"><span>+</span><input type="number" inputmode="decimal" min="0" max="300" step="0.5" data-cx-round="${ri}" data-cx-ex="${escHtml(ex.id)}@kg" value="${row[ex.id + '@kg'] ?? ''}" placeholder="0" aria-label="${ri + 1}세트 ${escHtml(ex.name)} 추가 중량"><span>kg</span></label>`
+                      : ''
+                  }</div>`,
               )
               .join('')}<button type="button" class="cx-check${circuitState.done.has(ri) ? ' is-done' : ''}" data-cx-done="${ri}" aria-label="${ri + 1}세트 완료" aria-pressed="${circuitState.done.has(ri)}">✓</button>`,
         )
@@ -4622,6 +4672,7 @@ function renderCircuit() {
     </div>
     <div class="set-tools">
       <button type="button" class="soft-btn" data-cx-act="add">＋ 세트 추가</button>
+      <button type="button" class="soft-btn cx-kg-btn" data-cx-act="kg" aria-pressed="${circuitState.kgOn}">${circuitState.kgOn ? '중량+ 켜짐' : '중량+'}</button>
       <button type="button" class="soft-btn" data-cx-act="remove">− 마지막 세트 빼기</button>
     </div>
     <div class="effort-block">
@@ -4668,7 +4719,10 @@ function completeCircuitRound(ri) {
     return;
   }
   const prev = circuitState.rounds[ri - 1] || {};
-  for (const ex of members) if (row[ex.id] === undefined || row[ex.id] === '') row[ex.id] = prev[ex.id] ?? '';
+  for (const ex of members) {
+    if (row[ex.id] === undefined || row[ex.id] === '') row[ex.id] = prev[ex.id] ?? '';
+    if (circuitState.kgOn && (row[ex.id + '@kg'] === undefined || row[ex.id + '@kg'] === '')) row[ex.id + '@kg'] = prev[ex.id + '@kg'] ?? '';
+  }
   if (!members.some((ex) => Number(row[ex.id]) > 0)) {
     showNotice('이 세트의 횟수를 먼저 넣어 주세요.', true, $('circuitNotice'));
     return;
@@ -4758,6 +4812,10 @@ async function saveCircuit() {
     const baseReps = (existing?.reps || []).slice(0, keepCount);
     const baseGoal = (existing?.goal || []).slice(0, keepCount);
     const newReps = rows.map((row) => Math.max(0, Math.min(999, Math.round(Number(row[ex.id]) || 0))));
+    const newKgs = rows.map((row) => Math.max(0, Math.min(300, Number(row[ex.id + '@kg']) || 0)));
+    const baseKgs = kgsFor({ reps: baseReps, kg: existing?.kg ?? 0, kgs: Array.isArray(existing?.kgs) && existing.kgs.length === existing.reps?.length ? existing.kgs.slice(0, keepCount) : null });
+    const allKgs = baseKgs.concat(newKgs);
+    const hasKg = allKgs.some((k) => k > 0);
     if (baseReps.length + newReps.length > 100) {
       showNotice('한 종목의 하루 세트는 최대 100개예요.', true, noticeEl);
       return;
@@ -4768,7 +4826,8 @@ async function saveCircuit() {
       value: {
         date: today,
         reps: baseReps.concat(newReps),
-        kg: existing?.kg ?? 0,
+        kg: hasKg ? Math.max(...allKgs) : existing?.kg ?? 0,
+        ...(hasKg ? { kgs: allKgs } : {}),
         effort: circuitState.effort,
         goal: baseGoal.concat(newReps.map((n) => Math.max(1, n))),
         targetKg: existing?.targetKg ?? 0,
@@ -4844,6 +4903,10 @@ $('circuitCard').addEventListener('click', (event) => {
         circuitState.done.delete(circuitState.rounds.length);
       }
       renderCircuit();
+    } else if (act === 'kg') {
+      circuitState.kgOn = !circuitState.kgOn;
+      if (!circuitState.kgOn) circuitState.rounds.forEach((r) => Object.keys(r).forEach((k) => k.endsWith('@kg') && delete r[k]));
+      renderCircuit();
     } else if (act === 'finish') {
       $('timerFinish').click();
       renderCircuit();
@@ -4887,8 +4950,8 @@ $('session').onsubmit = async (event) => {
   const payload = {
     date,
     reps,
-    kg: isWeighted() ? maxKg(result.kgs, result.kg) : 0,
-    ...(isWeighted() && result.kgs.length === reps.length ? { kgs: result.kgs.map((v) => Math.max(0, Math.min(300, Number(v) || 0))) } : {}),
+    kg: usesKg() ? maxKg(result.kgs, isWeighted() ? result.kg : 0) : 0,
+    ...(usesKg() && result.kgs.length === reps.length && (isWeighted() || result.kgs.some((v) => Number(v) > 0)) ? { kgs: result.kgs.map((v) => Math.max(0, Math.min(300, Number(v) || 0))) } : {}),
     effort: result.effort,
     goal: [...target.reps],
     targetKg: isWeighted() ? target.kg : 0,
@@ -4970,7 +5033,7 @@ $('editAddSet').onclick = () => {
   editingLog.goal.push(editingLog.goal.at(-1));
   editingLog.reps.push('');
   editingLog.kgs.push(editingLog.kgs.at(-1) ?? editingLog.kg);
-  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps, { weighted: isWeighted(), base: editingLog.kg, kgs: editingLog.kgs });
+  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps, { weighted: editUsesKg(), extra: !isWeighted(), base: editingLog.kg, kgs: editingLog.kgs });
   $('editAddSet').disabled = editingLog.goal.length >= 100;
   $('editRemoveSet').disabled = editingLog.goal.length <= 1;
   document.querySelector('#editLogSets .set-row:last-child input')?.focus();
@@ -4982,7 +5045,7 @@ $('editRemoveSet').onclick = () => {
   editingLog.goal.pop();
   editingLog.reps.pop();
   editingLog.kgs.pop();
-  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps, { weighted: isWeighted(), base: editingLog.kg, kgs: editingLog.kgs });
+  renderSetRows($('editLogSets'), editingLog.goal, editingLog.reps, { weighted: editUsesKg(), extra: !isWeighted(), base: editingLog.kg, kgs: editingLog.kgs });
   $('editAddSet').disabled = editingLog.goal.length >= 100;
   $('editRemoveSet').disabled = editingLog.goal.length <= 1;
 };
@@ -5013,8 +5076,8 @@ $('editLogForm').onsubmit = async (event) => {
   const updated = {
     date: editingLog.date,
     reps,
-    kg: isWeighted() ? maxKg(editingLog.kgs, editingLog.kg) : 0,
-    ...(isWeighted() && editingLog.kgs.length === reps.length ? { kgs: editingLog.kgs.map((v) => Math.max(0, Math.min(300, Number(v) || 0))) } : {}),
+    kg: editUsesKg() ? maxKg(editingLog.kgs, editingLog.kg) : 0,
+    ...(editUsesKg() && editingLog.kgs.length === reps.length ? { kgs: editingLog.kgs.map((v) => Math.max(0, Math.min(300, Number(v) || 0))) } : {}),
     effort: editingLog.effort,
     goal: [...editingLog.goal],
     targetKg: editingLog.targetKg,

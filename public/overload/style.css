@@ -6560,3 +6560,9 @@ body.has-action-bar .effort-pop { bottom: calc(150px + env(safe-area-inset-botto
 .live-user-time.is-idle { color: var(--text-muted) !important; font-weight: 700; font-size: 12px; }
 .rt-note { padding: 8px 12px; border-radius: 12px; background: #eef4ff; color: #3f5675; font-size: 12px; font-weight: 700; }
 .rt-note.is-bad { background: #fff1f0; color: #c4320a; }
+
+/* 중량+ (맨몸 운동에 추가 중량) */
+.extra-kg-btn[aria-pressed="true"], .cx-kg-btn[aria-pressed="true"] { background: linear-gradient(120deg, #dbeafe, #ece6ff); color: var(--navy, #0b1f3a); box-shadow: inset 0 0 0 1.5px rgba(49, 130, 246, 0.45); }
+.cx-cell { display: grid; gap: 4px; min-width: 0; }
+.cx-kg { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 6px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface, #fff); font-size: 11px; font-weight: 800; color: var(--text-muted); }
+.cx-kg input { flex: 1; min-width: 0; width: 100%; height: 26px !important; padding: 0 !important; border: 0 !important; background: transparent !important; text-align: center; font-size: 13px !important; font-weight: 800; color: var(--text); }
