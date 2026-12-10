@@ -316,16 +316,25 @@ export function FlagshipTrading({ project, onSelectProject }: FlagshipTradingPro
               </div>
             </div>
 
-            {project && (
-              <button
-                type="button"
-                onClick={() => onSelectProject(project)}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#191F28] px-6 py-3.5 text-[15px] font-semibold text-white transition-all hover:bg-[#0B1F3A] active:scale-[0.98] cursor-pointer"
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href="./quant/"
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#3182F6] px-6 py-3.5 text-[15px] font-semibold text-white transition-all hover:bg-[#1B64DA] active:scale-[0.98]"
               >
-                <span>자동매매 아키텍처 보기</span>
+                <span>시장 화면 열어보기</span>
                 <ChevronRight className="h-4 w-4" />
-              </button>
-            )}
+              </a>
+              {project && (
+                <button
+                  type="button"
+                  onClick={() => onSelectProject(project)}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-[#191F28] px-6 py-3.5 text-[15px] font-semibold text-white transition-all hover:bg-[#0B1F3A] active:scale-[0.98] cursor-pointer"
+                >
+                  <span>자동매매 아키텍처 보기</span>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

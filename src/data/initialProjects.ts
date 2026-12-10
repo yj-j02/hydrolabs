@@ -47,6 +47,7 @@ export const INITIAL_PROJECTS: Project[] = [
     version: 'v3.0 HTS',
     logoIcon: './logos/quant_app_icon.svg?v=20261206-layered',
     iconLabel: 'QT',
+    liveUrl: './quant/',
     highlights: [
       'NH투자증권 나무증권 PLUG Open API 연동: 실시간 WebSocket 시세, 국내 10단계 호가, 2단계 확인 안전 주문 및 잔고 동기화',
       '복합 조건 전략 빌더(STB): 최대 20년 일봉 MTM 백테스트, 60%/40% 기간 분리 검증, 수천 개 조합 자동 탐색 및 시나리오·VaR 위험 분석',

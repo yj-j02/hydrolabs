@@ -4,6 +4,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # hydro quant 공개 화면용 시장 데이터 갱신 (약 30분마다, GitHub 사정에 따라 몇 분 늦을 수 있음)
+    - cron: '7,37 * * * *'
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -20,6 +27,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Refresh hydro quant market snapshot
+        continue-on-error: true
+        run: |
+          pip install --quiet yfinance feedparser
+          python tools/quant_snapshot.py
 
       - name: Install and Build
         run: |

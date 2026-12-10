@@ -5,3 +5,4 @@ dist-ssr
 .DS_Store
 .env
 .env.*
+public/quant/data/snapshot.json
