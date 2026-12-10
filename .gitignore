@@ -6,3 +6,4 @@ dist-ssr
 .env
 .env.*
 public/quant/data/snapshot.json
+__pycache__/
