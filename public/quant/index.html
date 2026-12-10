@@ -1,55 +1,38 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>hydro Quant · 시장 보기</title>
-  <meta name="description" content="hydro labs의 hydro Quant 공개 화면 — 지수·환율·종목 시세·차트·뉴스·실적 일정">
-  <link rel="icon" href="../logos/quant_app_icon.svg">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-  <link rel="stylesheet" href="./style.css?v=20261210-1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>hydro Quant · 화면 미리보기</title>
+<meta name="description" content="hydro labs의 개인용 HTS hydro Quant가 어떤 화면으로 구성돼 있는지 보여주는 공개 미리보기">
+<link rel="icon" href="../logos/quant_app_icon.svg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="term.css?v=20261210-s1">
+<link rel="stylesheet" href="showcase.css?v=20261210-s1">
 </head>
-<body>
-  <header class="top">
-    <a class="brand" href="../" title="hydro labs로">
-      <img src="../logos/quant_app_icon.svg" alt="" width="34" height="34">
-      <span><b>hydro</b> Quant <em>Public</em></span>
-    </a>
-    <nav class="tabs" id="tabs">
-      <button type="button" data-tab="market" aria-pressed="true">시장</button>
-      <button type="button" data-tab="stocks" aria-pressed="false">종목·차트</button>
-      <button type="button" data-tab="news" aria-pressed="false">뉴스·일정</button>
-    </nav>
-  </header>
+<body class="theme-modern mode-light">
 
-  <main>
-    <p class="updated" id="updated">데이터를 불러오는 중…</p>
-
-    <section id="view-market" class="view">
-      <div class="grid" id="indexGrid"></div>
-    </section>
-
-    <section id="view-stocks" class="view" hidden>
-      <div class="stocks">
-        <div class="list" id="stockList"></div>
-        <div class="detail" id="stockDetail"></div>
-      </div>
-    </section>
-
-    <section id="view-news" class="view" hidden>
-      <div class="cols">
-        <div class="card"><h2>국내 증시 뉴스</h2><ul class="news" id="newsKr"></ul></div>
-        <div class="card"><h2>미국 증시 뉴스</h2><ul class="news" id="newsUs"></ul></div>
-        <div class="card wide"><h2>실적 발표 일정 <small>미국 · 시가총액 200억 달러 이상 · 2주</small></h2><div id="earnings"></div></div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="foot">
-    <p>공개 무료 데이터(Yahoo Finance · Google News)를 약 30분마다 모아 보여주는 화면이에요. 실시간 시세가 아니며 투자 조언이 아닙니다.</p>
-    <p>자동매매·계좌·주문·AI 기능은 개인용 앱에만 있고 이 공개 화면에는 포함되지 않아요. · <a href="../">hydro labs</a></p>
-  </footer>
-
-  <script src="./app.js?v=20261210-1"></script>
+<header id="top">
+  <button id="sideBtn" type="button" title="메뉴 열기/닫기" aria-label="메뉴 열기/닫기">☰</button>
+  <div class="logo"><i class="lg-word" role="img" aria-label="Hydro Labs"></i></div>
+  <div class="tb-menu" id="layMenu">
+    <button class="tb-btn" type="button" id="layBtn">패널 4 ▾</button>
+    <div id="layouts" class="tb-pop" hidden><button data-l="1">1개 · 한 화면 크게</button><button data-l="2">2개 · 좌우</button><button data-l="4">4개 · 2×2</button></div>
+  </div>
+  <div class="tb-menu" id="tbView">
+    <button class="tb-btn" type="button" id="modeBtn">다크 모드</button>
+  </div>
+  <span class="pub-chip" title="개인용 HTS 앱의 화면 구성을 보여주는 공개 페이지예요. 시장 화면은 공개 데이터로 30분마다 채워지고, 매매·계좌·AI 화면은 구성만 보여줘요.">화면 미리보기</span>
+  <div id="conn" title="데이터 상태"><i></i><span>공개 데이터</span></div>
+  <a class="tb-btn pub-back" href="../">← hydro labs</a>
+</header>
+<div id="tape"><div id="tape-in"></div></div>
+<nav id="ws" role="tablist" aria-label="메뉴"></nav>
+<div id="clocks"></div>
+<nav id="subws" role="tablist" aria-label="하위 탭"></nav>
+<main id="grid" data-layout="4"></main>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="showcase.js?v=20261210-s1"></script>
 </body>
 </html>

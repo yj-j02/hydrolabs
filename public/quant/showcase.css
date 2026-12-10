@@ -1,0 +1,54 @@
+/* 화면 미리보기 전용 보충 스타일 (앱의 term.css 위에) */
+#pubBar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 16px; font: 600 12px/1.5 Pretendard, sans-serif; color: #4e5968; background: linear-gradient(120deg, #dbeafe, #e6efff 55%, #ece6ff); }
+#pubBar b { color: #0b1f3a; }
+#pubBar a { margin-left: auto; color: #1b64da; font-weight: 800; text-decoration: none; }
+body.mode-dark #pubBar { background: linear-gradient(120deg, #13243f, #182a48 55%, #201c3d); color: #aab4c3; }
+body.mode-dark #pubBar b { color: #e8eef7; }
+#ws .lk { font-size: 10px; opacity: 0.55; }
+.lk-badge { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: rgba(120, 130, 150, 0.12); color: var(--mute); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.lk-wrap { position: relative; height: 100%; min-height: 220px; overflow: hidden; }
+.lk-card { position: relative; z-index: 2; max-width: 440px; margin: 28px auto 0; padding: 18px 20px; border-radius: 16px; background: var(--panel, #fff); border: 1px solid rgba(120, 130, 150, 0.18); box-shadow: 0 12px 30px rgba(11, 31, 58, 0.08); font-size: 13px; line-height: 1.6; }
+body.mode-dark .lk-card { background: #171b22; }
+.lk-ico { font-size: 22px; margin-bottom: 4px; }
+.lk-card b { font-size: 14.5px; }
+.lk-card p { margin: 4px 0 8px; color: var(--mute); }
+.lk-card ul { margin: 0 0 8px; padding-left: 18px; }
+.lk-card small { color: var(--mute); }
+.sk { position: absolute; inset: 0; padding: 16px; opacity: 0.5; filter: blur(1px); pointer-events: none; }
+.sk-row { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(120, 130, 150, 0.12); }
+.sk-row i { display: block; height: 10px; border-radius: 6px; background: rgba(120, 130, 150, 0.18); }
+.sk-row i:nth-child(2) { margin-left: auto; }
+.sc-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 10px 12px 4px; font-size: 13px; }
+.sc-chart-head b { font-size: 15px; }
+.sc-chart-head .big { font-size: 20px; font-weight: 800; margin-left: 6px; }
+.sc-chart { height: calc(100% - 44px); min-height: 300px; }
+.sc-mini { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; padding: 10px; }
+.sc-mc { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(120, 130, 150, 0.16); cursor: pointer; }
+.sc-mc span { font-size: 11.5px; color: var(--mute); }
+.sc-mc b { font-size: 15px; }
+.sc-mc em { font-style: normal; font-size: 12px; font-weight: 700; }
+.sc-ev { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 8px; padding: 7px 12px; font-size: 13px; border-bottom: 1px solid rgba(120, 130, 150, 0.12); }
+.sc-ev span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); }
+.sc-ev em { font-style: normal; color: var(--mute); }
+.sc-hd { display: block; padding: 8px 12px; font-size: 13.5px; font-weight: 600; text-decoration: none; color: inherit; border-bottom: 1px solid rgba(120, 130, 150, 0.12); }
+.sc-hd:hover { color: var(--acc, #1d5cf0); }
+.sc-bar { position: relative; height: 6px; border-radius: 3px; background: rgba(120, 130, 150, 0.15); }
+.sc-bar i { position: absolute; top: 0; height: 100%; border-radius: 3px; }
+.sc-bar i.up { background: var(--up); }
+.sc-bar i.down { background: var(--down); }
+.news .hd a { color: inherit; text-decoration: none; }
+.news .hd a:hover { text-decoration: underline; }
+tr.row { cursor: pointer; }
+.pnl-cmd:disabled { opacity: 0.6; cursor: not-allowed; }
+@media (max-width: 760px) {
+  #grid { display: flex !important; flex-direction: column; height: auto !important; overflow: visible; }
+  #grid .pnl { min-height: 360px; }
+  #pubBar span { display: none; }
+}
+
+.pub-chip { padding: 3px 10px; border-radius: 999px; background: linear-gradient(120deg, #dbeafe, #ece6ff); color: #1b4f9c; font: 800 11.5px Pretendard, sans-serif; white-space: nowrap; }
+body.mode-dark .pub-chip { background: #1b2a45; color: #9cc0ff; }
+.pub-back { text-decoration: none; margin-left: auto; }
+
+#clocks .clk b { display: block; font: 600 20px 'JetBrains Mono', Consolas, monospace; letter-spacing: 0.02em; }
+#clocks .dot.on { background: var(--up); }
