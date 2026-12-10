@@ -18,6 +18,9 @@ permissions:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      # 비공개 hydro-labs 저장소 읽기 전용 토큰 (Settings > Secrets > Actions 에 HYDRO_LABS_READ 로 저장)
+      HQ_TOKEN: ${{ secrets.HYDRO_LABS_READ }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,6 +41,33 @@ jobs:
         run: |
           pip install --quiet yfinance feedparser
           python tools/quant_snapshot.py
+
+      - name: Checkout private hydro Quant app (code stays private; only screens + recorded public data are published)
+        if: env.HQ_TOKEN != ''
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: yj-j02/hydro-labs
+          token: ${{ secrets.HYDRO_LABS_READ }}
+          path: _private
+
+      - name: Record public market screens from the real app and build /quant/
+        if: env.HQ_TOKEN != ''
+        continue-on-error: true
+        run: |
+          test -f _private/server.py || exit 0
+          pip install --quiet -r _private/requirements.txt playwright
+          python -m playwright install --with-deps chromium > /dev/null
+          (cd _private && PORT=8800 nohup python server.py > ../hq-server.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8800/api/status > /dev/null && break; sleep 2; done
+          python tools/quant_public/record.py _rec
+          python tools/quant_public/build.py _private _rec public/quant
+
+      - name: Remove private checkout
+        if: always()
+        run: |
+          pkill -f "python server.py" || true
+          rm -rf _private _rec hq-server.log
 
       - name: Install and Build
         run: |

@@ -7,3 +7,5 @@ dist-ssr
 .env.*
 public/quant/data/snapshot.json
 __pycache__/
+_private/
+_rec/
